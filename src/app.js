@@ -8,8 +8,8 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js';
-import { StudioEngine } from './studio-engine.js';
+} from './geometry.js?v=0.2.1';
+import { StudioEngine } from './studio-engine.js?v=0.2.1';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';
@@ -984,3 +984,4 @@ window.addEventListener('keydown', (e) => {
 
 refreshAllPanels();
 pushHistorySnapshot();
+window.__estudioReady = true;

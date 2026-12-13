@@ -7,19 +7,41 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.2.1">
+  <link rel="stylesheet" href="styles.css?v=0.2.1">
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.175.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.175.0/examples/jsm/",
-      "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.4.0/spark.module.js"
+      "three": "https://esm.sh/three@0.175.0",
+      "three/addons/": "https://esm.sh/three@0.175.0/examples/jsm/",
+      "@sparkjsdev/spark": "https://esm.sh/@sparkjsdev/spark@2.4.0?deps=three@0.175.0"
     }
   }
   </script>
 </head>
 <body>
+  <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
+    <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.2.1')">Recarregar limpo</button>
+  </div>
+  <script>
+    window.addEventListener('error', function (e) {
+      var box = document.getElementById('boot-error');
+      var msg = document.getElementById('boot-error-msg');
+      if (box && !window.__estudioReady) {
+        box.hidden = false;
+        if (msg && e && e.message) msg.textContent = 'Erro ao carregar: ' + e.message;
+      }
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var box = document.getElementById('boot-error');
+      var msg = document.getElementById('boot-error-msg');
+      if (box && !window.__estudioReady) {
+        box.hidden = false;
+        if (msg && e && e.reason) msg.textContent = 'Erro ao carregar: ' + (e.reason.message || e.reason);
+      }
+    });
+  </script>
   <div class="viewport-wrap">
     <canvas id="studio-canvas" aria-label="Visualizador 3D do ambiente"></canvas>
   </div>
@@ -384,7 +406,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js"></script>
-  <script type="module" src="src/app.js"></script>
+  <script src="vendor/kit-ui.js?v=0.2.1"></script>
+  <script type="module" src="src/app.js?v=0.2.1"></script>
 </body>
 </html>

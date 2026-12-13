@@ -3,8 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js';
-import { buildRealisticFurniture } from './furniture-factory.js';
+import { buildDemoRoom } from './demo-room.js?v=0.2.1';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.2.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -16,9 +16,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js';
-import { disposeCachedTextures } from './materials.js';
-import { buildSiteTerrain } from './site-terrain.js';
+} from './geometry.js?v=0.2.1';
+import { disposeCachedTextures } from './materials.js?v=0.2.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.2.1';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -34,7 +34,6 @@ export class StudioEngine {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
-      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -47,13 +46,17 @@ export class StudioEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xe8eff5);
 
-    // Ambiente PBR realista (leve)
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envRT = pmrem.fromScene(roomEnv, 0.04);
-    this.scene.environment = this.envRT.texture;
-    roomEnv.dispose();
-    pmrem.dispose();
+    // Ambiente PBR realista (leve, com fallback seguro para GPUs antigas)
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const roomEnv = new RoomEnvironment();
+      this.envRT = pmrem.fromScene(roomEnv, 0.04);
+      this.scene.environment = this.envRT.texture;
+      roomEnv.dispose();
+      pmrem.dispose();
+    } catch {
+      this.envRT = null;
+    }
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 160);
     this.camera.position.set(4.6, 3.8, 5.2);
@@ -77,7 +80,7 @@ export class StudioEngine {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 0.5;
     this.sunLight.shadow.camera.far = 45;
     this.sunLight.shadow.camera.left = -8;
