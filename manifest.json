@@ -1,0 +1,10 @@
+{
+  "name": "Estúdio 3D — Casa & Sítio",
+  "short_name": "Estúdio 3D",
+  "description": "Visualizador e editor híbrido 3D (Splat, Malha e Planta) local-first no navegador.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
+  "lang": "pt-BR"
+}

@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+node_modules/
+dist/
+*.spz
+*.ply
+*.splat
+*.ksplat
+*.sog
+*.insv
+*.mp4
+*.glb
+*.gltf
+!assets/demo-*.glb
+scans/
+data/

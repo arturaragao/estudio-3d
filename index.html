@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="pt-BR" data-palette="nevoa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f2f7">
+  <title>Estúdio 3D — Casa &amp; Sítio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="vendor/kit-ui.css">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.175.0",
+      "three/addons/": "https://esm.sh/three@0.175.0/examples/jsm/",
+      "@sparkjsdev/spark": "https://esm.sh/@sparkjsdev/spark@2.4.0?deps=three@0.175.0"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Viewport 3D -->
+  <div class="viewport-wrap">
+    <canvas id="studio-canvas" aria-label="Visualizador 3D do ambiente"></canvas>
+  </div>
+
+  <!-- Overlay de arrastar arquivos -->
+  <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+    <div class="stack" style="align-items:center">
+      <div class="t-2">Solte os arquivos do cômodo</div>
+      <div class="t-sub muted">Aceita .spz, .ply, .glb, meta.json ou projeto .json</div>
+    </div>
+  </div>
+
+  <!-- Barra superior flutuante -->
+  <header class="topbar">
+    <div class="scene-pill glass">
+      <span id="scene-title" class="scene-title">Sala Exemplo</span>
+      <button id="btn-open-files" class="btn sm" type="button">Abrir</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-camera-mode" class="btn circ glass" type="button" aria-label="Alternar câmera" title="Alternar câmera (1/2/3)">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      </button>
+      <button id="btn-sun-panel" class="btn circ glass" type="button" aria-label="Simulador solar" aria-pressed="false" title="Sol e sombras">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button id="btn-theme" class="btn circ glass" type="button" aria-label="Alternar tema claro ou escuro" title="Tema claro/escuro">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="tool-hint" class="tool-hint glass" role="status" aria-live="polite"></div>
+
+  <!-- Painel contextual da aba ativa -->
+  <aside id="studio-panel" class="studio-panel glass" aria-label="Controles do Estúdio">
+    <div class="panel-head">
+      <strong id="panel-title" class="t-head">Explorar</strong>
+      <button id="btn-collapse-panel" class="btn sm plain" type="button" aria-label="Recolher painel">Ocultar</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- ABA 1: EXPLORAR -->
+      <section id="sec-explore" class="panel-section ativa">
+        <div class="group">
+          <div class="cell">
+            <div class="cell-t">
+              <div>Câmera</div>
+              <small id="cam-label">Órbita livre</small>
+            </div>
+            <div class="seg" role="group" aria-label="Modo de câmera">
+              <button type="button" data-cam="orbit" aria-pressed="true">Órbita</button>
+              <button type="button" data-cam="walk" aria-pressed="false">Passeio</button>
+              <button type="button" data-cam="top" aria-pressed="false">Planta</button>
+            </div>
+          </div>
+          <label class="cell" for="chk-splat">
+            <span class="cell-t">Splat (.spz / .ply)</span>
+            <input id="chk-splat" class="switch" type="checkbox" checked>
+          </label>
+          <div class="cell">
+            <span class="cell-t">Malha (.glb)</span>
+            <div class="seg" role="group" aria-label="Modo da malha">
+              <button type="button" data-mesh="solid" aria-pressed="true">Sólida</button>
+              <button type="button" data-mesh="wire" aria-pressed="false">Grade</button>
+              <button type="button" data-mesh="hidden" aria-pressed="false">Oculta</button>
+            </div>
+          </div>
+          <label class="cell" for="chk-grid">
+            <span class="cell-t">Piso métrico (1 m)</span>
+            <input id="chk-grid" class="switch" type="checkbox" checked>
+          </label>
+        </div>
+
+        <div class="group">
+          <button id="btn-save-json" class="cell" type="button">
+            <span class="cell-t">Exportar projeto (.json)</span>
+            <span class="cell-v">Salvar cópia</span>
+          </button>
+          <button id="btn-reset-demo" class="cell" type="button">
+            <span class="cell-t">Voltar para Sala Exemplo</span>
+            <span class="cell-v">5,20 × 4,10 m</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ABA 2: MEDIR -->
+      <section id="sec-measure" class="panel-section">
+        <div class="seg" role="group" aria-label="Modo de medição">
+          <button type="button" id="mode-line" data-measure-mode="line" aria-pressed="true">Trena (2 cliques)</button>
+          <button type="button" id="mode-area" data-measure-mode="area" aria-pressed="false">Área em m²</button>
+        </div>
+
+        <div id="area-controls" class="hrow" style="display:none">
+          <button id="btn-finish-area" class="btn forte sm wide" type="button">Fechar área</button>
+          <button id="btn-cancel-measure" class="btn gray sm" type="button">Cancelar</button>
+        </div>
+
+        <div class="group" id="measure-list">
+          <div class="empty" style="padding:var(--s4)">
+            <div class="t-foot muted">Clique em dois pontos no cômodo para medir em metros.</div>
+          </div>
+        </div>
+
+        <button id="btn-clear-measures" class="btn danger sm" type="button" style="display:none">Limpar todas as medidas</button>
+      </section>
+
+      <!-- ABA 3: RECORTAR -->
+      <section id="sec-clip" class="panel-section">
+        <p class="t-foot muted" style="margin:0">
+          Cria uma caixa que esconde um móvel real do scan para você testar outro no lugar.
+        </p>
+
+        <button id="btn-add-clip" class="btn forte wide" type="button">Nova caixa no sofá real</button>
+
+        <div id="clip-list" class="stack"></div>
+      </section>
+
+      <!-- ABA 4: MOBILIAR -->
+      <section id="sec-furnish" class="panel-section">
+        <div class="group-h">Catálogo rápido (metros)</div>
+        <div class="grid-2" id="catalog-grid"></div>
+
+        <div class="group">
+          <div class="panel-head" style="padding:var(--s2) var(--s3)">
+            <span class="t-foot" style="font-weight:600">Bloco com suas medidas</span>
+          </div>
+          <div class="stack" style="padding:var(--s3)">
+            <div class="field-compact">
+              <label for="custom-name">Nome</label>
+              <input id="custom-name" type="text" value="Móvel novo">
+            </div>
+            <div class="grid-3">
+              <div class="field-compact">
+                <label for="custom-w">Larg. (m)</label>
+                <input id="custom-w" type="number" step="0.05" min="0.15" value="1.20">
+              </div>
+              <div class="field-compact">
+                <label for="custom-d">Prof. (m)</label>
+                <input id="custom-d" type="number" step="0.05" min="0.15" value="0.60">
+              </div>
+              <div class="field-compact">
+                <label for="custom-h">Alt. (m)</label>
+                <input id="custom-h" type="number" step="0.05" min="0.15" value="0.80">
+              </div>
+            </div>
+            <div class="hrow">
+              <button id="btn-add-custom" class="btn forte sm wide" type="button">Inserir bloco</button>
+              <button id="btn-import-glb" class="btn sm" type="button">Abrir .glb</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="selected-furniture-card" class="group" style="display:none">
+          <div class="cell">
+            <div class="cell-t">
+              <div id="sel-name">Selecionado</div>
+              <small id="sel-dims" class="num"></small>
+            </div>
+            <span id="sel-collision" class="badge bad" style="display:none">Encostando</span>
+          </div>
+          <div class="cell">
+            <span class="cell-t">Reforma</span>
+            <div class="seg" role="group" aria-label="Status de reforma">
+              <button type="button" data-status="keep" aria-pressed="false">Manter</button>
+              <button type="button" data-status="demolish" aria-pressed="false">Demolir</button>
+              <button type="button" data-status="build" aria-pressed="true">Novo</button>
+            </div>
+          </div>
+          <div class="hrow" style="padding:var(--s2) var(--s3)">
+            <button id="btn-rot-15" class="btn sm wide" type="button">Girar 15°</button>
+            <button id="btn-rot-90" class="btn sm wide" type="button">Girar 90°</button>
+            <button id="btn-del-furniture" class="btn danger sm" type="button">Apagar</button>
+          </div>
+        </div>
+
+        <div id="furniture-list" class="group"></div>
+      </section>
+
+      <!-- PAINEL EXTRA: SOL -->
+      <section id="sec-sun" class="panel-section">
+        <div class="group">
+          <div class="cell">
+            <span class="cell-t">Cidade (SC)</span>
+            <div class="seg" role="group" aria-label="Cidade">
+              <button type="button" data-city="blumenau" aria-pressed="true">Blumenau</button>
+              <button type="button" data-city="itajai" aria-pressed="false">Itajaí</button>
+            </div>
+          </div>
+          <div class="range-row">
+            <div class="range-head">
+              <span>Mês do ano</span>
+              <strong id="sun-month-val" class="num">Junho</strong>
+            </div>
+            <input id="sun-month" type="range" min="1" max="12" step="1" value="6">
+          </div>
+          <div class="range-row">
+            <div class="range-head">
+              <span>Hora do dia</span>
+              <strong id="sun-hour-val" class="num">10:00</strong>
+            </div>
+            <input id="sun-hour" type="range" min="6" max="18" step="0.5" value="10">
+          </div>
+          <div class="cell">
+            <span class="cell-t">Posição solar</span>
+            <span id="sun-info" class="cell-v num">—</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <button id="btn-reopen-panel" class="btn pill glass panel-reopen" type="button">Painel</button>
+
+  <!-- Barra de abas flutuante -->
+  <nav class="tabbar flutua" aria-label="Ferramentas do Estúdio">
+    <button class="tab" type="button" data-tab="explore" aria-current="page">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      <span>Explorar</span>
+    </button>
+    <button class="tab" type="button" data-tab="measure">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+      <span>Medir</span>
+    </button>
+    <button class="tab" type="button" data-tab="clip">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>Recortar</span>
+    </button>
+    <button class="tab" type="button" data-tab="furnish">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z"/><path d="M4 18v2"/><path d="M20 18v2"/></svg>
+      <span>Mobiliar</span>
+    </button>
+  </nav>
+
+  <!-- Folha para abrir arquivos locais -->
+  <div id="sheet-files" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-files-title">
+    <div class="sheet-h">
+      <button class="btn sm gray" type="button" data-close>Fechar</button>
+      <strong id="sheet-files-title" class="t-head">Abrir cômodo local</strong>
+      <span style="width:60px"></span>
+    </div>
+    <div class="stack" style="padding:var(--s4)">
+      <p class="t-sub muted" style="margin:0">
+        Seus scans ficam só no seu aparelho. Escolha o pacote do cômodo (.spz, .glb e meta.json) ou um projeto salvo (.json).
+      </p>
+      <button id="btn-pick-room-files" class="btn forte wide" type="button">Escolher arquivos do cômodo</button>
+      <input id="input-room-files" type="file" multiple accept=".spz,.ply,.splat,.ksplat,.sog,.glb,.gltf,.json" hidden>
+
+      <button id="btn-pick-project-json" class="btn wide" type="button">Carregar projeto salvo (.json)</button>
+      <input id="input-project-json" type="file" accept=".json" hidden>
+    </div>
+  </div>
+
+  <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
+
+  <script src="vendor/kit-ui.js"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
