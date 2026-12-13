@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import { buildRealisticFurniture } from './furniture-factory.js';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js';
+import { createFloorMaterial, getFabricTexture, getWoodTexture } from './materials.js';
 
 /**
- * Constrói uma Sala de Exemplo em escala métrica real (5,20 m x 4,10 m x 2,70 m).
- * Y-up: piso em y = 0.0, teto em y = 2.70.
- * Objetos móveis da demo recebem userData.clippable = true para demonstrar o recorte 3D.
+ * Sala de Exemplo em escala métrica real (5,20 m x 4,10 m x 2,70 m) com acabamentos PBR,
+ * 4 paredes completas preparadas para Auto-Cutaway, arco da porta e móveis realistas.
  */
-export function buildDemoRoom() {
+export function buildDemoRoom(wallFinishId = 'nevoa', floorFinishId = 'wood-light') {
   const root = new THREE.Group();
   root.name = 'SalaExemplo';
 
@@ -23,37 +25,36 @@ export function buildDemoRoom() {
     maxZ: D / 2,
   };
 
-  // Materiais em tons pastéis calmos
-  const floorMat = new THREE.MeshStandardMaterial({
-    color: 0xd9cbb8,
-    roughness: 0.78,
-    metalness: 0.04,
-  });
+  const wallFinish = WALL_FINISHES.find((f) => f.id === wallFinishId) || WALL_FINISHES[1];
+  const floorFinish = FLOOR_FINISHES.find((f) => f.id === floorFinishId) || FLOOR_FINISHES[0];
+
+  let floorMat = createFloorMaterial(floorFinish);
   const wallMat = new THREE.MeshStandardMaterial({
-    color: 0xf1f3f5,
+    color: new THREE.Color(wallFinish.color),
     roughness: 0.9,
     metalness: 0.0,
   });
-  const accentWallMat = new THREE.MeshStandardMaterial({
-    color: 0xdce6ee,
-    roughness: 0.88,
-  });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.65,
-  });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xcbe2f0,
     transparent: true,
-    opacity: 0.35,
-    roughness: 0.1,
+    opacity: 0.3,
+    roughness: 0.08,
     metalness: 0.05,
+  });
+  const woodDarkMat = new THREE.MeshStandardMaterial({
+    map: getWoodTexture('#9b7a59', 2, 2),
+    roughness: 0.55,
+  });
+  const curtainMat = new THREE.MeshStandardMaterial({
+    map: getFabricTexture('#f4f2ed', 2, 4),
+    roughness: 0.95,
   });
 
   const structuralMeshes = [];
   const clippableMeshes = [];
 
-  function addBox(w, h, d, x, y, z, mat, opts = {}) {
+  function addBox(parent, w, h, d, x, y, z, mat, opts = {}) {
     const geo = new THREE.BoxGeometry(w, h, d);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
@@ -66,129 +67,159 @@ export function buildDemoRoom() {
       clippable: opts.clippable ?? false,
       label: opts.label || '',
     };
-    root.add(mesh);
+    parent.add(mesh);
     if (opts.structural) structuralMeshes.push(mesh);
     if (opts.clippable) clippableMeshes.push(mesh);
     return mesh;
   }
 
   // Piso
-  addBox(W, 0.06, D, 0, -0.03, 0, floorMat, {
+  const floorMesh = addBox(root, W, 0.06, D, 0, -0.03, 0, floorMat, {
     structural: true,
     isFloor: true,
     castShadow: false,
     label: 'Piso',
   });
 
-  // Parede Norte (-Z) com janela ampla (1,80 m x 1,30 m)
-  // Faixa inferior, superior, esquerda e direita da janela
-  addBox(W + WALL_T * 2, 0.95, WALL_T, 0, 0.475, -D / 2 - WALL_T / 2, accentWallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Norte (abaixo janela)',
-  });
-  addBox(W + WALL_T * 2, 0.45, WALL_T, 0, H - 0.225, -D / 2 - WALL_T / 2, accentWallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Norte (acima janela)',
-  });
-  addBox(1.7, 1.3, WALL_T, -W / 2 + 0.85 - WALL_T / 2, 0.95 + 0.65, -D / 2 - WALL_T / 2, accentWallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Norte Esq',
-  });
-  addBox(1.7, 1.3, WALL_T, W / 2 - 0.85 + WALL_T / 2, 0.95 + 0.65, -D / 2 - WALL_T / 2, accentWallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Norte Dir',
-  });
-  // Vidro e moldura da janela
-  addBox(1.8, 1.3, 0.02, 0, 0.95 + 0.65, -D / 2 - WALL_T / 2, glassMat, {
-    structural: false,
-    castShadow: false,
-    receiveShadow: false,
-    label: 'Janela',
-  });
+  // 4 grupos de parede para Auto-Cutaway (normal aponta PARA DENTRO do cômodo)
+  const wallGroups = [
+    { key: 'north', group: new THREE.Group(), normal: new THREE.Vector3(0, 0, 1) },
+    { key: 'south', group: new THREE.Group(), normal: new THREE.Vector3(0, 0, -1) },
+    { key: 'west', group: new THREE.Group(), normal: new THREE.Vector3(1, 0, 0) },
+    { key: 'east', group: new THREE.Group(), normal: new THREE.Vector3(-1, 0, 0) },
+  ];
+  const byKey = Object.fromEntries(wallGroups.map((wg) => [wg.key, wg.group]));
+  wallGroups.forEach((wg) => root.add(wg.group));
 
-  // Parede Oeste (-X)
-  addBox(WALL_T, H, D, -W / 2 - WALL_T / 2, H / 2, 0, wallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Oeste',
-  });
+  // Parede Norte (-Z) com janela ampla (1,80 m x 1,30 m) + esquadria + cortinas
+  const gN = byKey.north;
+  addBox(gN, W + WALL_T * 2, 0.95, WALL_T, 0, 0.475, -D / 2 - WALL_T / 2, wallMat, { structural: true, isWall: true });
+  addBox(gN, W + WALL_T * 2, 0.45, WALL_T, 0, H - 0.225, -D / 2 - WALL_T / 2, wallMat, { structural: true, isWall: true });
+  addBox(gN, 1.7, 1.3, WALL_T, -W / 2 + 0.85 - WALL_T / 2, 1.6, -D / 2 - WALL_T / 2, wallMat, { structural: true, isWall: true });
+  addBox(gN, 1.7, 1.3, WALL_T, W / 2 - 0.85 + WALL_T / 2, 1.6, -D / 2 - WALL_T / 2, wallMat, { structural: true, isWall: true });
+  addBox(gN, 1.8, 1.3, 0.02, 0, 1.6, -D / 2 - WALL_T / 2, glassMat, { castShadow: false, receiveShadow: false });
+  // Peitoril + esquadria + cortinas
+  addBox(gN, 1.86, 0.04, 0.2, 0, 0.95, -D / 2 - 0.03, trimMat, { structural: true });
+  addBox(gN, 0.04, 1.3, 0.04, 0, 1.6, -D / 2 - WALL_T / 2, trimMat, { castShadow: false });
+  addBox(gN, 0.38, 2.35, 0.08, -1.05, 1.25, -D / 2 + 0.06, curtainMat, { castShadow: true });
+  addBox(gN, 0.38, 2.35, 0.08, 1.05, 1.25, -D / 2 + 0.06, curtainMat, { castShadow: true });
+  addBox(gN, W, 0.09, 0.02, 0, 0.045, -D / 2 + 0.01, trimMat, { structural: true, castShadow: false });
 
-  // Parede Leste (+X) com porta (0,80 m x 2,10 m)
-  addBox(WALL_T, H, 2.5, W / 2 + WALL_T / 2, H / 2, -D / 2 + 1.25, wallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Leste',
-  });
-  addBox(WALL_T, H, 0.8, W / 2 + WALL_T / 2, H / 2, D / 2 - 0.4, wallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Leste',
-  });
-  addBox(WALL_T, 0.6, 0.8, W / 2 + WALL_T / 2, 2.1 + 0.3, D / 2 - 1.2, wallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Bandeira da Porta',
-  });
-  // Folha da porta entreaberta (0,80 x 2,10)
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0xcab8a3, roughness: 0.6 });
-  addBox(0.04, 2.08, 0.8, W / 2 + 0.02, 1.04, D / 2 - 1.2, doorMat, {
-    structural: true,
-    label: 'Porta (0,80 m)',
-  });
+  // Parede Sul (+Z) completa (o Auto-Cutaway rebaixa automaticamente quando a câmera olha de frente)
+  const gS = byKey.south;
+  addBox(gS, W + WALL_T * 2, H, WALL_T, 0, H / 2, D / 2 + WALL_T / 2, wallMat, { structural: true, isWall: true });
+  addBox(gS, W, 0.09, 0.02, 0, 0.045, D / 2 - 0.01, trimMat, { structural: true, castShadow: false });
 
-  // Parede Sul (+Z) baixa (meia-parede para facilitar visão em órbita)
-  addBox(W + WALL_T * 2, 0.45, WALL_T, 0, 0.225, D / 2 + WALL_T / 2, wallMat, {
-    structural: true,
-    isWall: true,
-    label: 'Parede Sul (corte)',
+  // Parede Oeste (-X) com quadro minimalista
+  const gW = byKey.west;
+  addBox(gW, WALL_T, H, D, -W / 2 - WALL_T / 2, H / 2, 0, wallMat, { structural: true, isWall: true });
+  addBox(gW, 0.02, 0.09, D, -W / 2 + 0.01, 0.045, 0, trimMat, { structural: true, castShadow: false });
+  addBox(gW, 0.03, 0.72, 1.05, -W / 2 + 0.02, 1.55, 0, woodDarkMat, { castShadow: true });
+  addBox(gW, 0.035, 0.62, 0.95, -W / 2 + 0.022, 1.55, 0, curtainMat, { castShadow: false });
+
+  // Parede Leste (+X) com porta (0,80 m x 2,10 m) e batente
+  const gE = byKey.east;
+  addBox(gE, WALL_T, H, 2.5, W / 2 + WALL_T / 2, H / 2, -D / 2 + 1.25, wallMat, { structural: true, isWall: true });
+  addBox(gE, WALL_T, H, 0.8, W / 2 + WALL_T / 2, H / 2, D / 2 - 0.4, wallMat, { structural: true, isWall: true });
+  addBox(gE, WALL_T, 0.6, 0.8, W / 2 + WALL_T / 2, 2.4, D / 2 - 1.2, wallMat, { structural: true, isWall: true });
+  addBox(gE, 0.04, 2.08, 0.8, W / 2 + 0.02, 1.04, D / 2 - 1.2, woodDarkMat, { structural: true, label: 'Porta (0,80 m)' });
+  addBox(gE, 0.02, 0.09, 2.48, W / 2 - 0.01, 0.045, -D / 2 + 1.24, trimMat, { structural: true, castShadow: false });
+
+  // Arco de abertura da porta no piso (indica zona livre para ergonomia)
+  const doorHinge = { x: W / 2, z: D / 2 - 0.8 };
+  const doorSwing = { x: doorHinge.x, z: doorHinge.z, radius: 0.85 };
+  const arcPts = [];
+  for (let i = 0; i <= 20; i++) {
+    const a = (i / 20) * (Math.PI / 2);
+    arcPts.push(new THREE.Vector3(doorHinge.x - Math.sin(a) * 0.8, 0.008, doorHinge.z - Math.cos(a) * 0.8));
+  }
+  const arcLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(arcPts),
+    new THREE.LineBasicMaterial({ color: 0x7da1b8, transparent: true, opacity: 0.55 })
+  );
+  root.add(arcLine);
+
+  // Tapete central em tecido
+  const rugMat = new THREE.MeshStandardMaterial({
+    map: getFabricTexture('#e6e1d8', 4, 3),
+    roughness: 0.96,
   });
-
-  // Rodapés
-  addBox(W, 0.08, 0.02, 0, 0.04, -D / 2 + 0.01, trimMat, { structural: true, castShadow: false });
-  addBox(0.02, 0.08, D, -W / 2 + 0.01, 0.04, 0, trimMat, { structural: true, castShadow: false });
-
-  // Móveis reais simulados (podem ser escondidos com a caixa de recorte)
-  const sofaMat = new THREE.MeshStandardMaterial({ color: 0x8fa6bc, roughness: 0.85 });
-  const cushionMat = new THREE.MeshStandardMaterial({ color: 0xb7c9d9, roughness: 0.9 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0xb89e82, roughness: 0.65 });
-  const rugMat = new THREE.MeshStandardMaterial({ color: 0xe6e1d8, roughness: 0.95 });
-  const tvMat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.35 });
-  const plantMat = new THREE.MeshStandardMaterial({ color: 0x86a889, roughness: 0.8 });
-
-  // Tapete (2,40 x 1,70)
-  addBox(2.4, 0.012, 1.7, -0.2, 0.006, 0.1, rugMat, {
+  addBox(root, 2.5, 0.012, 1.8, -0.25, 0.006, 0.05, rugMat, {
     structural: true,
     castShadow: false,
     label: 'Tapete',
   });
 
-  // Sofá existente (2,10 x 0,90 x 0,80) encostado perto da parede Oeste
-  addBox(0.9, 0.42, 2.1, -1.95, 0.21, 0.0, sofaMat, { clippable: true, label: 'Sofá (base)' });
-  addBox(0.22, 0.78, 2.1, -2.29, 0.39, 0.0, sofaMat, { clippable: true, label: 'Sofá (encosto)' });
-  addBox(0.86, 0.56, 0.16, -1.95, 0.28, -0.97, cushionMat, { clippable: true });
-  addBox(0.86, 0.56, 0.16, -1.95, 0.28, 0.97, cushionMat, { clippable: true });
+  // Móveis reais existentes na sala (podem ser escondidos com a Caixa de Recorte)
+  function addClippableGroup(grp, x, z, rotY = 0) {
+    grp.position.set(x, 0, z);
+    grp.rotation.y = rotY;
+    grp.traverse((node) => {
+      if (node.isMesh) {
+        node.userData.clippable = true;
+        clippableMeshes.push(node);
+      }
+    });
+    root.add(grp);
+  }
 
-  // Mesa de centro (1,10 x 0,60 x 0,38)
-  addBox(0.6, 0.04, 1.1, -0.65, 0.36, 0.0, woodMat, { clippable: true, label: 'Mesa de centro' });
-  addBox(0.5, 0.34, 0.95, -0.65, 0.17, 0.0, woodMat, { clippable: true });
+  const realSofa = buildRealisticFurniture({ kind: 'sofa-3', width: 2.1, depth: 0.9, height: 0.85, color: '#8fa6bc' });
+  addClippableGroup(realSofa, -1.95, 0, Math.PI / 2);
 
-  // Rack + TV na parede Leste/Norte
-  addBox(1.8, 0.48, 0.42, 0.2, 0.24, -1.78, woodMat, { clippable: true, label: 'Rack TV' });
-  addBox(1.25, 0.72, 0.05, 0.2, 1.05, -1.92, tvMat, { clippable: true, label: 'TV' });
+  const realTable = buildRealisticFurniture({ kind: 'mesa-centro', width: 1.1, depth: 0.6, height: 0.38, color: '#bfa68a' });
+  addClippableGroup(realTable, -0.65, 0, Math.PI / 2);
 
-  // Vaso com planta no canto
-  addBox(0.32, 0.38, 0.32, -2.15, 0.19, -1.65, trimMat, { clippable: true, label: 'Vaso' });
-  addBox(0.45, 0.55, 0.45, -2.15, 0.64, -1.65, plantMat, { clippable: true, label: 'Planta' });
+  const realLamp = buildRealisticFurniture({ kind: 'luminaria', width: 0.4, depth: 0.4, height: 1.65, color: '#e6dfd3' });
+  addClippableGroup(realLamp, -2.15, 1.5, 0);
+
+  // Rack + TV
+  const rackGroup = new THREE.Group();
+  const tvMat = new THREE.MeshStandardMaterial({ color: 0x22272d, roughness: 0.25, metalness: 0.2 });
+  addBox(rackGroup, 1.8, 0.46, 0.42, 0, 0.23, 0, woodDarkMat, { clippable: true });
+  addBox(rackGroup, 1.28, 0.72, 0.04, 0, 1.02, -0.14, tvMat, { clippable: true });
+  rackGroup.position.set(0.25, 0, -1.78);
+  root.add(rackGroup);
+
+  // Planta ornamental orgânica no canto
+  const plantGroup = new THREE.Group();
+  addBox(plantGroup, 0.34, 0.38, 0.34, 0, 0.19, 0, trimMat, { clippable: true });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x7fa382, roughness: 0.82 });
+  for (const [lx, ly, lz, r] of [
+    [0, 0.58, 0, 0.22],
+    [-0.1, 0.72, 0.08, 0.16],
+    [0.12, 0.68, -0.06, 0.17],
+  ]) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), leafMat);
+    leaf.position.set(lx, ly, lz);
+    leaf.castShadow = true;
+    leaf.userData.clippable = true;
+    clippableMeshes.push(leaf);
+    plantGroup.add(leaf);
+  }
+  plantGroup.position.set(-2.15, 0, -1.65);
+  root.add(plantGroup);
+
+  function applyFinishes(nextWallId, nextFloorId) {
+    const wf = WALL_FINISHES.find((f) => f.id === nextWallId);
+    if (wf) wallMat.color.set(wf.color);
+
+    const ff = FLOOR_FINISHES.find((f) => f.id === nextFloorId);
+    if (ff) {
+      const nextFloorMat = createFloorMaterial(ff);
+      floorMesh.material = nextFloorMat;
+      floorMat.dispose();
+      floorMat = nextFloorMat;
+    }
+  }
 
   return {
     root,
     bounds,
+    wallGroups,
+    doorSwing,
     structuralMeshes,
     clippableMeshes,
+    applyFinishes,
     meta: {
       name: 'Sala Exemplo (5,20 × 4,10 m)',
       width: W,

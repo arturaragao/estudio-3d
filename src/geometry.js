@@ -1,5 +1,6 @@
 /**
- * Funções geométricas puras, cálculo solar e serialização de projeto para o Estúdio 3D.
+ * Funções geométricas puras, ergonomia, estimativa de reforma, cálculo solar,
+ * terraplanagem e serialização para o Estúdio 3D.
  * Todas as medidas são em metros, sistema Y-up (padrão Three.js / glTF / SPZ).
  */
 
@@ -11,32 +12,54 @@ export const CITIES = {
 export const REFORM_STATUS = {
   keep: { label: 'Manter', color: '#7da1b8', badge: 'ok' },
   demolish: { label: 'Demolir', color: '#c4727e', badge: 'bad' },
-  build: { label: 'Construir', color: '#6b9d86', badge: 'warn' },
+  build: { label: 'Novo', color: '#6b9d86', badge: 'warn' },
 };
 
-export const FURNITURE_CATALOG = [
-  { id: 'sofa-3', name: 'Sofá 3 lugares', width: 2.1, depth: 0.9, height: 0.85, color: '#9ab0c4' },
-  { id: 'poltrona', name: 'Poltrona', width: 0.85, depth: 0.85, height: 0.82, color: '#a8b8a0' },
-  { id: 'mesa-6', name: 'Mesa 6 lugares', width: 1.8, depth: 0.9, height: 0.76, color: '#c9b49a' },
-  { id: 'cama-casal', name: 'Cama Casal', width: 1.58, depth: 1.98, height: 0.55, color: '#b5a8c4' },
-  { id: 'escrivaninha', name: 'Escrivaninha', width: 1.4, depth: 0.65, height: 0.75, color: '#c4b8a5' },
-  { id: 'armario', name: 'Armário', width: 1.6, depth: 0.6, height: 2.2, color: '#9faab5' },
+export const WALL_FINISHES = [
+  { id: 'ice', name: 'Branco Gelo', color: '#f3f4f6' },
+  { id: 'nevoa', name: 'Névoa Suave', color: '#dce6ee' },
+  { id: 'areia', name: 'Areia Quente', color: '#ebe2d5' },
+  { id: 'salvia', name: 'Sálvia Claro', color: '#dce6dd' },
+  { id: 'pedra', name: 'Pedra Clara', color: '#e2e0dc' },
 ];
 
-/**
- * Distância euclidiana 3D em metros entre dois pontos { x, y, z }.
- */
-export function distance3D(a, b) {
-  if (!a || !b) return 0;
-  const dx = Number(b.x) - Number(a.x);
-  const dy = Number(b.y) - Number(a.y);
-  const dz = Number(b.z) - Number(a.z);
-  return Math.hypot(dx, dy, dz);
+export const FLOOR_FINISHES = [
+  { id: 'wood-light', name: 'Madeira Clara', type: 'wood', color: '#d6c1a5' },
+  { id: 'wood-walnut', name: 'Nogueira', type: 'wood', color: '#9c7858' },
+  { id: 'porcelain', name: 'Porcelanato Areia', type: 'tile', color: '#e6e1d8' },
+  { id: 'concrete', name: 'Cimento Queimado', type: 'concrete', color: '#c7c9cc' },
+];
+
+export const FURNITURE_CATALOG = [
+  { id: 'sofa-3', kind: 'sofa-3', name: 'Sofá 3 lugares', width: 2.1, depth: 0.9, height: 0.85, color: '#8fa6bc' },
+  { id: 'poltrona', kind: 'poltrona', name: 'Poltrona', width: 0.85, depth: 0.85, height: 0.82, color: '#9ab4a0' },
+  { id: 'mesa-6', kind: 'mesa-6', name: 'Mesa 6 lugares', width: 1.8, depth: 1.6, height: 0.76, color: '#c4aa8c' },
+  { id: 'cama-casal', kind: 'cama-casal', name: 'Cama Casal', width: 1.58, depth: 1.98, height: 0.55, color: '#b5a8c4' },
+  { id: 'escrivaninha', kind: 'escrivaninha', name: 'Escrivaninha', width: 1.4, depth: 0.65, height: 0.75, color: '#c8b69d' },
+  { id: 'armario', kind: 'armario', name: 'Armário', width: 1.6, depth: 0.6, height: 2.2, color: '#d8dce0' },
+  { id: 'mesa-centro', kind: 'mesa-centro', name: 'Mesa de centro', width: 1.1, depth: 0.6, height: 0.38, color: '#bfa68a' },
+  { id: 'luminaria', kind: 'luminaria', name: 'Luminária piso', width: 0.4, depth: 0.4, height: 1.65, color: '#e6dfd3' },
+];
+
+export function snapValue(v, step = 0.1) {
+  if (!step || step <= 0) return v;
+  return Math.round(v / step) * step;
 }
 
-/**
- * Área de um polígono 3D em m² usando o método de Newell (funciona em piso, parede ou plano inclinado).
- */
+export function snapAngleRad(rad, degStep = 15) {
+  const stepRad = (degStep * Math.PI) / 180;
+  return Math.round(rad / stepRad) * stepRad;
+}
+
+export function distance3D(a, b) {
+  if (!a || !b) return 0;
+  return Math.hypot(
+    Number(b.x) - Number(a.x),
+    Number(b.y) - Number(a.y),
+    Number(b.z) - Number(a.z)
+  );
+}
+
 export function polygonArea3D(points) {
   if (!Array.isArray(points) || points.length < 3) return 0;
   let nx = 0;
@@ -53,9 +76,6 @@ export function polygonArea3D(points) {
   return 0.5 * Math.hypot(nx, ny, nz);
 }
 
-/**
- * Calcula AABB no plano horizontal + altura a partir de centro (x, y, z), dimensões e rotação Y (radianos).
- */
 export function getOrientedFootprintBox(item) {
   const w = Number(item.width) || 0.5;
   const d = Number(item.depth) || 0.5;
@@ -80,9 +100,6 @@ export function getOrientedFootprintBox(item) {
   };
 }
 
-/**
- * Mantém o centro do móvel dentro dos limites do cômodo (roomBounds: { minX, maxX, minZ, maxZ }).
- */
 export function clampFurnitureToRoom(item, roomBounds) {
   if (!roomBounds) return { ...item };
   const box = getOrientedFootprintBox(item);
@@ -106,9 +123,6 @@ export function clampFurnitureToRoom(item, roomBounds) {
   return { ...item, x: clampedX, z: clampedZ };
 }
 
-/**
- * Verifica sobreposição AABB entre duas caixas (tolerância de 5 mm para evitar falso positivo em encosto).
- */
 export function checkCollision(boxA, boxB, margin = 0.005) {
   if (!boxA || !boxB) return false;
   return (
@@ -122,18 +136,184 @@ export function checkCollision(boxA, boxB, margin = 0.005) {
 }
 
 /**
- * Calcula posição solar aproximada (elevação, azimute e vetor unitário Y-up onde -Z é Norte, +X é Leste).
- * month: 1..12, hour: 0..24 (hora local solar aproximada para BRT UTC-3).
+ * Distância horizontal mínima entre duas caixas AABB no plano XZ (0 se sobrepostas).
  */
+function horizontalGap(boxA, boxB) {
+  const dx = Math.max(0, boxA.minX - boxB.maxX, boxB.minX - boxA.maxX);
+  const dz = Math.max(0, boxA.minZ - boxB.maxZ, boxB.minZ - boxA.maxZ);
+  return Math.hypot(dx, dz);
+}
+
+/**
+ * Checagens automáticas de ergonomia (estilo Floorcery):
+ * - Colisões entre móveis
+ * - Móvel invadindo o arco de abertura da porta
+ * - Passagem estreita (< 0,60 m) entre móveis próximos
+ */
+export function runErgonomicsChecks(furnitureItems = [], roomBounds = null, doorSwing = null) {
+  const findings = [];
+  const active = furnitureItems.filter((f) => f.status !== 'demolish');
+  const boxes = active.map((f) => ({ item: f, box: getOrientedFootprintBox(f) }));
+
+  // 1. Colisões e passagens estreitas
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      if (checkCollision(a.box, b.box)) {
+        findings.push({
+          severity: 'bad',
+          title: `Sobreposição: ${a.item.name} e ${b.item.name}`,
+          detail: 'Os dois móveis estão ocupando o mesmo espaço.',
+          itemId: a.item.id,
+        });
+      } else {
+        const gap = horizontalGap(a.box, b.box);
+        if (gap > 0.02 && gap < 0.6) {
+          findings.push({
+            severity: 'warn',
+            title: `Passagem estreita (${(gap * 100).toFixed(0)} cm)`,
+            detail: `Entre ${a.item.name} e ${b.item.name}. Recomendado mínimo de 60 cm.`,
+            itemId: a.item.id,
+          });
+        }
+      }
+    }
+
+    // 2. Arco da porta
+    if (doorSwing) {
+      const b = boxes[i].box;
+      const closestX = Math.max(b.minX, Math.min(doorSwing.x, b.maxX));
+      const closestZ = Math.max(b.minZ, Math.min(doorSwing.z, b.maxZ));
+      const dist = Math.hypot(closestX - doorSwing.x, closestZ - doorSwing.z);
+      if (dist < doorSwing.radius) {
+        findings.push({
+          severity: 'bad',
+          title: `Porta bloqueada por ${boxes[i].item.name}`,
+          detail: `Invade a área de abertura da porta (${doorSwing.radius.toFixed(2)} m).`,
+          itemId: boxes[i].item.id,
+        });
+      }
+    }
+
+    // 3. Limite do cômodo
+    if (roomBounds) {
+      const b = boxes[i].box;
+      if (
+        b.minX < roomBounds.minX - 0.01 ||
+        b.maxX > roomBounds.maxX + 0.01 ||
+        b.minZ < roomBounds.minZ - 0.01 ||
+        b.maxZ > roomBounds.maxZ + 0.01
+      ) {
+        findings.push({
+          severity: 'bad',
+          title: `${boxes[i].item.name} fora da parede`,
+          detail: 'Ajuste a posição para caber no cômodo.',
+          itemId: boxes[i].item.id,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+/**
+ * Estimador automático de materiais e resumo de reforma para o cômodo.
+ */
+export function computeRenovationEstimate(roomMeta = {}, furnitureItems = []) {
+  const width = Number(roomMeta.width) || 5.2;
+  const depth = Number(roomMeta.depth) || 4.1;
+  const height = Number(roomMeta.height) || 2.7;
+
+  const floorAreaM2 = width * depth;
+  const perimeterM = 2 * (width + depth);
+  // Desconta porta padrão (1.68 m²) e janela padrão (2.34 m²)
+  const openingsM2 = 1.68 + 2.34;
+  const wallAreaM2 = Math.max(0, perimeterM * height - openingsM2);
+
+  // Piso: +10% de perda, caixas de 2,0 m²
+  const floorBoxes = Math.ceil((floorAreaM2 * 1.1) / 2.0);
+  // Tinta: 2 demãos, rendimento 10 m²/L
+  const paintLiters = Math.ceil((wallAreaM2 * 2) / 10);
+
+  const counts = { keep: 0, demolish: 0, build: 0 };
+  for (const f of furnitureItems) {
+    if (f.status === 'keep') counts.keep++;
+    else if (f.status === 'demolish') counts.demolish++;
+    else counts.build++;
+  }
+
+  return {
+    floorAreaM2: Number(floorAreaM2.toFixed(2)),
+    perimeterM: Number(perimeterM.toFixed(2)),
+    wallAreaM2: Number(wallAreaM2.toFixed(2)),
+    floorBoxes,
+    paintLiters,
+    counts,
+  };
+}
+
+/**
+ * Modelo de terreno de exemplo para o Sítio (60 × 60 m, encosta suave ~6 m de desnível).
+ */
+export function sampleTerrainHeight(x, z) {
+  const slope = 0.08 * x + 0.05 * z;
+  const undulation = 0.9 * Math.sin(x * 0.11) * Math.cos(z * 0.09) + 0.45 * Math.cos((x + z) * 0.07);
+  return 3.2 + slope + undulation;
+}
+
+/**
+ * Calcula volumes de corte, aterro e saldo em m³ para um platô retangular sobre o terreno.
+ */
+export function computeCutFillVolume(plateau, heightFn = sampleTerrainHeight, step = 1.0) {
+  const px = Number(plateau?.x) || 0;
+  const pz = Number(plateau?.z) || 0;
+  const w = Math.max(2, Number(plateau?.w) || 12);
+  const d = Math.max(2, Number(plateau?.d) || 10);
+  const elev = Number(plateau?.elevation ?? 3.5);
+
+  let cutM3 = 0;
+  let fillM3 = 0;
+  let samples = 0;
+  let minH = Infinity;
+  let maxH = -Infinity;
+  const cellArea = step * step;
+
+  for (let dx = -w / 2 + step / 2; dx < w / 2; dx += step) {
+    for (let dz = -d / 2 + step / 2; dz < d / 2; dz += step) {
+      const h = heightFn(px + dx, pz + dz);
+      minH = Math.min(minH, h);
+      maxH = Math.max(maxH, h);
+      const diff = h - elev;
+      if (diff > 0) cutM3 += diff * cellArea;
+      else fillM3 += -diff * cellArea;
+      samples++;
+    }
+  }
+
+  const netM3 = cutM3 - fillM3;
+  const totalMoved = cutM3 + fillM3;
+  const trucks12m3 = Math.ceil(Math.max(cutM3, fillM3) / 12);
+  const span = Math.max(w, d);
+  const avgSlopePct = samples > 0 ? ((maxH - minH) / span) * 100 : 0;
+
+  return {
+    cutM3: Number(cutM3.toFixed(1)),
+    fillM3: Number(fillM3.toFixed(1)),
+    netM3: Number(netM3.toFixed(1)),
+    totalMoved: Number(totalMoved.toFixed(1)),
+    trucks12m3,
+    avgSlopePct: Number(avgSlopePct.toFixed(1)),
+  };
+}
+
 export function computeSunPosition(lat, lon, month, hour) {
   const rad = Math.PI / 180;
   const m = Math.min(12, Math.max(1, Number(month) || 6));
   const h = Math.min(24, Math.max(0, Number(hour) || 12));
-  // Dia do ano aproximado (meio do mês)
   const dayOfYear = Math.round((m - 1) * 30.4 + 15);
-  // Declinação solar (Cooper)
   const decl = 23.45 * Math.sin(rad * (360 / 365) * (dayOfYear - 81));
-  // Correção simples de longitude em relação ao fuso BRT (-45°)
   const lstm = -45;
   const solarTime = h + (lon - lstm) / 15;
   const hourAngle = 15 * (solarTime - 12);
@@ -156,7 +336,6 @@ export function computeSunPosition(lat, lon, month, hour) {
 
   const azR = azDeg * rad;
   const cosEl = Math.cos(elevR);
-  // Y-up: +Y cima, -Z Norte, +X Leste
   const x = cosEl * Math.sin(azR);
   const y = Math.sin(elevR);
   const z = -cosEl * Math.cos(azR);
@@ -169,27 +348,26 @@ export function computeSunPosition(lat, lon, month, hour) {
   };
 }
 
-/**
- * Serializa o estado do Estúdio 3D em JSON seguro para localStorage / arquivo local.
- */
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
+    version: '0.2.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',
     sunMonth: Number(state.sunMonth) || 6,
     sunHour: Number(state.sunHour) || 10,
+    wallFinish: String(state.wallFinish || 'nevoa'),
+    floorFinish: String(state.floorFinish || 'wood-light'),
     measurements: Array.isArray(state.measurements) ? state.measurements : [],
     clipBoxes: Array.isArray(state.clipBoxes) ? state.clipBoxes : [],
     furniture: Array.isArray(state.furniture) ? state.furniture : [],
+    bookmarks: Array.isArray(state.bookmarks) ? state.bookmarks : [],
+    plateau: state.plateau || { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 },
   };
   return JSON.stringify(payload, null, 2);
 }
 
-/**
- * Valida e interpreta um JSON de projeto salvo. Lança erro claro se inválido.
- */
 export function parseProject(raw) {
   let data;
   try {
@@ -205,8 +383,20 @@ export function parseProject(raw) {
     city: data.city === 'itajai' ? 'itajai' : 'blumenau',
     sunMonth: Math.min(12, Math.max(1, Number(data.sunMonth) || 6)),
     sunHour: Math.min(20, Math.max(5, Number(data.sunHour) || 10)),
+    wallFinish: String(data.wallFinish || 'nevoa'),
+    floorFinish: String(data.floorFinish || 'wood-light'),
     measurements: Array.isArray(data.measurements) ? data.measurements : [],
     clipBoxes: Array.isArray(data.clipBoxes) ? data.clipBoxes : [],
     furniture: Array.isArray(data.furniture) ? data.furniture : [],
+    bookmarks: Array.isArray(data.bookmarks) ? data.bookmarks : [],
+    plateau: data.plateau && typeof data.plateau === 'object'
+      ? {
+          x: Number(data.plateau.x) || 0,
+          z: Number(data.plateau.z) || 0,
+          w: Math.max(2, Number(data.plateau.w) || 12),
+          d: Math.max(2, Number(data.plateau.d) || 10),
+          elevation: Number(data.plateau.elevation ?? 3.5),
+        }
+      : { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 },
   };
 }

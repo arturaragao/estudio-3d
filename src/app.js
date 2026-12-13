@@ -1,8 +1,12 @@
 import {
-  CITIES,
+  FLOOR_FINISHES,
   FURNITURE_CATALOG,
   REFORM_STATUS,
+  WALL_FINISHES,
+  computeCutFillVolume,
+  computeRenovationEstimate,
   parseProject,
+  runErgonomicsChecks,
   serializeProject,
 } from './geometry.js';
 import { StudioEngine } from './studio-engine.js';
@@ -15,28 +19,40 @@ const MONTHS = [
 ];
 
 const canvas = document.getElementById('studio-canvas');
+const labelsEl = document.getElementById('labels-overlay');
 const sceneTitleEl = document.getElementById('scene-title');
 const panelEl = document.getElementById('studio-panel');
 const panelTitleEl = document.getElementById('panel-title');
 const reopenBtn = document.getElementById('btn-reopen-panel');
 const toolHintEl = document.getElementById('tool-hint');
+const undoBtn = document.getElementById('btn-undo');
 
 let currentTab = 'explore';
 let measureMode = 'line';
 let sunOpen = false;
+let envMode = 'house';
 let cityKey = 'blumenau';
 let sunMonth = 6;
 let sunHour = 10;
+let wallFinish = 'nevoa';
+let floorFinish = 'wood-light';
 let sceneName = 'Sala Exemplo';
+let bookmarks = [];
+let plateau = { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 };
+
+const undoStack = [];
+let isRestoringHistory = false;
 
 let engine;
 try {
   engine = new StudioEngine(canvas, {
+    labelsEl,
     onStateChange: () => {
-      renderMeasures();
-      renderClipBoxes();
-      renderFurnitureList();
-      updateSelectedCard(engine.getSelectedFurniture());
+      if (!isRestoringHistory) pushHistorySnapshot();
+      refreshAllPanels();
+      saveToLocal();
+    },
+    onSaveOnly: () => {
       saveToLocal();
     },
     onSelectionChange: (item) => {
@@ -55,6 +71,46 @@ try {
   toolHintEl.textContent = 'WebGL2 não disponível neste navegador. Ative a aceleração gráfica.';
   throw new Error('Falha ao inicializar WebGL2');
 }
+
+function getCurrentSnapshot() {
+  return serializeProject(
+    engine.exportState({
+      sceneName,
+      city: cityKey,
+      sunMonth,
+      sunHour,
+      wallFinish,
+      floorFinish,
+      bookmarks,
+      plateau,
+    })
+  );
+}
+
+function pushHistorySnapshot() {
+  const snap = getCurrentSnapshot();
+  if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snap) return;
+  undoStack.push(snap);
+  if (undoStack.length > 25) undoStack.shift();
+  undoBtn.disabled = undoStack.length <= 1;
+}
+
+function performUndo() {
+  if (undoStack.length <= 1) return;
+  undoStack.pop();
+  const prev = undoStack[undoStack.length - 1];
+  isRestoringHistory = true;
+  try {
+    applyLoadedProject(parseProject(prev));
+    saveToLocal();
+    window.kitui?.toast('Ação desfeita');
+  } finally {
+    isRestoringHistory = false;
+    undoBtn.disabled = undoStack.length <= 1;
+  }
+}
+
+undoBtn.addEventListener('click', performUndo);
 
 // ---------- TEMA CLARO / ESCURO ----------
 function applyTheme(theme) {
@@ -77,12 +133,61 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   applyTheme(next);
 });
 
+// ---------- AMBIENTE CASA / SÍTIO & ANTES / PROPOSTA ----------
+document.querySelectorAll('[data-env]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    envMode = btn.dataset.env;
+    document.querySelectorAll('[data-env]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.env === envMode));
+    });
+    const isSite = envMode === 'site';
+    document.getElementById('compare-wrap').style.display = isSite ? 'none' : 'flex';
+    document.getElementById('house-reform-view').style.display = isSite ? 'none' : 'flex';
+    document.getElementById('site-plateau-view').style.display = isSite ? 'flex' : 'none';
+    document.getElementById('tab-reform-label').textContent = isSite ? 'Platô' : 'Reforma';
+
+    if (isSite) {
+      cityKey = 'itajai';
+      document.querySelectorAll('[data-city]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.city === 'itajai'));
+      });
+      refreshSun();
+      switchTab('reform');
+    } else {
+      switchTab('explore');
+    }
+    engine.setEnvironmentMode(envMode, plateau);
+    refreshCutFill();
+  });
+});
+
+document.querySelectorAll('[data-compare]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.compare;
+    document.querySelectorAll('[data-compare]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.compare === mode));
+    });
+    engine.setComparisonMode(mode);
+    window.kitui?.toast(mode === 'before' ? 'Mostrando estado original' : 'Mostrando proposta');
+  });
+});
+
+document.getElementById('btn-snapshot').addEventListener('click', () => {
+  const dataUrl = engine.captureScreenshot();
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = `${sceneName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'estudio-3d'}.png`;
+  a.click();
+  window.kitui?.toast('Foto PNG salva');
+});
+
 // ---------- NAVEGAÇÃO DE ABAS E PAINEL ----------
 const TAB_TITLES = {
   explore: 'Explorar',
   measure: 'Medir em metros',
   clip: 'Recortar scan',
-  furnish: 'Mobiliar e Reforma',
+  furnish: 'Mobiliar',
+  reform: 'Reforma & Ergonomia',
   sun: 'Simulador Solar',
 };
 
@@ -106,15 +211,24 @@ function switchTab(tab) {
         : 'Clique em 2 pontos na sala para medir';
   } else if (tab === 'furnish') {
     engine.setTool('furnish');
-    toolHintEl.textContent = 'Arraste um móvel no piso para mover';
+    toolHintEl.textContent = 'Toque num móvel e use as setas 3D para mover ou girar';
+  } else if (tab === 'clip') {
+    engine.setTool('clip');
+    toolHintEl.textContent = 'Use as setas 3D para ajustar a caixa de recorte';
   } else {
     engine.setTool('explore');
     toolHintEl.textContent = '';
   }
+
+  if (tab === 'reform') {
+    renderReformPanel();
+    refreshCutFill();
+  }
 }
 
 function showPanelSection(key) {
-  panelTitleEl.textContent = TAB_TITLES[key] || 'Estúdio';
+  const title = key === 'reform' && envMode === 'site' ? 'Platô & Terraplanagem' : TAB_TITLES[key];
+  panelTitleEl.textContent = title || 'Estúdio';
   document.querySelectorAll('.panel-section').forEach((sec) => {
     sec.classList.toggle('ativa', sec.id === `sec-${key}`);
   });
@@ -122,11 +236,15 @@ function showPanelSection(key) {
 
 function openPanel() {
   panelEl.classList.remove('recolhido');
+  panelEl.removeAttribute('inert');
+  panelEl.setAttribute('aria-hidden', 'false');
   reopenBtn.classList.remove('visivel');
 }
 
 function collapsePanel() {
   panelEl.classList.add('recolhido');
+  panelEl.setAttribute('inert', '');
+  panelEl.setAttribute('aria-hidden', 'true');
   reopenBtn.classList.add('visivel');
 }
 
@@ -150,9 +268,8 @@ document.getElementById('btn-sun-panel').addEventListener('click', (e) => {
   }
 });
 
-// ---------- EXPLORAR / CÂMERA / CAMADAS ----------
+// ---------- EXPLORAR / CÂMERA / ACABAMENTOS / VISTAS ----------
 const CAM_NAMES = { orbit: 'Órbita livre', walk: '1ª pessoa (WASD)', top: 'Planta de topo' };
-const CAM_ORDER = ['orbit', 'walk', 'top'];
 
 function setCamera(mode) {
   engine.setCameraMode(mode);
@@ -166,9 +283,8 @@ document.querySelectorAll('[data-cam]').forEach((btn) => {
   btn.addEventListener('click', () => setCamera(btn.dataset.cam));
 });
 
-document.getElementById('btn-camera-mode').addEventListener('click', () => {
-  const idx = CAM_ORDER.indexOf(engine.cameraMode);
-  setCamera(CAM_ORDER[(idx + 1) % CAM_ORDER.length]);
+document.getElementById('chk-cutaway').addEventListener('change', (e) => {
+  engine.setAutoCutaway(e.target.checked);
 });
 
 document.getElementById('chk-splat').addEventListener('change', (e) => {
@@ -189,10 +305,99 @@ document.getElementById('chk-grid').addEventListener('change', (e) => {
   engine.setGridVisible(e.target.checked);
 });
 
+function buildFinishesUI() {
+  const swWrap = document.getElementById('wall-swatches');
+  swWrap.innerHTML = '';
+  for (const wf of WALL_FINISHES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'swatch';
+    btn.style.background = wf.color;
+    btn.title = wf.name;
+    btn.setAttribute('aria-label', `Parede ${wf.name}`);
+    btn.setAttribute('aria-pressed', String(wf.id === wallFinish));
+    btn.addEventListener('click', () => {
+      wallFinish = wf.id;
+      engine.setRoomFinishes(wallFinish, floorFinish);
+      swWrap.querySelectorAll('.swatch').forEach((s) => {
+        s.setAttribute('aria-pressed', String(s === btn));
+      });
+      pushHistorySnapshot();
+      saveToLocal();
+    });
+    swWrap.appendChild(btn);
+  }
+
+  const flWrap = document.getElementById('floor-chips');
+  flWrap.innerHTML = '';
+  for (const ff of FLOOR_FINISHES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip';
+    btn.textContent = ff.name;
+    btn.setAttribute('aria-pressed', String(ff.id === floorFinish));
+    btn.addEventListener('click', () => {
+      floorFinish = ff.id;
+      engine.setRoomFinishes(wallFinish, floorFinish);
+      flWrap.querySelectorAll('.chip').forEach((c) => {
+        c.setAttribute('aria-pressed', String(c === btn));
+      });
+      pushHistorySnapshot();
+      saveToLocal();
+    });
+    flWrap.appendChild(btn);
+  }
+}
+buildFinishesUI();
+
+document.getElementById('btn-add-bookmark').addEventListener('click', () => {
+  const pose = engine.getCameraPose();
+  bookmarks.push({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    name: `Vista ${bookmarks.length + 1}`,
+    ...pose,
+  });
+  renderBookmarks();
+  saveToLocal();
+  window.kitui?.toast('Ângulo salvo');
+});
+
+function renderBookmarks() {
+  const list = document.getElementById('bookmark-list');
+  list.innerHTML = '';
+  if (bookmarks.length === 0) {
+    list.innerHTML = '<div class="t-foot muted" style="padding:var(--s2) var(--s4)">Nenhum ângulo salvo ainda.</div>';
+    return;
+  }
+  for (const b of bookmarks) {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    const goBtn = document.createElement('button');
+    goBtn.className = 'btn sm plain wide';
+    goBtn.style.justifyContent = 'flex-start';
+    goBtn.type = 'button';
+    goBtn.textContent = b.name;
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn sm plain';
+    delBtn.type = 'button';
+    delBtn.textContent = 'Apagar';
+    delBtn.setAttribute('aria-label', `Apagar ${b.name}`);
+    row.append(goBtn, delBtn);
+    goBtn.addEventListener('click', () => engine.goToCameraPose(b));
+    delBtn.addEventListener('click', () => {
+      bookmarks = bookmarks.filter((x) => x.id !== b.id);
+      renderBookmarks();
+      saveToLocal();
+    });
+    list.appendChild(row);
+  }
+}
+
 document.getElementById('btn-reset-demo').addEventListener('click', () => {
-  const meta = engine.loadDemoRoom({ clearAll: true });
+  const meta = engine.loadDemoRoom({ clearAll: true, wallFinish, floorFinish });
   sceneName = 'Sala Exemplo';
   sceneTitleEl.textContent = sceneName;
+  pushHistorySnapshot();
   window.kitui?.toast(`Carregado: ${meta.name}`);
 });
 
@@ -271,6 +476,16 @@ function renderMeasures() {
 }
 
 // ---------- RECORTAR ----------
+document.querySelectorAll('[data-clip-gizmo]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.clipGizmo;
+    document.querySelectorAll('[data-clip-gizmo]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.clipGizmo === mode));
+    });
+    engine.setGizmoMode(mode);
+  });
+});
+
 document.getElementById('btn-add-clip').addEventListener('click', () => {
   engine.addClipBox({
     name: `Recorte ${engine.clipBoxes.length + 1}`,
@@ -293,26 +508,33 @@ function renderClipBoxes() {
     return;
   }
 
-  engine.clipBoxes.forEach((b) => {
+  engine.clipBoxes.forEach((b, idx) => {
     const card = document.createElement('div');
     card.className = 'group';
+    const swId = `clip-sw-${idx}`;
     card.innerHTML = `
       <div class="cell">
-        <span class="cell-t">${b.name}</span>
+        <button class="btn sm plain" type="button" data-select-clip></button>
         <div class="hrow">
-          <input class="switch" type="checkbox" ${b.active ? 'checked' : ''} aria-label="Ativar recorte">
+          <label class="t-cap muted" for="${swId}">Ativo</label>
+          <input id="${swId}" class="switch" type="checkbox" ${b.active ? 'checked' : ''} aria-label="Ativar recorte">
           <button class="btn sm danger" type="button">Apagar</button>
         </div>
       </div>
       <div class="grid-3" style="padding:var(--s2) var(--s3)">
-        <div class="field-compact"><label>X (m)</label><input data-k="x" type="number" step="0.1" value="${b.x}"></div>
-        <div class="field-compact"><label>Y (m)</label><input data-k="y" type="number" step="0.1" value="${b.y}"></div>
-        <div class="field-compact"><label>Z (m)</label><input data-k="z" type="number" step="0.1" value="${b.z}"></div>
-        <div class="field-compact"><label>Larg.</label><input data-k="w" type="number" step="0.1" min="0.2" value="${b.w}"></div>
-        <div class="field-compact"><label>Alt.</label><input data-k="h" type="number" step="0.1" min="0.2" value="${b.h}"></div>
-        <div class="field-compact"><label>Prof.</label><input data-k="d" type="number" step="0.1" min="0.2" value="${b.d}"></div>
+        <div class="field-compact"><label for="cx-${idx}">X (m)</label><input id="cx-${idx}" data-k="x" type="number" step="0.1" value="${b.x}"></div>
+        <div class="field-compact"><label for="cy-${idx}">Y (m)</label><input id="cy-${idx}" data-k="y" type="number" step="0.1" value="${b.y}"></div>
+        <div class="field-compact"><label for="cz-${idx}">Z (m)</label><input id="cz-${idx}" data-k="z" type="number" step="0.1" value="${b.z}"></div>
+        <div class="field-compact"><label for="cw-${idx}">Larg.</label><input id="cw-${idx}" data-k="w" type="number" step="0.1" min="0.2" value="${b.w}"></div>
+        <div class="field-compact"><label for="ch-${idx}">Alt.</label><input id="ch-${idx}" data-k="h" type="number" step="0.1" min="0.2" value="${b.h}"></div>
+        <div class="field-compact"><label for="cd-${idx}">Prof.</label><input id="cd-${idx}" data-k="d" type="number" step="0.1" min="0.2" value="${b.d}"></div>
       </div>
     `;
+    const selBtn = card.querySelector('[data-select-clip]');
+    selBtn.textContent = b.name;
+    selBtn.addEventListener('click', () => {
+      engine.selectClipBox(b.id);
+    });
     card.querySelector('input.switch').addEventListener('change', (e) => {
       engine.updateClipBox(b.id, { active: e.target.checked });
     });
@@ -327,14 +549,14 @@ function renderClipBoxes() {
     card.querySelectorAll('input[data-k]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const val = Number(inp.value);
-        if (!Number.isNaN(val)) engine.updateClipBox(b.id, { [inp.dataset.k]: val });
+        if (!Number.isNaN(val)) engine.updateClipBox(b.id, { [inp.dataset.k]: val }, true);
       });
     });
     container.appendChild(card);
   });
 }
 
-// ---------- MOBILIAR & REFORMA ----------
+// ---------- MOBILIAR & GIZMO ----------
 function buildCatalogGrid() {
   const grid = document.getElementById('catalog-grid');
   grid.innerHTML = '';
@@ -355,6 +577,20 @@ function buildCatalogGrid() {
 }
 buildCatalogGrid();
 
+document.querySelectorAll('[data-gizmo]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.gizmo;
+    document.querySelectorAll('[data-gizmo]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.gizmo === mode));
+    });
+    engine.setGizmoMode(mode);
+  });
+});
+
+document.getElementById('chk-snap').addEventListener('change', (e) => {
+  engine.setSnapEnabled(e.target.checked);
+});
+
 document.getElementById('btn-add-custom').addEventListener('click', () => {
   const name = document.getElementById('custom-name').value.trim() || 'Bloco';
   const wEl = document.getElementById('custom-w');
@@ -372,7 +608,7 @@ document.getElementById('btn-add-custom').addEventListener('click', () => {
     return;
   }
 
-  engine.addFurnitureBox({ name, width, depth, height, status: 'build' });
+  engine.addFurnitureBox({ name, kind: 'box', width, depth, height, status: 'build' });
   window.kitui?.toast(`${name} inserido`);
 });
 
@@ -411,8 +647,11 @@ function updateSelectedCard(item) {
 document.querySelectorAll('[data-status]').forEach((btn) => {
   btn.addEventListener('click', () => engine.setSelectedStatus(btn.dataset.status));
 });
-document.getElementById('btn-rot-15').addEventListener('click', () => engine.rotateSelectedFurniture(15));
 document.getElementById('btn-rot-90').addEventListener('click', () => engine.rotateSelectedFurniture(90));
+document.getElementById('btn-dup-furniture').addEventListener('click', () => {
+  engine.duplicateSelectedFurniture();
+  window.kitui?.toast('Móvel duplicado');
+});
 document.getElementById('btn-del-furniture').addEventListener('click', () => {
   const sel = engine.getSelectedFurniture();
   if (!sel) return;
@@ -440,17 +679,118 @@ function renderFurnitureList() {
       <div class="hrow" style="min-width:0">
         <span class="status-dot" style="background:${st.color}"></span>
         <div style="min-width:0">
-          <div class="t-sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</div>
+          <div class="t-sub" data-fname style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
           <div class="t-foot muted num">${st.label} · ${f.width.toFixed(2)}×${f.depth.toFixed(2)} m</div>
         </div>
       </div>
       <button class="btn sm plain" type="button">Selecionar</button>
     `;
+    row.querySelector('[data-fname]').textContent = f.name;
     row.querySelector('button').addEventListener('click', () => {
       engine.selectFurniture(f.id);
     });
     list.appendChild(row);
   }
+}
+
+// ---------- REFORMA & ERGONOMIA (CASA) ----------
+function renderReformPanel() {
+  const ergList = document.getElementById('ergonomics-list');
+  const findings = runErgonomicsChecks(
+    engine.furnitureItems,
+    engine.roomBounds,
+    engine.doorSwing
+  );
+
+  ergList.innerHTML = '';
+  if (findings.length === 0) {
+    ergList.innerHTML =
+      '<div class="cell"><div class="cell-t"><div>Circulação livre</div><small>Sem colisões ou bloqueios detectados.</small></div><span class="badge ok">OK</span></div>';
+  } else {
+    for (const f of findings) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      const ct = document.createElement('div');
+      ct.className = 'cell-t';
+      const tDiv = document.createElement('div');
+      tDiv.textContent = f.title;
+      const dSmall = document.createElement('small');
+      dSmall.textContent = f.detail;
+      ct.append(tDiv, dSmall);
+      const badge = document.createElement('span');
+      badge.className = `badge ${f.severity}`;
+      badge.textContent = f.severity === 'bad' ? 'Atenção' : 'Aviso';
+      cell.append(ct, badge);
+      ergList.appendChild(cell);
+    }
+  }
+
+  const est = computeRenovationEstimate(engine.roomMeta, engine.furnitureItems);
+  document.getElementById('estimate-cards').innerHTML = `
+    <div class="metric-box">
+      <strong>${est.floorAreaM2} m²</strong>
+      <span>Piso (${est.floorBoxes} cx +10%)</span>
+    </div>
+    <div class="metric-box">
+      <strong>${est.wallAreaM2} m²</strong>
+      <span>Paredes (${est.paintLiters} L tinta)</span>
+    </div>
+  `;
+
+  document.getElementById('estimate-summary').innerHTML = `
+    <div class="cell"><span class="cell-t">Perímetro (rodapé)</span><span class="cell-v num">${est.perimeterM} m</span></div>
+    <div class="cell"><span class="cell-t">Móveis novos</span><span class="cell-v num">${est.counts.build}</span></div>
+    <div class="cell"><span class="cell-t">A manter / demolir</span><span class="cell-v num">${est.counts.keep} / ${est.counts.demolish}</span></div>
+  `;
+}
+
+// ---------- SÍTIO & PLATÔ ----------
+function refreshCutFill() {
+  const res = computeCutFillVolume(plateau);
+  document.getElementById('plat-elev-val').textContent = `${plateau.elevation.toFixed(1)} m`;
+  document.getElementById('plat-w-val').textContent = `${plateau.w} m`;
+  document.getElementById('plat-d-val').textContent = `${plateau.d} m`;
+  document.getElementById('plat-x-val').textContent = `${plateau.x} m`;
+  document.getElementById('plat-z-val').textContent = `${plateau.z} m`;
+
+  document.getElementById('cutfill-cards').innerHTML = `
+    <div class="metric-box">
+      <strong>${res.cutM3} m³</strong>
+      <span>Corte (escavar)</span>
+    </div>
+    <div class="metric-box">
+      <strong>${res.fillM3} m³</strong>
+      <span>Aterro (preencher)</span>
+    </div>
+    <div class="metric-box">
+      <strong>${res.netM3 > 0 ? '+' : ''}${res.netM3} m³</strong>
+      <span>Saldo de terra</span>
+    </div>
+    <div class="metric-box">
+      <strong>${res.trucks12m3}</strong>
+      <span>Caminhões (12 m³)</span>
+    </div>
+  `;
+
+  engine.updateSitePlateau(plateau);
+}
+
+for (const [id, key] of [
+  ['plat-elev', 'elevation'],
+  ['plat-w', 'w'],
+  ['plat-d', 'd'],
+  ['plat-x', 'x'],
+  ['plat-z', 'z'],
+]) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', (e) => {
+    plateau[key] = Number(e.target.value);
+    refreshCutFill();
+    saveToLocal();
+  });
+  el.addEventListener('change', () => {
+    pushHistorySnapshot();
+  });
 }
 
 // ---------- SIMULADOR SOLAR ----------
@@ -525,6 +865,7 @@ document.getElementById('input-project-json').addEventListener('change', async (
   try {
     const parsed = parseProject(await file.text());
     applyLoadedProject(parsed);
+    pushHistorySnapshot();
     window.kitui?.sheet('sheet-files', false);
     window.kitui?.toast(`Projeto carregado: ${parsed.sceneName}`);
   } catch (err) {
@@ -534,7 +875,7 @@ document.getElementById('input-project-json').addEventListener('change', async (
 });
 
 document.getElementById('btn-save-json').addEventListener('click', () => {
-  const json = serializeProject(engine.exportState({ sceneName, city: cityKey, sunMonth, sunHour }));
+  const json = getCurrentSnapshot();
   const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -544,7 +885,6 @@ document.getElementById('btn-save-json').addEventListener('click', () => {
   window.kitui?.toast('Projeto exportado');
 });
 
-// Drag & drop no viewport
 const dropOverlay = document.getElementById('drop-overlay');
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
@@ -561,8 +901,7 @@ window.addEventListener('drop', (e) => {
 
 function saveToLocal() {
   try {
-    const json = serializeProject(engine.exportState({ sceneName, city: cityKey, sunMonth, sunHour }));
-    localStorage.setItem(STORAGE_KEY, json);
+    localStorage.setItem(STORAGE_KEY, getCurrentSnapshot());
   } catch {
     // Silencioso se quota excedida
   }
@@ -574,25 +913,41 @@ function applyLoadedProject(parsed) {
   cityKey = parsed.city;
   sunMonth = parsed.sunMonth;
   sunHour = parsed.sunHour;
+  wallFinish = parsed.wallFinish || 'nevoa';
+  floorFinish = parsed.floorFinish || 'wood-light';
+  bookmarks = parsed.bookmarks || [];
+  if (parsed.plateau) plateau = parsed.plateau;
+
   document.getElementById('sun-month').value = String(sunMonth);
   document.getElementById('sun-hour').value = String(sunHour);
   document.querySelectorAll('[data-city]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.city === cityKey));
   });
+
   engine.importState(parsed);
+  buildFinishesUI();
+  refreshAllPanels();
+}
+
+function refreshAllPanels() {
   refreshSun();
   renderMeasures();
   renderClipBoxes();
   renderFurnitureList();
+  renderBookmarks();
+  renderReformPanel();
+  refreshCutFill();
 }
 
-// Restaura projeto salvo se pertencer à Sala Exemplo (scans locais não ficam salvos no navegador)
+// Restaura projeto salvo se pertencer à Sala Exemplo
 try {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     const parsed = parseProject(saved);
     if (parsed.sceneName === 'Sala Exemplo') {
+      isRestoringHistory = true;
       applyLoadedProject(parsed);
+      isRestoringHistory = false;
     }
   }
 } catch {
@@ -602,10 +957,22 @@ try {
 // Atalhos de teclado
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    performUndo();
+    return;
+  }
   if (e.key === '1') setCamera('orbit');
   if (e.key === '2') setCamera('walk');
   if (e.key === '3') setCamera('top');
-  if (e.key.toLowerCase() === 'r') engine.rotateSelectedFurniture(15);
+  if (e.key.toLowerCase() === 'g') engine.setGizmoMode('translate');
+  if (e.key.toLowerCase() === 'r') {
+    if (engine.selectedFurnitureId) engine.rotateSelectedFurniture(15);
+    else engine.setGizmoMode('rotate');
+  }
+  if (e.key.toLowerCase() === 's' && currentTab === 'clip') {
+    engine.setGizmoMode('scale');
+  }
   if (e.key === 'Escape') {
     engine.cancelPendingMeasure();
     engine.selectFurniture(null);
@@ -615,7 +982,5 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-refreshSun();
-renderMeasures();
-renderClipBoxes();
-renderFurnitureList();
+refreshAllPanels();
+pushHistorySnapshot();

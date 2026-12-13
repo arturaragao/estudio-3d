@@ -12,20 +12,20 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://esm.sh/three@0.175.0",
-      "three/addons/": "https://esm.sh/three@0.175.0/examples/jsm/",
-      "@sparkjsdev/spark": "https://esm.sh/@sparkjsdev/spark@2.4.0?deps=three@0.175.0"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.175.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.175.0/examples/jsm/",
+      "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.4.0/spark.module.js"
     }
   }
   </script>
 </head>
 <body>
-  <!-- Viewport 3D -->
   <div class="viewport-wrap">
     <canvas id="studio-canvas" aria-label="Visualizador 3D do ambiente"></canvas>
   </div>
 
-  <!-- Overlay de arrastar arquivos -->
+  <div id="labels-overlay" class="labels-overlay" aria-hidden="true"></div>
+
   <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
     <div class="stack" style="align-items:center">
       <div class="t-2">Solte os arquivos do cômodo</div>
@@ -35,13 +35,29 @@
 
   <!-- Barra superior flutuante -->
   <header class="topbar">
-    <div class="scene-pill glass">
-      <span id="scene-title" class="scene-title">Sala Exemplo</span>
-      <button id="btn-open-files" class="btn sm" type="button">Abrir</button>
+    <div class="topbar-left">
+      <div class="scene-pill glass">
+        <div class="seg" role="group" aria-label="Ambiente">
+          <button type="button" data-env="house" aria-pressed="true">Casa</button>
+          <button type="button" data-env="site" aria-pressed="false">Sítio</button>
+        </div>
+        <span id="scene-title" class="scene-title">Sala Exemplo</span>
+        <button id="btn-open-files" class="btn sm" type="button">Abrir</button>
+      </div>
+    </div>
+
+    <div id="compare-wrap" class="topbar-center glass">
+      <div class="seg" role="group" aria-label="Comparar Antes e Proposta">
+        <button type="button" data-compare="before" aria-pressed="false">Antes</button>
+        <button type="button" data-compare="proposal" aria-pressed="true">Proposta</button>
+      </div>
     </div>
 
     <div class="topbar-actions">
-      <button id="btn-camera-mode" class="btn circ glass" type="button" aria-label="Alternar câmera" title="Alternar câmera (1/2/3)">
+      <button id="btn-undo" class="btn circ glass" type="button" aria-label="Desfazer última ação" title="Desfazer (Ctrl+Z)" disabled>
+        <svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+      </button>
+      <button id="btn-snapshot" class="btn circ glass" type="button" aria-label="Salvar foto da tela" title="Salvar foto PNG">
         <svg class="ic" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
       </button>
       <button id="btn-sun-panel" class="btn circ glass" type="button" aria-label="Simulador solar" aria-pressed="false" title="Sol e sombras">
@@ -55,11 +71,11 @@
 
   <div id="tool-hint" class="tool-hint glass" role="status" aria-live="polite"></div>
 
-  <!-- Painel contextual da aba ativa -->
+  <!-- Painel contextual -->
   <aside id="studio-panel" class="studio-panel glass" aria-label="Controles do Estúdio">
     <div class="panel-head">
       <strong id="panel-title" class="t-head">Explorar</strong>
-      <button id="btn-collapse-panel" class="btn sm plain" type="button" aria-label="Recolher painel">Ocultar</button>
+      <button id="btn-collapse-panel" class="btn sm plain" type="button">Ocultar</button>
     </div>
 
     <div class="panel-body">
@@ -77,6 +93,10 @@
               <button type="button" data-cam="top" aria-pressed="false">Planta</button>
             </div>
           </div>
+          <label class="cell" for="chk-cutaway">
+            <span class="cell-t">Corte automático de paredes</span>
+            <input id="chk-cutaway" class="switch" type="checkbox" checked>
+          </label>
           <label class="cell" for="chk-splat">
             <span class="cell-t">Splat (.spz / .ply)</span>
             <input id="chk-splat" class="switch" type="checkbox" checked>
@@ -93,6 +113,25 @@
             <span class="cell-t">Piso métrico (1 m)</span>
             <input id="chk-grid" class="switch" type="checkbox" checked>
           </label>
+        </div>
+
+        <div class="group" id="finishes-group">
+          <div class="cell">
+            <span class="cell-t">Cor das paredes</span>
+          </div>
+          <div id="wall-swatches" class="swatch-row"></div>
+          <div class="cell">
+            <span class="cell-t">Acabamento do piso</span>
+          </div>
+          <div id="floor-chips" class="chips" style="padding:0 var(--s4) var(--s3)"></div>
+        </div>
+
+        <div class="group">
+          <div class="cell">
+            <span class="cell-t">Ângulos salvos</span>
+            <button id="btn-add-bookmark" class="btn sm" type="button">Salvar vista</button>
+          </div>
+          <div id="bookmark-list"></div>
         </div>
 
         <div class="group">
@@ -131,17 +170,57 @@
       <!-- ABA 3: RECORTAR -->
       <section id="sec-clip" class="panel-section">
         <p class="t-foot muted" style="margin:0">
-          Cria uma caixa que esconde um móvel real do scan para você testar outro no lugar.
+          Esconde móveis reais do scan. Use as setas 3D na tela para mover ou redimensionar.
         </p>
 
-        <button id="btn-add-clip" class="btn forte wide" type="button">Nova caixa no sofá real</button>
+        <div class="hrow">
+          <button id="btn-add-clip" class="btn forte wide" type="button">Nova caixa no sofá</button>
+          <div class="seg" role="group" aria-label="Modo do recorte">
+            <button type="button" data-clip-gizmo="translate" aria-pressed="true">Mover</button>
+            <button type="button" data-clip-gizmo="scale" aria-pressed="false">Tamanho</button>
+          </div>
+        </div>
 
         <div id="clip-list" class="stack"></div>
       </section>
 
       <!-- ABA 4: MOBILIAR -->
       <section id="sec-furnish" class="panel-section">
-        <div class="group-h">Catálogo rápido (metros)</div>
+        <div id="selected-furniture-card" class="group" style="display:none">
+          <div class="cell">
+            <div class="cell-t">
+              <div id="sel-name">Selecionado</div>
+              <small id="sel-dims" class="num"></small>
+            </div>
+            <span id="sel-collision" class="badge bad" style="display:none">Encostando</span>
+          </div>
+          <div class="cell">
+            <span class="cell-t">Controle 3D</span>
+            <div class="seg" role="group" aria-label="Modo do gizmo">
+              <button type="button" data-gizmo="translate" aria-pressed="true">Mover</button>
+              <button type="button" data-gizmo="rotate" aria-pressed="false">Girar</button>
+            </div>
+          </div>
+          <label class="cell" for="chk-snap">
+            <span class="cell-t">Alinhamento (10 cm / 15°)</span>
+            <input id="chk-snap" class="switch" type="checkbox" checked>
+          </label>
+          <div class="cell">
+            <span class="cell-t">Reforma</span>
+            <div class="seg" role="group" aria-label="Status de reforma">
+              <button type="button" data-status="keep" aria-pressed="false">Manter</button>
+              <button type="button" data-status="demolish" aria-pressed="false">Demolir</button>
+              <button type="button" data-status="build" aria-pressed="true">Novo</button>
+            </div>
+          </div>
+          <div class="hrow" style="padding:var(--s2) var(--s3)">
+            <button id="btn-rot-90" class="btn sm wide" type="button">Girar 90°</button>
+            <button id="btn-dup-furniture" class="btn sm wide" type="button">Duplicar</button>
+            <button id="btn-del-furniture" class="btn danger sm" type="button">Apagar</button>
+          </div>
+        </div>
+
+        <div class="group-h">Catálogo realista (metros)</div>
         <div class="grid-2" id="catalog-grid"></div>
 
         <div class="group">
@@ -174,30 +253,55 @@
           </div>
         </div>
 
-        <div id="selected-furniture-card" class="group" style="display:none">
-          <div class="cell">
-            <div class="cell-t">
-              <div id="sel-name">Selecionado</div>
-              <small id="sel-dims" class="num"></small>
+        <div id="furniture-list" class="group"></div>
+      </section>
+
+      <!-- ABA 5: REFORMA (Casa) / TERRENO (Sítio) -->
+      <section id="sec-reform" class="panel-section">
+        <div id="house-reform-view" class="stack">
+          <div class="group mobile-only-compare">
+            <div class="cell">
+              <span class="cell-t">Visualização</span>
+              <div class="seg" role="group" aria-label="Comparar Antes e Proposta no celular">
+                <button type="button" data-compare="before" aria-pressed="false">Antes</button>
+                <button type="button" data-compare="proposal" aria-pressed="true">Proposta</button>
+              </div>
             </div>
-            <span id="sel-collision" class="badge bad" style="display:none">Encostando</span>
           </div>
-          <div class="cell">
-            <span class="cell-t">Reforma</span>
-            <div class="seg" role="group" aria-label="Status de reforma">
-              <button type="button" data-status="keep" aria-pressed="false">Manter</button>
-              <button type="button" data-status="demolish" aria-pressed="false">Demolir</button>
-              <button type="button" data-status="build" aria-pressed="true">Novo</button>
-            </div>
-          </div>
-          <div class="hrow" style="padding:var(--s2) var(--s3)">
-            <button id="btn-rot-15" class="btn sm wide" type="button">Girar 15°</button>
-            <button id="btn-rot-90" class="btn sm wide" type="button">Girar 90°</button>
-            <button id="btn-del-furniture" class="btn danger sm" type="button">Apagar</button>
-          </div>
+          <div class="group-h">Checagens de circulação</div>
+          <div id="ergonomics-list" class="group"></div>
+
+          <div class="group-h">Estimativa de materiais</div>
+          <div id="estimate-cards" class="metric-pair"></div>
+          <div id="estimate-summary" class="group"></div>
         </div>
 
-        <div id="furniture-list" class="group"></div>
+        <div id="site-plateau-view" class="stack" style="display:none">
+          <div class="group-h">Platô e Terraplanagem</div>
+          <div class="metric-pair" id="cutfill-cards"></div>
+          <div class="group">
+            <div class="range-row">
+              <div class="range-head"><label for="plat-elev">Cota do platô (altura)</label><strong id="plat-elev-val" class="num">3.5 m</strong></div>
+              <input id="plat-elev" type="range" min="1.0" max="6.5" step="0.1" value="3.5">
+            </div>
+            <div class="range-row">
+              <div class="range-head"><label for="plat-w">Largura</label><strong id="plat-w-val" class="num">12 m</strong></div>
+              <input id="plat-w" type="range" min="4" max="28" step="1" value="12">
+            </div>
+            <div class="range-row">
+              <div class="range-head"><label for="plat-d">Profundidade</label><strong id="plat-d-val" class="num">10 m</strong></div>
+              <input id="plat-d" type="range" min="4" max="28" step="1" value="10">
+            </div>
+            <div class="range-row">
+              <div class="range-head"><label for="plat-x">Posição X</label><strong id="plat-x-val" class="num">0 m</strong></div>
+              <input id="plat-x" type="range" min="-18" max="18" step="1" value="0">
+            </div>
+            <div class="range-row">
+              <div class="range-head"><label for="plat-z">Posição Z</label><strong id="plat-z-val" class="num">0 m</strong></div>
+              <input id="plat-z" type="range" min="-18" max="18" step="1" value="0">
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- PAINEL EXTRA: SOL -->
@@ -212,14 +316,14 @@
           </div>
           <div class="range-row">
             <div class="range-head">
-              <span>Mês do ano</span>
+              <label for="sun-month">Mês do ano</label>
               <strong id="sun-month-val" class="num">Junho</strong>
             </div>
             <input id="sun-month" type="range" min="1" max="12" step="1" value="6">
           </div>
           <div class="range-row">
             <div class="range-head">
-              <span>Hora do dia</span>
+              <label for="sun-hour">Hora do dia</label>
               <strong id="sun-hour-val" class="num">10:00</strong>
             </div>
             <input id="sun-hour" type="range" min="6" max="18" step="0.5" value="10">
@@ -252,6 +356,10 @@
     <button class="tab" type="button" data-tab="furnish">
       <svg class="ic" viewBox="0 0 24 24"><path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z"/><path d="M4 18v2"/><path d="M20 18v2"/></svg>
       <span>Mobiliar</span>
+    </button>
+    <button class="tab" type="button" data-tab="reform">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span id="tab-reform-label">Reforma</span>
     </button>
   </nav>
 

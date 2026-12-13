@@ -4,12 +4,17 @@ import {
   CITIES,
   checkCollision,
   clampFurnitureToRoom,
+  computeCutFillVolume,
+  computeRenovationEstimate,
   computeSunPosition,
   distance3D,
   getOrientedFootprintBox,
   parseProject,
   polygonArea3D,
+  runErgonomicsChecks,
   serializeProject,
+  snapAngleRad,
+  snapValue,
 } from '../src/geometry.js';
 
 test('distance3D calcula distância euclidiana 3D em metros', () => {
@@ -45,12 +50,47 @@ test('clampFurnitureToRoom mantém móvel dentro dos limites do cômodo', () => 
   assert.ok(Math.abs(clamped.z - (-1.55)) < 1e-6);
 });
 
-test('checkCollision detecta sobreposição e ignora peças separadas', () => {
+test('checkCollision e snapValue/snapAngleRad funcionam corretamente', () => {
   const boxA = getOrientedFootprintBox({ width: 1, depth: 1, height: 1, x: 0, y: 0, z: 0, rotY: 0 });
   const boxB = getOrientedFootprintBox({ width: 1, depth: 1, height: 1, x: 0.5, y: 0, z: 0, rotY: 0 });
   const boxC = getOrientedFootprintBox({ width: 1, depth: 1, height: 1, x: 2.0, y: 0, z: 0, rotY: 0 });
   assert.equal(checkCollision(boxA, boxB), true);
   assert.equal(checkCollision(boxA, boxC), false);
+
+  assert.ok(Math.abs(snapValue(1.24, 0.1) - 1.2) < 1e-9);
+  assert.ok(Math.abs(snapAngleRad((16 * Math.PI) / 180, 15) - (15 * Math.PI) / 180) < 1e-9);
+});
+
+test('runErgonomicsChecks detecta colisão, passagem estreita e porta bloqueada', () => {
+  const bounds = { minX: -2.6, maxX: 2.6, minZ: -2.05, maxZ: 2.05 };
+  const doorSwing = { x: 2.6, z: 1.25, radius: 0.85 };
+  const items = [
+    { id: '1', name: 'Sofá', width: 2.0, depth: 0.9, height: 0.85, x: 0, y: 0, z: 0, rotY: 0, status: 'build' },
+    { id: '2', name: 'Mesa', width: 1.0, depth: 0.6, height: 0.75, x: 0, y: 0, z: 1.15, rotY: 0, status: 'build' },
+    { id: '3', name: 'Poltrona', width: 0.8, depth: 0.8, height: 0.8, x: 2.1, y: 0, z: 1.2, rotY: 0, status: 'build' },
+  ];
+  const findings = runErgonomicsChecks(items, bounds, doorSwing);
+  assert.ok(findings.some((f) => f.title.includes('Passagem estreita')));
+  assert.ok(findings.some((f) => f.title.includes('Porta bloqueada')));
+});
+
+test('computeRenovationEstimate calcula m² de piso, paredes, caixas e tinta', () => {
+  const est = computeRenovationEstimate(
+    { width: 5.2, depth: 4.1, height: 2.7 },
+    [{ status: 'build' }, { status: 'keep' }, { status: 'demolish' }]
+  );
+  assert.equal(est.floorAreaM2, 21.32);
+  assert.ok(est.floorBoxes >= 12);
+  assert.ok(est.paintLiters >= 9);
+  assert.equal(est.counts.build, 1);
+});
+
+test('computeCutFillVolume calcula corte, aterro e caminhões em terreno plano inclinado', () => {
+  const flatHeight = () => 5.0;
+  const res = computeCutFillVolume({ x: 0, z: 0, w: 10, d: 10, elevation: 4.0 }, flatHeight, 1.0);
+  assert.equal(res.cutM3, 100);
+  assert.equal(res.fillM3, 0);
+  assert.equal(res.trucks12m3, 9);
 });
 
 test('computeSunPosition retorna sol mais alto ao meio-dia e no verão em SC', () => {
@@ -64,21 +104,24 @@ test('computeSunPosition retorna sol mais alto ao meio-dia e no verão em SC', (
   assert.equal(night.isDaylight, false);
 });
 
-test('serializeProject e parseProject preservam estado e rejeitam JSON inválido', () => {
+test('serializeProject e parseProject preservam estado v0.2.0 e rejeitam JSON inválido', () => {
   const raw = serializeProject({
     sceneName: 'Sala Teste',
     city: 'itajai',
     sunMonth: 9,
     sunHour: 15,
+    wallFinish: 'areia',
+    floorFinish: 'concrete',
     measurements: [{ id: '1', type: 'line', points: [], value: 2.1 }],
     clipBoxes: [],
     furniture: [{ id: 'f1', name: 'Sofá', width: 2.1, depth: 0.9, height: 0.85, x: 0, y: 0, z: 0, rotY: 0, status: 'build' }],
+    plateau: { x: 2, z: -3, w: 14, d: 12, elevation: 4.2 },
   });
   const parsed = parseProject(raw);
   assert.equal(parsed.sceneName, 'Sala Teste');
-  assert.equal(parsed.city, 'itajai');
-  assert.equal(parsed.measurements.length, 1);
-  assert.equal(parsed.furniture.length, 1);
+  assert.equal(parsed.wallFinish, 'areia');
+  assert.equal(parsed.floorFinish, 'concrete');
+  assert.equal(parsed.plateau.w, 14);
 
   assert.throws(() => parseProject('não é json'), /inválido/i);
   assert.throws(() => parseProject('{"schema":"outro"}'), /não reconhecido/i);

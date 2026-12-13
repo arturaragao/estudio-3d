@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildDemoRoom } from './demo-room.js';
+import { buildRealisticFurniture } from './furniture-factory.js';
 import {
   CITIES,
   REFORM_STATUS,
@@ -11,75 +14,97 @@ import {
   distance3D,
   getOrientedFootprintBox,
   polygonArea3D,
+  snapAngleRad,
+  snapValue,
 } from './geometry.js';
+import { disposeCachedTextures } from './materials.js';
+import { buildSiteTerrain } from './site-terrain.js';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
 /**
- * Motor 3D do Estúdio em WebGL2 (Three.js + Spark 2.4 carregado sob demanda).
+ * Motor 3D do Estúdio em WebGL2 (Three.js PBR + TransformControls + Spark 2.4 + Modo Sítio).
  */
 export class StudioEngine {
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas;
     this.cb = callbacks;
+    this.labelsEl = callbacks.labelsEl || null;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xe8eff5);
 
-    this.camera = new THREE.PerspectiveCamera(52, 1, 0.05, 120);
-    this.camera.position.set(4.4, 3.6, 5.1);
+    // Ambiente PBR realista (leve)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envRT = pmrem.fromScene(roomEnv, 0.04);
+    this.scene.environment = this.envRT.texture;
+    roomEnv.dispose();
+    pmrem.dispose();
+
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 160);
+    this.camera.position.set(4.6, 3.8, 5.2);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.minDistance = 0.4;
-    this.controls.maxDistance = 30;
+    this.controls.maxDistance = 85;
     this.controls.target.set(0, 0.85, 0);
 
+    // Gizmo 3D (TransformControls)
+    this.transformControls = new TransformControls(this.camera, canvas);
+    this.transformControls.setSize(0.75);
+    this.scene.add(this.transformControls.getHelper ? this.transformControls.getHelper() : this.transformControls);
+
     // Iluminação base + Sol direcional
-    this.hemiLight = new THREE.HemisphereLight(0xf6f9fc, 0xc8c0b4, 0.85);
+    this.hemiLight = new THREE.HemisphereLight(0xf6f9fc, 0xc8c0b4, 0.65);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 1.35);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 30;
-    this.sunLight.shadow.camera.left = -6;
-    this.sunLight.shadow.camera.right = 6;
-    this.sunLight.shadow.camera.top = 6;
-    this.sunLight.shadow.camera.bottom = -6;
-    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.camera.far = 45;
+    this.sunLight.shadow.camera.left = -8;
+    this.sunLight.shadow.camera.right = 8;
+    this.sunLight.shadow.camera.top = 8;
+    this.sunLight.shadow.camera.bottom = -8;
+    this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
-    // Grade métrica (1 m)
     this.grid = new THREE.GridHelper(16, 16, 0x9eb2c4, 0xcbd5df);
     this.grid.position.y = 0.002;
     this.scene.add(this.grid);
 
-    // Grupos gerenciados
     this.roomGroup = new THREE.Group();
     this.splatGroup = new THREE.Group();
     this.measureGroup = new THREE.Group();
     this.clipGroup = new THREE.Group();
     this.furnitureGroup = new THREE.Group();
+    this.siteGroup = new THREE.Group();
+    this.siteGroup.visible = false;
     this.scene.add(
       this.roomGroup,
       this.splatGroup,
       this.measureGroup,
       this.clipGroup,
-      this.furnitureGroup
+      this.furnitureGroup,
+      this.siteGroup
     );
 
     this.gltfLoader = new GLTFLoader();
@@ -88,7 +113,18 @@ export class StudioEngine {
     this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
     // Estado interno
+    this.envMode = 'house'; // 'house' | 'site'
+    this.comparisonMode = 'proposal'; // 'before' | 'proposal'
+    this.autoCutaway = true;
+    this.snapEnabled = true;
+    this.gizmoMode = 'translate'; // 'translate' | 'rotate' | 'scale'
+
     this.roomBounds = { minX: -2.6, maxX: 2.6, minY: 0, maxY: 2.7, minZ: -2.05, maxZ: 2.05 };
+    this.roomMeta = { name: 'Sala Exemplo', width: 5.2, depth: 4.1, height: 2.7 };
+    this.doorSwing = null;
+    this.wallGroups = [];
+    this.demoController = null;
+    this.siteController = null;
     this.rayTargets = [];
     this.demoClippables = [];
     this.splatMesh = null;
@@ -96,25 +132,23 @@ export class StudioEngine {
     this.sparkRenderer = null;
     this.sparkEdits = [];
     this.loadedMeshRoot = null;
-    this.meshMode = 'solid'; // 'solid' | 'wire' | 'hidden'
+    this.meshMode = 'solid';
     this.splatVisible = true;
-    this.cameraMode = 'orbit'; // 'orbit' | 'walk' | 'top'
+    this.gridVisible = true;
+    this.cameraMode = 'orbit';
 
-    // Ferramenta ativa
-    this.activeTool = 'explore'; // 'explore' | 'measure-line' | 'measure-area' | 'clip' | 'furnish'
+    this.activeTool = 'explore';
     this.pendingMeasurePoints = [];
     this.previewMeasureLine = null;
-    this.measurements = []; // { id, type: 'line'|'area', points: [{x,y,z}], value: number }
-    this.clipBoxes = []; // { id, name, x, y, z, w, h, d, active }
-    this.furnitureItems = []; // { id, name, width, depth, height, x, y, z, rotY, color, status, mesh, boxHelper }
+    this.measurements = [];
+    this.clipBoxes = [];
+    this.clipMeshes = new Map();
+    this.selectedClipId = null;
+    this.furnitureItems = [];
     this.deletedGlbCache = new Map();
     this.selectedFurnitureId = null;
-    this.draggingFurniture = null;
-    this.dragOffset = { x: 0, z: 0 };
     this.suppressStateChange = false;
     this.pointerDownPos = { x: 0, y: 0 };
-
-    // Movimento 1ª pessoa (WASD / setas)
     this.keysPressed = new Set();
 
     this._bindEvents();
@@ -128,50 +162,23 @@ export class StudioEngine {
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
 
+    this.transformControls.addEventListener('dragging-changed', (e) => {
+      this.controls.enabled = !e.value;
+      if (!e.value) {
+        this._syncFromGizmo(true);
+      }
+    });
+
+    this.transformControls.addEventListener('objectChange', () => {
+      this._syncFromGizmo(false);
+    });
+
     this._onPointerDown = (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
-      if (this.activeTool === 'furnish' && e.button === 0) {
-        const hit = this._raycastFurniture(e);
-        if (hit) {
-          const fid = hit.userData.furnitureId;
-          this.selectFurniture(fid);
-          this.draggingFurniture = fid;
-          this.controls.enabled = false;
-          const item = this.getSelectedFurniture();
-          this._updatePointer(e);
-          this.raycaster.setFromCamera(this.pointer, this.camera);
-          const hitPt = new THREE.Vector3();
-          if (item && this.raycaster.ray.intersectPlane(this.dragPlane, hitPt)) {
-            this.dragOffset = { x: item.x - hitPt.x, z: item.z - hitPt.z };
-          } else {
-            this.dragOffset = { x: 0, z: 0 };
-          }
-        }
-      }
-    };
-
-    this._onPointerMove = (e) => {
-      if (this.draggingFurniture) {
-        this._dragSelectedFurniture(e);
-        return;
-      }
-      if (
-        (this.activeTool === 'measure-line' || this.activeTool === 'measure-area') &&
-        this.pendingMeasurePoints.length > 0
-      ) {
-        const pt = this._raycastSurface(e);
-        if (pt) this._updateMeasurePreview(pt);
-      }
     };
 
     this._onPointerUp = (e) => {
-      if (this.draggingFurniture) {
-        this.draggingFurniture = null;
-        this.controls.enabled = true;
-        this.cb.onStateChange?.();
-        return;
-      }
-
+      if (this.transformControls.dragging) return;
       const distMoved = Math.hypot(
         e.clientX - this.pointerDownPos.x,
         e.clientY - this.pointerDownPos.y
@@ -184,6 +191,9 @@ export class StudioEngine {
       } else if (this.activeTool === 'furnish') {
         const hit = this._raycastFurniture(e);
         this.selectFurniture(hit ? hit.userData.furnitureId : null);
+      } else if (this.activeTool === 'clip') {
+        const hitClip = this._raycastClipBox(e);
+        if (hitClip) this.selectClipBox(hitClip.userData.clipId);
       }
     };
 
@@ -196,10 +206,155 @@ export class StudioEngine {
     };
 
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
-    window.addEventListener('pointermove', this._onPointerMove);
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+  }
+
+  _syncFromGizmo(commit) {
+    const obj = this.transformControls.object;
+    if (!obj) return;
+
+    if (obj.userData.furnitureId) {
+      const item = this.furnitureItems.find((f) => f.id === obj.userData.furnitureId);
+      if (!item) return;
+
+      if (this.snapEnabled) {
+        obj.position.x = snapValue(obj.position.x, 0.1);
+        obj.position.z = snapValue(obj.position.z, 0.1);
+        obj.rotation.y = snapAngleRad(obj.rotation.y, 15);
+      }
+      obj.position.y = 0;
+
+      const clamped = clampFurnitureToRoom(
+        { ...item, x: obj.position.x, z: obj.position.z, rotY: obj.rotation.y },
+        this.roomBounds
+      );
+      item.x = clamped.x;
+      item.z = clamped.z;
+      item.rotY = clamped.rotY;
+      obj.position.set(item.x, 0, item.z);
+      item.boxHelper.update();
+      this._updateCollisions();
+      if (commit) {
+        this.cb.onSelectionChange?.(item);
+        this._notifyStateChange();
+      }
+    } else if (obj.userData.clipId) {
+      const box = this.clipBoxes.find((b) => b.id === obj.userData.clipId);
+      if (!box) return;
+      box.x = Number(obj.position.x.toFixed(2));
+      box.y = Math.max(0.1, Number(obj.position.y.toFixed(2)));
+      box.z = Number(obj.position.z.toFixed(2));
+      box.w = Math.max(0.2, Number(obj.scale.x.toFixed(2)));
+      box.h = Math.max(0.2, Number(obj.scale.y.toFixed(2)));
+      box.d = Math.max(0.2, Number(obj.scale.z.toFixed(2)));
+      obj.position.y = box.y;
+      this._applyClipEffectsOnly();
+      if (commit) this._notifyStateChange();
+    }
+  }
+
+  setGizmoMode(mode) {
+    this.gizmoMode = mode;
+    if (this.activeTool === 'furnish' && mode === 'scale') {
+      this.transformControls.setMode('translate');
+    } else {
+      this.transformControls.setMode(mode);
+    }
+    this._configureGizmoAxes();
+  }
+
+  _configureGizmoAxes() {
+    const mode = this.transformControls.getMode();
+    if (this.selectedFurnitureId) {
+      this.transformControls.showX = mode !== 'rotate';
+      this.transformControls.showY = mode === 'rotate';
+      this.transformControls.showZ = mode !== 'rotate';
+    } else {
+      this.transformControls.showX = true;
+      this.transformControls.showY = true;
+      this.transformControls.showZ = true;
+    }
+  }
+
+  setSnapEnabled(enabled) {
+    this.snapEnabled = Boolean(enabled);
+  }
+
+  setAutoCutaway(enabled) {
+    this.autoCutaway = Boolean(enabled);
+    if (!this.autoCutaway) {
+      this.wallGroups.forEach((wg) => {
+        wg.group.visible = true;
+      });
+    }
+  }
+
+  setComparisonMode(mode) {
+    this.comparisonMode = mode === 'before' ? 'before' : 'proposal';
+    const isBefore = this.comparisonMode === 'before';
+
+    const attached = this.transformControls.object;
+    if (isBefore && attached?.userData?.furnitureId) {
+      const sel = this.furnitureItems.find((f) => f.id === attached.userData.furnitureId);
+      if (sel?.status === 'build') this.transformControls.detach();
+    }
+
+    for (const item of this.furnitureItems) {
+      if (item.status === 'build') {
+        item.mesh.visible = !isBefore;
+        item.boxHelper.visible = !isBefore && (item.id === this.selectedFurnitureId || item.colliding);
+      } else if (item.status === 'demolish') {
+        item.mesh.visible = true;
+        this._applyStatusVisual(item, isBefore);
+      }
+    }
+    this._applyClipEffectsOnly();
+  }
+
+  setEnvironmentMode(mode, plateau) {
+    this.envMode = mode === 'site' ? 'site' : 'house';
+    const isSite = this.envMode === 'site';
+
+    this.roomGroup.visible = !isSite && this.meshMode !== 'hidden';
+    this.splatGroup.visible = !isSite && this.splatVisible;
+    this.furnitureGroup.visible = !isSite;
+    this.clipGroup.visible = !isSite;
+    this.measureGroup.visible = !isSite;
+    this.grid.visible = !isSite && this.gridVisible;
+    this.siteGroup.visible = isSite;
+
+    if (isSite) {
+      this.transformControls.detach();
+      if (!this.siteController) {
+        this.siteController = buildSiteTerrain(plateau);
+        this.siteGroup.add(this.siteController.root);
+      } else if (plateau) {
+        this.siteController.updatePlateau(plateau);
+      }
+      this.camera.position.set(28, 22, 30);
+      this.controls.target.set(0, 3, 0);
+      this.sunLight.shadow.camera.left = -30;
+      this.sunLight.shadow.camera.right = 30;
+      this.sunLight.shadow.camera.top = 30;
+      this.sunLight.shadow.camera.bottom = -30;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+    } else {
+      this.sunLight.shadow.camera.left = -8;
+      this.sunLight.shadow.camera.right = 8;
+      this.sunLight.shadow.camera.top = 8;
+      this.sunLight.shadow.camera.bottom = -8;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+      this.setCameraMode(this.cameraMode);
+    }
+    this.controls.update();
+  }
+
+  updateSitePlateau(plateau) {
+    if (this.siteController) {
+      this.siteController.updatePlateau(plateau);
+    }
   }
 
   resize() {
@@ -217,17 +372,18 @@ export class StudioEngine {
   }
 
   setGridVisible(visible) {
-    this.grid.visible = Boolean(visible);
+    this.gridVisible = Boolean(visible);
+    if (this.envMode === 'house') this.grid.visible = this.gridVisible;
   }
 
   setSplatVisible(visible) {
     this.splatVisible = Boolean(visible);
-    this.splatGroup.visible = this.splatVisible;
+    if (this.envMode === 'house') this.splatGroup.visible = this.splatVisible;
   }
 
   setMeshMode(mode) {
     this.meshMode = mode;
-    this.roomGroup.visible = mode !== 'hidden';
+    if (this.envMode === 'house') this.roomGroup.visible = mode !== 'hidden';
     this.roomGroup.traverse((obj) => {
       if (!obj.isMesh || !obj.material) return;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -237,27 +393,61 @@ export class StudioEngine {
     });
   }
 
+  setRoomFinishes(wallId, floorId) {
+    this.demoController?.applyFinishes?.(wallId, floorId);
+  }
+
   setCameraMode(mode) {
     this.cameraMode = mode;
+    if (this.envMode === 'site') return;
     if (mode === 'top') {
-      this.camera.position.set(0, 7.6, 0.01);
+      this.camera.position.set(0, 7.8, 0.01);
       this.controls.target.set(0, 0, 0);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     } else if (mode === 'walk') {
       this.camera.position.set(0, 1.65, 1.5);
-      this.controls.target.set(0, 1.55, 0.3);
+      this.controls.target.set(0, 1.55, 0.2);
       this.controls.maxPolarAngle = Math.PI * 0.85;
+      this.wallGroups.forEach((wg) => {
+        wg.group.visible = true;
+      });
     } else {
-      this.camera.position.set(4.4, 3.6, 5.1);
+      this.camera.position.set(4.6, 3.8, 5.2);
       this.controls.target.set(0, 0.85, 0);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     }
     this.controls.update();
   }
 
+  getCameraPose() {
+    return {
+      pos: this.camera.position.toArray().map((n) => Number(n.toFixed(2))),
+      target: this.controls.target.toArray().map((n) => Number(n.toFixed(2))),
+    };
+  }
+
+  goToCameraPose(pose) {
+    if (!pose?.pos || !pose?.target) return;
+    this.camera.position.fromArray(pose.pos);
+    this.controls.target.fromArray(pose.target);
+    this.controls.update();
+  }
+
+  captureScreenshot() {
+    this.renderer.render(this.scene, this.camera);
+    return this.canvas.toDataURL('image/png');
+  }
+
   setTool(tool) {
     this.activeTool = tool;
     this.cancelPendingMeasure();
+    if (tool !== 'furnish' && tool !== 'clip') {
+      this.transformControls.detach();
+    } else if (tool === 'furnish' && this.selectedFurnitureId) {
+      this.selectFurniture(this.selectedFurnitureId);
+    } else if (tool === 'clip' && this.selectedClipId) {
+      this.selectClipBox(this.selectedClipId);
+    }
   }
 
   loadDemoRoom(opts = {}) {
@@ -274,14 +464,19 @@ export class StudioEngine {
       }
     }
 
-    const demo = buildDemoRoom();
+    const demo = buildDemoRoom(opts.wallFinish, opts.floorFinish);
+    this.demoController = demo;
     this.roomGroup.add(demo.root);
     this.roomBounds = demo.bounds;
+    this.roomMeta = demo.meta;
+    this.doorSwing = demo.doorSwing;
+    this.wallGroups = demo.wallGroups;
     this.rayTargets = demo.structuralMeshes;
     this.demoClippables = demo.clippableMeshes;
     this.setMeshMode(this.meshMode);
     this.setCameraMode('orbit');
-    this._applyClipBoxes();
+    this._rebuildClipVisuals();
+    this._applyClipEffectsOnly();
     if (opts.clearAll) this._notifyStateChange();
     return demo.meta;
   }
@@ -290,9 +485,6 @@ export class StudioEngine {
     if (!this.suppressStateChange) this.cb.onStateChange?.();
   }
 
-  /**
-   * Carrega arquivos locais escolhidos pelo usuário (.spz/.ply/.splat, .glb/.gltf, meta.json).
-   */
   async loadLocalFiles(fileList) {
     const files = Array.from(fileList || []);
     if (files.length === 0) return { loaded: [] };
@@ -303,8 +495,7 @@ export class StudioEngine {
     for (const file of files) {
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
       if (ext === 'json' && file.name.toLowerCase().includes('meta')) {
-        const text = await file.text();
-        meta = JSON.parse(text);
+        meta = JSON.parse(await file.text());
         loaded.push(file.name);
       }
     }
@@ -349,7 +540,7 @@ export class StudioEngine {
       if (splat.initialized) await splat.initialized;
       this.splatMesh = splat;
       this.splatGroup.add(splat);
-      this._applyClipBoxes();
+      this._applyClipEffectsOnly();
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -372,6 +563,8 @@ export class StudioEngine {
       this.roomGroup.add(root);
       this.loadedMeshRoot = root;
       this.rayTargets = meshes;
+      this.wallGroups = [];
+      this.doorSwing = null;
 
       const box = new THREE.Box3().setFromObject(root);
       if (!box.isEmpty()) {
@@ -382,6 +575,13 @@ export class StudioEngine {
           maxY: box.max.y,
           minZ: box.min.z,
           maxZ: box.max.z,
+        };
+        const size = box.getSize(new THREE.Vector3());
+        this.roomMeta = {
+          name: file.name,
+          width: Number(size.x.toFixed(2)),
+          depth: Number(size.z.toFixed(2)),
+          height: Number(size.y.toFixed(2)),
         };
         const center = box.getCenter(new THREE.Vector3());
         this.controls.target.copy(center);
@@ -400,13 +600,13 @@ export class StudioEngine {
       const box = new THREE.Box3().setFromObject(group);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      // Normaliza pivô na base (y = 0)
       group.position.set(-center.x, -box.min.y, -center.z);
 
       const wrapper = new THREE.Group();
       wrapper.add(group);
-      const item = this._registerFurnitureMesh(wrapper, {
+      return this._registerFurnitureMesh(wrapper, {
         name: file.name.replace(/\.(glb|gltf)$/i, ''),
+        kind: 'glb',
         width: Math.max(0.2, Number(size.x.toFixed(2))),
         depth: Math.max(0.2, Number(size.z.toFixed(2))),
         height: Math.max(0.2, Number(size.y.toFixed(2))),
@@ -418,7 +618,6 @@ export class StudioEngine {
         status: 'build',
         isCustomGlb: true,
       });
-      return item;
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -427,6 +626,8 @@ export class StudioEngine {
   _clearRoomMeshes() {
     this.demoClippables = [];
     this.rayTargets = [];
+    this.wallGroups = [];
+    this.demoController = null;
     this.loadedMeshRoot = null;
     while (this.roomGroup.children.length > 0) {
       const child = this.roomGroup.children.pop();
@@ -459,7 +660,8 @@ export class StudioEngine {
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         mats.forEach((m) => {
           for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
-            m[key]?.dispose?.();
+            const tex = m[key];
+            if (tex && !tex.userData?.isCached) tex.dispose?.();
           }
           m.dispose?.();
         });
@@ -484,7 +686,6 @@ export class StudioEngine {
     const hits = this.raycaster.intersectObjects(targets, false);
     if (hits.length > 0) return hits[0].point.clone();
 
-    // Fallback no plano do piso y=0
     const pt = new THREE.Vector3();
     return this.raycaster.ray.intersectPlane(this.dragPlane, pt) ? pt : null;
   }
@@ -504,7 +705,7 @@ export class StudioEngine {
         value,
       });
       this.cancelPendingMeasure();
-      this.cb.onStateChange?.();
+      this._notifyStateChange();
     } else if (this.activeTool === 'measure-area') {
       this._updateMeasurePreview(pt);
       this.cb.onMeasureProgress?.(this.pendingMeasurePoints.length);
@@ -522,7 +723,7 @@ export class StudioEngine {
       value,
     });
     this.cancelPendingMeasure();
-    this.cb.onStateChange?.();
+    this._notifyStateChange();
     return m;
   }
 
@@ -560,7 +761,7 @@ export class StudioEngine {
     if (idx === -1) return null;
     const [removed] = this.measurements.splice(idx, 1);
     this._rebuildMeasureVisuals();
-    this.cb.onStateChange?.();
+    this._notifyStateChange();
     return removed;
   }
 
@@ -569,7 +770,7 @@ export class StudioEngine {
     this.measurements = [];
     this.cancelPendingMeasure();
     this._rebuildMeasureVisuals();
-    this.cb.onStateChange?.();
+    this._notifyStateChange();
     return prev;
   }
 
@@ -599,7 +800,7 @@ export class StudioEngine {
     }
   }
 
-  // ---------- RECORTE 3D (ESCONDER MÓVEIS REAIS) ----------
+  // ---------- RECORTAR 3D ----------
   addClipBox(box = {}) {
     const item = {
       id: box.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
@@ -607,68 +808,119 @@ export class StudioEngine {
       x: Number(box.x ?? -1.9),
       y: Number(box.y ?? 0.45),
       z: Number(box.z ?? 0.0),
-      w: Number(box.w ?? 1.2),
-      h: Number(box.h ?? 0.9),
-      d: Number(box.d ?? 2.2),
+      w: Number(box.w ?? 1.25),
+      h: Number(box.h ?? 0.95),
+      d: Number(box.d ?? 2.25),
       active: box.active ?? true,
     };
     this.clipBoxes.push(item);
-    this._applyClipBoxes();
-    this.cb.onStateChange?.();
+    this._rebuildClipVisuals();
+    this._applyClipEffectsOnly();
+    this.selectClipBox(item.id);
+    this._notifyStateChange();
     return item;
   }
 
-  updateClipBox(id, patch) {
+  updateClipBox(id, patch, silentPanel = false) {
     const box = this.clipBoxes.find((b) => b.id === id);
     if (!box) return;
     Object.assign(box, patch);
-    this._applyClipBoxes();
-    this.cb.onStateChange?.();
+    const mesh = this.clipMeshes.get(id);
+    if (mesh) {
+      mesh.position.set(box.x, box.y, box.z);
+      mesh.scale.set(box.w, box.h, box.d);
+      mesh.visible = box.active;
+    }
+    this._applyClipEffectsOnly();
+    if (!silentPanel) this._notifyStateChange();
+    else this.cb.onSaveOnly?.();
+  }
+
+  selectClipBox(id) {
+    this.selectedClipId = id;
+    if (this.activeTool === 'clip' && id) {
+      const mesh = this.clipMeshes.get(id);
+      if (mesh) {
+        this.selectedFurnitureId = null;
+        this.transformControls.attach(mesh);
+        this.transformControls.setMode(this.gizmoMode === 'scale' ? 'scale' : 'translate');
+        this._configureGizmoAxes();
+      }
+    }
   }
 
   removeClipBox(id) {
     const idx = this.clipBoxes.findIndex((b) => b.id === id);
     if (idx === -1) return null;
     const [removed] = this.clipBoxes.splice(idx, 1);
-    this._applyClipBoxes();
-    this.cb.onStateChange?.();
+    if (this.selectedClipId === id) {
+      this.selectedClipId = null;
+      this.transformControls.detach();
+    }
+    this._rebuildClipVisuals();
+    this._applyClipEffectsOnly();
+    this._notifyStateChange();
     return removed;
   }
 
-  _applyClipBoxes() {
+  _raycastClipBox(e) {
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const meshes = Array.from(this.clipMeshes.values()).filter((m) => m.visible);
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    return hits.length > 0 ? hits[0].object : null;
+  }
+
+  _rebuildClipVisuals() {
+    if (this.transformControls.object?.userData?.clipId) {
+      this.transformControls.detach();
+    }
+    this.clipMeshes.clear();
     while (this.clipGroup.children.length > 0) {
       const child = this.clipGroup.children.pop();
       this._disposeObject(child);
     }
 
-    const activeBoxes = this.clipBoxes.filter((b) => b.active);
+    for (const b of this.clipBoxes) {
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xc4727e,
+        transparent: true,
+        opacity: 0.08,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(b.x, b.y, b.z);
+      mesh.scale.set(b.w, b.h, b.d);
+      mesh.visible = b.active;
+      mesh.userData.clipId = b.id;
 
-    // 1. Visualização wireframe pastel das caixas de recorte
-    for (const b of activeBoxes) {
-      const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
-      const edges = new THREE.EdgesGeometry(geo);
-      const line = new THREE.LineSegments(
-        edges,
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
         new THREE.LineBasicMaterial({ color: 0xc4727e })
       );
-      line.position.set(b.x, b.y, b.z);
-      this.clipGroup.add(line);
-      geo.dispose();
+      mesh.add(edges);
+      this.clipGroup.add(mesh);
+      this.clipMeshes.set(b.id, mesh);
     }
+  }
 
-    // 2. Oculta objetos da cena demo que estejam dentro da caixa de recorte
+  _applyClipEffectsOnly() {
+    const activeBoxes =
+      this.comparisonMode === 'before' ? [] : this.clipBoxes.filter((b) => b.active);
+
     for (const mesh of this.demoClippables) {
-      const pos = mesh.position;
+      const worldPos = new THREE.Vector3();
+      mesh.getWorldPosition(worldPos);
       const hidden = activeBoxes.some(
         (b) =>
-          Math.abs(pos.x - b.x) <= b.w / 2 &&
-          Math.abs(pos.y - b.y) <= b.h / 2 &&
-          Math.abs(pos.z - b.z) <= b.d / 2
+          Math.abs(worldPos.x - b.x) <= b.w / 2 &&
+          Math.abs(worldPos.y - b.y) <= b.h / 2 &&
+          Math.abs(worldPos.z - b.z) <= b.d / 2
       );
       mesh.visible = !hidden;
     }
 
-    // 3. Aplica SplatEdit SDF no Spark 2.4 caso haja um splat carregado
     this._clearSparkEdits();
     if (this.splatMesh && this.sparkModule?.SplatEdit && this.sparkModule?.SplatEditSdf) {
       const { SplatEdit, SplatEditSdf, SplatEditSdfType } = this.sparkModule;
@@ -693,32 +945,19 @@ export class StudioEngine {
 
   // ---------- MOBILIAR & REFORMA ----------
   addFurnitureBox(spec) {
-    const w = Math.max(0.15, Number(spec.width) || 1);
-    const d = Math.max(0.15, Number(spec.depth) || 0.8);
-    const h = Math.max(0.15, Number(spec.height) || 0.75);
-    const colorHex = spec.color || '#9ab0c4';
-
-    const geo = new THREE.BoxGeometry(w, h, d);
-    geo.translate(0, h / 2, 0);
-    const mat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(colorHex),
-      roughness: 0.72,
-      metalness: 0.05,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-
+    const mesh = buildRealisticFurniture(spec);
     return this._registerFurnitureMesh(mesh, {
+      id: spec.id,
       name: spec.name || 'Bloco',
-      width: w,
-      depth: d,
-      height: h,
-      x: Number(spec.x ?? 0.5),
+      kind: spec.kind || 'box',
+      width: Math.max(0.15, Number(spec.width) || 1),
+      depth: Math.max(0.15, Number(spec.depth) || 0.8),
+      height: Math.max(0.15, Number(spec.height) || 0.75),
+      x: Number(spec.x ?? 0.6),
       y: 0,
       z: Number(spec.z ?? 0.4),
       rotY: Number(spec.rotY ?? 0),
-      color: colorHex,
+      color: spec.color || '#8fa6bc',
       status: spec.status || 'build',
       isCustomGlb: false,
     });
@@ -729,6 +968,7 @@ export class StudioEngine {
     const clamped = clampFurnitureToRoom(data, this.roomBounds);
     mesh.position.set(clamped.x, 0, clamped.z);
     mesh.rotation.y = clamped.rotY;
+    mesh.userData.furnitureId = id;
     mesh.traverse((child) => {
       child.userData.furnitureId = id;
     });
@@ -742,6 +982,7 @@ export class StudioEngine {
     const record = {
       id,
       name: clamped.name,
+      kind: clamped.kind || 'box',
       width: clamped.width,
       depth: clamped.depth,
       height: clamped.height,
@@ -758,7 +999,10 @@ export class StudioEngine {
     };
 
     this.furnitureItems.push(record);
-    this._applyStatusVisual(record);
+    this._applyStatusVisual(record, this.comparisonMode === 'before');
+    if (this.comparisonMode === 'before' && record.status === 'build') {
+      record.mesh.visible = false;
+    }
     this._updateCollisions();
     this.selectFurniture(id);
     this._notifyStateChange();
@@ -767,12 +1011,24 @@ export class StudioEngine {
 
   selectFurniture(id) {
     this.selectedFurnitureId = id;
+    if (id) this.selectedClipId = null;
+
     for (const item of this.furnitureItems) {
       const sel = item.id === id;
-      item.boxHelper.visible = sel || item.colliding;
+      item.boxHelper.visible = (sel || item.colliding) && item.mesh.visible;
       if (sel) item.boxHelper.update();
     }
-    this.cb.onSelectionChange?.(this.getSelectedFurniture());
+
+    const selItem = this.getSelectedFurniture();
+    if (this.activeTool === 'furnish' && selItem && selItem.mesh.visible) {
+      this.transformControls.attach(selItem.mesh);
+      this.transformControls.setMode(this.gizmoMode === 'rotate' ? 'rotate' : 'translate');
+      this._configureGizmoAxes();
+    } else if (this.activeTool === 'furnish') {
+      this.transformControls.detach();
+    }
+
+    this.cb.onSelectionChange?.(selItem);
   }
 
   getSelectedFurniture() {
@@ -790,7 +1046,24 @@ export class StudioEngine {
     item.mesh.rotation.y = item.rotY;
     item.boxHelper.update();
     this._updateCollisions();
-    this.cb.onStateChange?.();
+    this._notifyStateChange();
+  }
+
+  duplicateSelectedFurniture() {
+    const item = this.getSelectedFurniture();
+    if (!item) return null;
+    return this.addFurnitureBox({
+      name: `${item.name} (cópia)`,
+      kind: item.kind,
+      width: item.width,
+      depth: item.depth,
+      height: item.height,
+      x: item.x + 0.35,
+      z: item.z + 0.35,
+      rotY: item.rotY,
+      color: item.color,
+      status: item.status,
+    });
   }
 
   setSelectedStatus(status) {
@@ -798,28 +1071,34 @@ export class StudioEngine {
     if (!item || !REFORM_STATUS[status]) return;
     item.status = status;
     this._applyStatusVisual(item);
-    this.cb.onStateChange?.();
+    this._notifyStateChange();
   }
 
-  _applyStatusVisual(item) {
+  _applyStatusVisual(item, forceSolid = false) {
     if (item.isCustomGlb) return;
     const st = REFORM_STATUS[item.status];
-    if (!st || !item.mesh.material) return;
-    if (item.status === 'demolish') {
-      item.mesh.material.color.set(st.color);
-      item.mesh.material.transparent = true;
-      item.mesh.material.opacity = 0.55;
-    } else {
-      item.mesh.material.color.set(item.status === 'keep' ? item.color : st.color);
-      item.mesh.material.transparent = false;
-      item.mesh.material.opacity = 1;
-    }
+    if (!st) return;
+    item.mesh.traverse((node) => {
+      if (!node.isMesh || !node.material) return;
+      if (item.status === 'demolish' && !forceSolid) {
+        if (node.userData.isPrimaryTint) node.material.color.set(st.color);
+        node.material.transparent = true;
+        node.material.opacity = 0.45;
+      } else {
+        if (node.userData.isPrimaryTint) node.material.color.set(item.color);
+        node.material.transparent = false;
+        node.material.opacity = 1;
+      }
+    });
   }
 
   removeFurniture(id) {
     const idx = this.furnitureItems.findIndex((f) => f.id === id);
     if (idx === -1) return null;
     const [removed] = this.furnitureItems.splice(idx, 1);
+    if (this.transformControls.object === removed.mesh) {
+      this.transformControls.detach();
+    }
     this.furnitureGroup.remove(removed.mesh);
     this.furnitureGroup.remove(removed.boxHelper);
     this._disposeObject(removed.boxHelper);
@@ -835,6 +1114,7 @@ export class StudioEngine {
     return {
       id: removed.id,
       name: removed.name,
+      kind: removed.kind,
       width: removed.width,
       depth: removed.depth,
       height: removed.height,
@@ -860,28 +1140,9 @@ export class StudioEngine {
   _raycastFurniture(e) {
     this._updatePointer(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const meshes = this.furnitureItems.map((f) => f.mesh);
+    const meshes = this.furnitureItems.filter((f) => f.mesh.visible).map((f) => f.mesh);
     const hits = this.raycaster.intersectObjects(meshes, true);
     return hits.length > 0 ? hits[0].object : null;
-  }
-
-  _dragSelectedFurniture(e) {
-    const item = this.furnitureItems.find((f) => f.id === this.draggingFurniture);
-    if (!item) return;
-    this._updatePointer(e);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hitPt = new THREE.Vector3();
-    if (!this.raycaster.ray.intersectPlane(this.dragPlane, hitPt)) return;
-
-    const clamped = clampFurnitureToRoom(
-      { ...item, x: hitPt.x + this.dragOffset.x, z: hitPt.z + this.dragOffset.z },
-      this.roomBounds
-    );
-    item.x = clamped.x;
-    item.z = clamped.z;
-    item.mesh.position.set(item.x, 0, item.z);
-    item.boxHelper.update();
-    this._updateCollisions();
   }
 
   _updateCollisions() {
@@ -897,7 +1158,7 @@ export class StudioEngine {
       const item = this.furnitureItems[i];
       item.colliding = hit;
       item.boxHelper.material.color.setHex(hit ? 0xc4727e : 0x2c6b9e);
-      item.boxHelper.visible = hit || item.id === this.selectedFurnitureId;
+      item.boxHelper.visible = (hit || item.id === this.selectedFurnitureId) && item.mesh.visible;
       item.boxHelper.update();
     }
   }
@@ -906,14 +1167,14 @@ export class StudioEngine {
   updateSun(cityKey, month, hour) {
     const city = CITIES[cityKey] || CITIES.blumenau;
     const sun = computeSunPosition(city.lat, city.lon, month, hour);
-    const dist = 12;
+    const dist = this.envMode === 'site' ? 36 : 14;
     this.sunLight.position.set(
       sun.direction.x * dist,
       Math.max(0.4, sun.direction.y * dist),
       sun.direction.z * dist
     );
-    this.sunLight.intensity = sun.isDaylight ? 1.4 : 0.15;
-    this.hemiLight.intensity = sun.isDaylight ? 0.85 : 0.45;
+    this.sunLight.intensity = sun.isDaylight ? 1.45 : 0.15;
+    this.hemiLight.intensity = sun.isDaylight ? 0.65 : 0.35;
     return sun;
   }
 
@@ -924,11 +1185,16 @@ export class StudioEngine {
       city: extra.city || 'blumenau',
       sunMonth: extra.sunMonth || 6,
       sunHour: extra.sunHour || 10,
+      wallFinish: extra.wallFinish || 'nevoa',
+      floorFinish: extra.floorFinish || 'wood-light',
       measurements: this.measurements,
       clipBoxes: this.clipBoxes,
+      bookmarks: extra.bookmarks || [],
+      plateau: extra.plateau,
       furniture: this.furnitureItems.map((f) => ({
         id: f.id,
         name: f.name,
+        kind: f.kind,
         width: f.width,
         depth: f.depth,
         height: f.height,
@@ -952,26 +1218,112 @@ export class StudioEngine {
 
       this.clipBoxes = [];
       for (const b of data.clipBoxes || []) this.clipBoxes.push(b);
-      this._applyClipBoxes();
+      this._rebuildClipVisuals();
+      this._applyClipEffectsOnly();
 
       while (this.furnitureItems.length > 0) {
         this.removeFurniture(this.furnitureItems[0].id);
       }
       for (const f of data.furniture || []) {
-        this.addFurnitureBox(f);
+        this.restoreFurnitureSnapshot(f);
       }
       this.selectFurniture(null);
+      if (data.wallFinish || data.floorFinish) {
+        this.setRoomFinishes(data.wallFinish, data.floorFinish);
+      }
+      this.setComparisonMode(this.comparisonMode);
     } finally {
       this.suppressStateChange = false;
       this._notifyStateChange();
     }
   }
 
+  // ---------- AUTO-CUTAWAY & RÓTULOS 3D ----------
+  _updateAutoCutaway() {
+    if (!this.autoCutaway || this.cameraMode === 'walk' || this.envMode === 'site') return;
+    if (this.wallGroups.length === 0) return;
+
+    if (this.cameraMode === 'top') {
+      this.wallGroups.forEach((wg) => {
+        wg.group.visible = true;
+      });
+      return;
+    }
+
+    const toCam = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
+    toCam.y = 0;
+    if (toCam.lengthSq() < 0.01) return;
+    toCam.normalize();
+
+    for (const wg of this.wallGroups) {
+      // Se a normal interna da parede aponta na mesma direção que o vetor até a câmera,
+      // a parede está atrás da cena; se aponta contra (dot < -0.25), está entre a câmera e o centro.
+      const dot = wg.normal.dot(toCam);
+      wg.group.visible = dot > -0.22;
+    }
+  }
+
+  _updateLabelsOverlay() {
+    if (!this.labelsEl) return;
+    if (this.envMode === 'site') {
+      this.labelsEl.innerHTML = '';
+      return;
+    }
+
+    const items = [];
+    for (const m of this.measurements) {
+      if (!m.points?.length) continue;
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      for (const p of m.points) {
+        cx += p.x;
+        cy += p.y;
+        cz += p.z;
+      }
+      cx /= m.points.length;
+      cy /= m.points.length;
+      cz /= m.points.length;
+      const unit = m.type === 'area' ? 'm²' : 'm';
+      items.push({
+        pos: new THREE.Vector3(cx, cy + 0.12, cz),
+        text: `${m.value.toFixed(2)} ${unit}`,
+      });
+    }
+
+    const sel = this.getSelectedFurniture();
+    if (sel && sel.mesh.visible) {
+      items.push({
+        pos: new THREE.Vector3(sel.x, sel.height + 0.16, sel.z),
+        text: `${sel.name} · ${sel.width.toFixed(2)}×${sel.depth.toFixed(2)} m`,
+      });
+    }
+
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    this.labelsEl.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const it of items) {
+      const proj = it.pos.clone().project(this.camera);
+      if (proj.z > 1 || proj.z < -1) continue;
+      const sx = (proj.x * 0.5 + 0.5) * w;
+      const sy = (-proj.y * 0.5 + 0.5) * h;
+      if (sx < 10 || sx > w - 10 || sy < 10 || sy > h - 10) continue;
+      const div = document.createElement('div');
+      div.className = 'label-3d num';
+      div.style.left = `${sx.toFixed(1)}px`;
+      div.style.top = `${sy.toFixed(1)}px`;
+      div.textContent = it.text;
+      frag.appendChild(div);
+    }
+    this.labelsEl.appendChild(frag);
+  }
+
   _animate() {
     this._raf = requestAnimationFrame(() => this._animate());
 
     if (this.keysPressed.size > 0) {
-      const speed = 0.05;
+      const speed = this.envMode === 'site' ? 0.3 : 0.05;
       const forward = new THREE.Vector3();
       this.camera.getWorldDirection(forward);
       forward.y = 0;
@@ -992,6 +1344,8 @@ export class StudioEngine {
     }
 
     this.controls.update();
+    this._updateAutoCutaway();
+    this._updateLabelsOverlay();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -999,17 +1353,20 @@ export class StudioEngine {
     cancelAnimationFrame(this._raf);
     window.removeEventListener('resize', this._onResize);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
-    window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    this.transformControls.dispose();
     this._clearRoomMeshes();
     this._clearSplat();
-    for (const grp of [this.measureGroup, this.clipGroup, this.furnitureGroup, this.grid]) {
+    for (const grp of [this.measureGroup, this.clipGroup, this.furnitureGroup, this.siteGroup, this.grid]) {
       this._disposeObject(grp);
     }
     for (const mesh of this.deletedGlbCache.values()) this._disposeObject(mesh);
     this.deletedGlbCache.clear();
+    disposeCachedTextures();
+    this.sparkRenderer?.dispose?.();
+    this.envRT?.dispose?.();
     this.controls.dispose();
     this.renderer.dispose();
   }
