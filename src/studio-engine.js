@@ -3,9 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.3.0';
-import { buildPlan } from './plan-builder.js?v=0.3.0';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.3.0';
+import { buildDemoRoom } from './demo-room.js?v=0.3.1';
+import { buildPlan } from './plan-builder.js?v=0.3.1';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.3.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -17,9 +17,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.3.0';
-import { disposeCachedTextures } from './materials.js?v=0.3.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.3.0';
+} from './geometry.js?v=0.3.1';
+import { disposeCachedTextures } from './materials.js?v=0.3.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.3.1';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 

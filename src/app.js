@@ -8,10 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.3.0';
-import { StudioEngine } from './studio-engine.js?v=0.3.0';
-import { PLAN_PRESETS } from './plan-presets.js?v=0.3.0';
-import { findOverlaps, planArea, resizeRoom, roomArea, sanitizePlan, suggestNewRoom } from './floorplan.js?v=0.3.0';
+} from './geometry.js?v=0.3.1';
+import { StudioEngine } from './studio-engine.js?v=0.3.1';
+import { PLAN_PRESETS } from './plan-presets.js?v=0.3.1';
+import { findOverlaps, planArea, resizeRoom, roomArea, sanitizePlan, suggestNewRoom } from './floorplan.js?v=0.3.1';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';
@@ -1241,4 +1241,16 @@ window.addEventListener('keydown', (e) => {
 
 refreshAllPanels();
 pushHistorySnapshot();
+
+// Link direto: ?planta=apto-2q&camera=top (abre a planta pronta e a câmera pedida)
+try {
+  const params = new URLSearchParams(location.search);
+  const planParam = params.get('planta');
+  if (planParam && PLAN_PRESETS[planParam] && (!currentPlan || currentPlan.id !== planParam)) selectPlan(planParam);
+  const camParam = params.get('camera');
+  if (['orbit', 'walk', 'top'].includes(camParam)) setCamera(camParam);
+} catch {
+  // Parâmetros inválidos são ignorados
+}
+
 window.__estudioReady = true;

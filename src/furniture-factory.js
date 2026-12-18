@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.3.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.3.1';
 
 /**
  * Constrói móveis 3D compostos em escala métrica real (pivô no centro da base, Y-up).

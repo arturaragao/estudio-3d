@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sampleTerrainHeight } from './geometry.js?v=0.3.0';
+import { sampleTerrainHeight } from './geometry.js?v=0.3.1';
 
 /**
  * Constrói a visualização 3D do Sítio (60 × 60 m) com curvas de nível a cada 1 m
