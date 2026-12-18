@@ -501,3 +501,30 @@ input[type="range"] {
 }
 .room-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-body { padding: 0 var(--s3) var(--s3); }
+
+/* ---------- Aba Planta (v0.4.0) ---------- */
+.room-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  font: var(--t-sub);
+  text-align: left;
+  cursor: pointer;
+}
+.room-row small { margin-left: auto; color: var(--ink-2); }
+.room-row[aria-pressed="true"] { outline: 2px solid var(--accent-mid, #3f7fb0); font-weight: 600; }
+.room-row:focus-visible { outline: 2px solid var(--accent-mid, #3f7fb0); }
+.room-sub { font-weight: 600; margin-top: var(--s1); }
+.room-area { margin: 0; }
+.op-list { display: flex; flex-direction: column; gap: 4px; }
+.op-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font: var(--t-foot); padding: 4px 8px; border-radius: var(--r-sm); background: var(--fill); }
+.pending { margin: var(--s2) var(--s3) var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--fill); font: var(--t-foot); }
+.pending summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.pending ul { margin: var(--s1) 0 0; padding-left: 18px; }
+#room-card .swatch-row { padding: 0; }

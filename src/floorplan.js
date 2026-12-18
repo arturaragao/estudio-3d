@@ -187,6 +187,7 @@ export function sanitizePlan(raw) {
         height: r3(Math.min(3.5, Math.max(0.3, num(o.height, o.kind === 'janela' ? 1.2 : 2.1)))),
         sill: r3(Math.max(0, num(o.sill, o.kind === 'janela' ? 1.0 : 0))),
         hinge: o.hinge === 'end' ? 'end' : 'start',
+        into: o.into ? String(o.into).slice(0, 40) : null,
       })),
     fixtures: (Array.isArray(raw.fixtures) ? raw.fixtures : []).slice(0, 80).map((f, i) => ({
       id: String(f.id || `f${i + 1}`).slice(0, 40),
@@ -220,6 +221,153 @@ export function resizeRoom(plan, roomId, nextW, nextD) {
   }
   room.w = w;
   room.d = d;
+  return next;
+}
+
+/** Aberturas que caem em alguma parede do cômodo, com o lado. */
+export function openingsOfRoom(plan, roomId) {
+  const room = (plan.rooms || []).find((r) => r.id === roomId);
+  if (!room) return [];
+  const out = [];
+  for (const side of SIDE_KEYS) {
+    for (const g of openingsOnSide(plan, room, side)) out.push({ side, opening: g.opening });
+  }
+  return out;
+}
+
+function onOtherRoomEdge(plan, roomId, op, tol = 0.08) {
+  return (plan.rooms || []).some((r) => r.id !== roomId && SIDE_KEYS.some((side) => {
+    const e = roomEdges(r)[side];
+    const along = e.axis === 'x' ? op.x : op.z;
+    const across = e.axis === 'x' ? op.z : op.x;
+    return Math.abs(across - e.line) <= tol && along >= e.from - tol && along <= e.to + tol;
+  }));
+}
+
+/**
+ * Troca o retângulo de um cômodo (mover ou redimensionar).
+ * Aberturas só desse cômodo acompanham a parede; peças fixas de dentro acompanham o movimento.
+ */
+export function setRoomRect(plan, roomId, rect) {
+  const next = structuredClone(plan);
+  const room = next.rooms.find((r) => r.id === roomId);
+  if (!room) return next;
+  const old = { ...room };
+  const nr = {
+    x: r3(num(rect.x, old.x)),
+    z: r3(num(rect.z, old.z)),
+    w: r3(Math.min(30, Math.max(0.6, num(rect.w, old.w)))),
+    d: r3(Math.min(30, Math.max(0.6, num(rect.d, old.d)))),
+  };
+  const oe = roomEdges(old);
+  const ne = roomEdges({ ...old, ...nr });
+  const moved = nr.w === old.w && nr.d === old.d;
+  for (const op of next.openings) {
+    if (onOtherRoomEdge(plan, roomId, op)) continue;
+    for (const side of SIDE_KEYS) {
+      const e = oe[side];
+      const along = e.axis === 'x' ? op.x : op.z;
+      const across = e.axis === 'x' ? op.z : op.x;
+      if (Math.abs(across - e.line) > 0.08 || along < e.from - 0.08 || along > e.to + 0.08) continue;
+      const n2 = ne[side];
+      const t = (along - e.from) / Math.max(0.01, e.to - e.from);
+      const half = op.width / 2;
+      const nextAlong = moved
+        ? along + (n2.from - e.from)
+        : Math.min(n2.to - half, Math.max(n2.from + half, n2.from + t * (n2.to - n2.from)));
+      if (e.axis === 'x') {
+        op.z = r3(n2.line);
+        op.x = r3(nextAlong);
+      } else {
+        op.x = r3(n2.line);
+        op.z = r3(nextAlong);
+      }
+      break;
+    }
+  }
+  if (moved) {
+    const dx = nr.x - old.x;
+    const dz = nr.z - old.z;
+    for (const f of next.fixtures || []) {
+      const cx = f.x + f.w / 2;
+      const cz = f.z + f.d / 2;
+      if (cx > old.x && cx < old.x + old.w && cz > old.z && cz < old.z + old.d) {
+        f.x = r3(f.x + dx);
+        f.z = r3(f.z + dz);
+      }
+    }
+  }
+  Object.assign(room, nr);
+  return next;
+}
+
+/** Arredonda para 5 cm e encosta nas paredes dos outros cômodos que estiverem a menos de 12 cm. */
+export function snapRect(plan, roomId, rect, step = 0.05, tol = 0.12) {
+  const xs = [];
+  const zs = [];
+  for (const r of plan.rooms || []) {
+    if (r.id === roomId) continue;
+    xs.push(r.x, r.x + r.w);
+    zs.push(r.z, r.z + r.d);
+  }
+  const near = (v, list) => {
+    let best = null;
+    for (const c of list) if (Math.abs(c - v) <= tol && (best === null || Math.abs(c - v) < Math.abs(best - v))) best = c;
+    return best;
+  };
+  const q = (v) => Math.round(v / step) * step;
+  let { x, z, w, d } = rect;
+  let x2 = x + w;
+  let z2 = z + d;
+  const sx = near(x, xs);
+  const sx2 = near(x2, xs);
+  const sz = near(z, zs);
+  const sz2 = near(z2, zs);
+  if (rect.mode === 'move') {
+    if (sx !== null) x = sx;
+    else if (sx2 !== null) x = sx2 - w;
+    else x = q(x);
+    if (sz !== null) z = sz;
+    else if (sz2 !== null) z = sz2 - d;
+    else z = q(z);
+    return { x: r3(x), z: r3(z), w: r3(w), d: r3(d) };
+  }
+  x = sx ?? q(x);
+  x2 = sx2 ?? q(x2);
+  z = sz ?? q(z);
+  z2 = sz2 ?? q(z2);
+  return { x: r3(x), z: r3(z), w: r3(Math.max(0.6, x2 - x)), d: r3(Math.max(0.6, z2 - z)) };
+}
+
+/** Põe uma abertura no meio (ou na posição pedida) de um lado do cômodo. */
+export function addOpening(plan, roomId, side, kind, width = 0.8, pos = null) {
+  const next = structuredClone(plan);
+  const room = next.rooms.find((r) => r.id === roomId);
+  if (!room || !OPENING_KINDS.includes(kind) || !SIDE_KEYS.includes(side)) return next;
+  const e = roomEdges(room)[side];
+  const len = e.to - e.from;
+  const wv = Math.min(len - 0.1, Math.max(0.3, num(width, 0.8)));
+  const p = pos === null || pos === '' ? len / 2 : Math.min(len - wv / 2, Math.max(wv / 2, num(pos, len / 2)));
+  const along = r3(e.from + p);
+  let n = next.openings.length + 1;
+  while (next.openings.some((o) => o.id === `ab-${n}`)) n++;
+  next.openings.push({
+    id: `ab-${n}`,
+    kind,
+    x: e.axis === 'x' ? along : r3(e.line),
+    z: e.axis === 'x' ? r3(e.line) : along,
+    width: r3(wv),
+    height: kind === 'janela' ? 1.2 : kind === 'vao' ? next.height : kind === 'porta-vidro' ? 2.3 : 2.1,
+    sill: kind === 'janela' ? 1.0 : 0,
+    hinge: 'start',
+    into: kind === 'porta' ? roomId : null,
+  });
+  return next;
+}
+
+export function removeOpening(plan, openingId) {
+  const next = structuredClone(plan);
+  next.openings = next.openings.filter((o) => o.id !== openingId);
   return next;
 }
 

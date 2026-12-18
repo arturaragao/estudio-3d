@@ -7,8 +7,8 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.3.2">
-  <link rel="stylesheet" href="styles.css?v=0.3.2">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.4.0">
+  <link rel="stylesheet" href="styles.css?v=0.4.0">
   <script type="importmap">
   {
     "imports": {
@@ -22,7 +22,7 @@
 <body>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.3.2')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.4.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -137,27 +137,6 @@
           </label>
         </div>
 
-        <div class="group" id="plan-group">
-          <div class="cell">
-            <div class="cell-t">
-              <div>Planta</div>
-              <small id="plan-label">Um cômodo de exemplo</small>
-            </div>
-            <div class="seg" role="group" aria-label="Escolher planta">
-              <button type="button" data-plan="demo" aria-pressed="true">Exemplo</button>
-              <button type="button" data-plan="apto-2q" aria-pressed="false">Apto 2 quartos</button>
-            </div>
-          </div>
-          <div id="plan-editor" hidden>
-            <p id="plan-note" class="t-foot plan-note"></p>
-            <div id="room-list" class="room-list"></div>
-            <div class="hrow" style="padding:var(--s2) var(--s3) var(--s3)">
-              <button id="btn-add-room" class="btn sm wide" type="button">Novo cômodo</button>
-              <button id="btn-reset-plan" class="btn sm plain" type="button">Recomeçar esboço</button>
-            </div>
-          </div>
-        </div>
-
         <div class="group" id="finishes-group">
           <div class="cell">
             <span class="cell-t" id="wall-swatch-title">Cor das paredes</span>
@@ -186,6 +165,44 @@
             <span class="cell-t">Voltar para Sala Exemplo</span>
             <span class="cell-v">5,20 × 4,10 m</span>
           </button>
+        </div>
+      </section>
+
+      <!-- ABA: PLANTA -->
+      <section id="sec-plan" class="panel-section">
+        <div class="group">
+          <div class="cell">
+            <div class="cell-t">
+              <div>Planta</div>
+              <small id="plan-label">Um cômodo de exemplo</small>
+            </div>
+            <div class="seg" role="group" aria-label="Escolher planta">
+              <button type="button" data-plan="demo" aria-pressed="true">Exemplo</button>
+              <button type="button" data-plan="apto-2q" aria-pressed="false">Apto 2 quartos</button>
+            </div>
+          </div>
+        </div>
+        <p id="plan-empty" class="t-foot plan-note">Escolha "Apto 2 quartos" para editar cômodos, portas e janelas.</p>
+        <div id="plan-editor" hidden>
+          <p id="plan-note" class="t-foot plan-note"></p>
+          <div id="room-card" class="group" hidden>
+            <div class="panel-head" style="padding:var(--s2) var(--s3)">
+              <span class="t-foot" style="font-weight:600">Cômodo selecionado</span>
+              <button id="btn-room-close" class="btn sm plain" type="button">Fechar</button>
+            </div>
+            <div id="room-card-body" class="stack" style="padding:0 var(--s3) var(--s3)"></div>
+          </div>
+          <p id="room-hint" class="t-foot plan-note">Toque num cômodo na tela ou na lista abaixo.</p>
+          <div class="group-h">Cômodos</div>
+          <div id="room-list" class="room-list"></div>
+          <div class="hrow" style="padding:var(--s2) var(--s3) var(--s3)">
+            <button id="btn-add-room" class="btn sm wide" type="button">Novo cômodo</button>
+            <button id="btn-reset-plan" class="btn sm plain" type="button">Voltar à planta original</button>
+          </div>
+          <details id="plan-pending" class="pending" hidden>
+            <summary>Medidas para conferir com a trena</summary>
+            <ul id="plan-pending-list"></ul>
+          </details>
         </div>
       </section>
 
@@ -388,6 +405,10 @@
       <svg class="ic" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
       <span>Explorar</span>
     </button>
+    <button class="tab" type="button" data-tab="plan">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h7v9"/><path d="M14 3v6h7"/><path d="M14 13h7"/></svg>
+      <span>Planta</span>
+    </button>
     <button class="tab" type="button" data-tab="measure">
       <svg class="ic" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
       <span>Medir</span>
@@ -427,7 +448,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.3.2"></script>
-  <script type="module" src="src/app.js?v=0.3.2"></script>
+  <script src="vendor/kit-ui.js?v=0.4.0"></script>
+  <script type="module" src="src/app.js?v=0.4.0"></script>
 </body>
 </html>

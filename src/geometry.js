@@ -25,6 +25,7 @@ export const WALL_FINISHES = [
   { id: 'fendi', name: 'Fendi Claro', color: '#d9d0c4' },
   { id: 'rosado', name: 'Rosa Algodão', color: '#ecd9d6' },
   { id: 'lavanda', name: 'Lavanda Sonho', color: '#e2dcec' },
+  { id: 'marinho', name: 'Azul Marinho', color: '#34425e' },
 ];
 
 export const FLOOR_FINISHES = [
@@ -355,7 +356,7 @@ export function computeSunPosition(lat, lon, month, hour) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.3.2',
+    version: '0.4.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',

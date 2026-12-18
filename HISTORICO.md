@@ -12,6 +12,12 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Conferência visual: o navegador da nuvem do Claude não tem WebGL2; conferir pelo PC (Edge headless com `--enable-unsafe-swiftshader --screenshot --dump-dom`).
 - Regra: repo público só com código; scans, vídeos e nomes/endereços reais nunca entram aqui.
 
+## v0.4.0 (18/12/2026)
+- Preset `apto-2q` refeito pela planta de aprovação: coordenadas no eixo das paredes (wallT 0,12), cotas úteis da planta, esquadrias da tabela (P01 60×210, P03 70×210, P04 80×210, J01 50×50/180, J02 60×60/170, J03 120×100/130, J04 120×120/110, J05 150×120/110, PJ2 150×230), pé-direito 2,70 m e bancada 2,03 m medidos no local. Cotas que não fecharam ficam em `PLAN_PENDING`.
+- Porta com `into` decide para qual cômodo a folha abre.
+- Aba Planta: seleção por toque (raycast no piso), arraste com captura do ponteiro antes do OrbitControls (listener em captura + stopImmediatePropagation), alças nas 4 paredes, `snapRect` (5 cm + paredes vizinhas a 12 cm), `setRoomRect` (aberturas exclusivas e peças fixas acompanham; móveis acompanham via `moveFurnitureInRect`). Medidas na interface são úteis (eixo − espessura).
+- Parâmetros de URL: `planta`, `aba`, `camera`, `comodo`.
+
 ## Próximos passos
 1. Ajustar o esboço com as medidas de trena.
 2. Notebook Colab: vídeo 360 (.insv exportado em equirretangular) → quadros nítidos → alinhamento → Gaussian splat `.spz` na escala da trena, aberto por cima da planta.

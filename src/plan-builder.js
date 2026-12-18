@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.3.2';
-import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.3.2';
-import { SIDE_KEYS, openingsOnSide, planBounds, roomArea, roomEdges, wallPieces } from './floorplan.js?v=0.3.2';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.4.0';
+import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.4.0';
+import { SIDE_KEYS, openingsOnSide, planBounds, roomEdges, wallPieces } from './floorplan.js?v=0.4.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -90,6 +90,7 @@ export function buildPlan(plan) {
         const op = g.opening;
         const pos = place(g.start, g.end);
         const isOwner = side === 'n' || side === 'w'; // evita duplicar folha/vidro na parede dividida
+        const drawsDoor = op.into ? op.into === room.id : isOwner || isExterior(plan, room, side);
         if (op.kind === 'janela') {
           box(group, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, trimMat, { structural: true, castShadow: false });
           if (isOwner || isExterior(plan, room, side)) {
@@ -106,7 +107,7 @@ export function buildPlan(plan) {
             castShadow: false, receiveShadow: false,
           });
           box(group, edge.axis === 'x' ? 0.04 : 0.05, op.height, edge.axis === 'x' ? 0.05 : 0.04, gx, op.height / 2, gz, frameMat, { castShadow: false });
-        } else if (op.kind === 'porta' && (isOwner || isExterior(plan, room, side))) {
+        } else if (op.kind === 'porta' && drawsDoor) {
           addDoor(group, edge, g, op, pos);
         }
       }
@@ -172,7 +173,7 @@ export function buildPlan(plan) {
 
   const bounds = planBounds(plan);
   const rooms = plan.rooms.map((r) => ({
-    id: r.id, name: r.name, area: roomArea(r),
+    id: r.id, name: r.name, area: Math.max(0, (r.w - plan.wallT) * (r.d - plan.wallT)),
     center: { x: r.x + r.w / 2, z: r.z + r.d / 2 },
   }));
 

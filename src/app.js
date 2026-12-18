@@ -8,10 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.3.2';
-import { StudioEngine } from './studio-engine.js?v=0.3.2';
-import { PLAN_PRESETS } from './plan-presets.js?v=0.3.2';
-import { findOverlaps, planArea, resizeRoom, roomArea, sanitizePlan, suggestNewRoom } from './floorplan.js?v=0.3.2';
+} from './geometry.js?v=0.4.0';
+import { StudioEngine } from './studio-engine.js?v=0.4.0';
+import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.4.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.4.0';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';
@@ -60,6 +60,17 @@ try {
     },
     onSelectionChange: (item) => {
       updateSelectedCard(item);
+    },
+    onPlanSelect: (id) => {
+      if (!currentPlan) return;
+      selectedRoomId = id;
+      renderRoomList();
+      renderRoomCard();
+    },
+    onPlanEdit: ({ roomId, mode, orig, rect }) => {
+      if (!currentPlan) return;
+      if (mode === 'move') engine.moveFurnitureInRect(orig, rect.x - orig.x, rect.z - orig.z);
+      rebuildPlan(setRoomRect(currentPlan, roomId, rect));
     },
     onMeasureProgress: (count) => {
       if (currentTab === 'measure' && measureMode === 'area') {
@@ -186,6 +197,7 @@ document.getElementById('btn-snapshot').addEventListener('click', () => {
 
 // ---------- NAVEGAÇÃO DE ABAS E PAINEL ----------
 const TAB_TITLES = {
+  plan: 'Planta',
   explore: 'Explorar',
   measure: 'Medir em metros',
   clip: 'Recortar scan',
@@ -218,6 +230,12 @@ function switchTab(tab) {
   } else if (tab === 'clip') {
     engine.setTool('clip');
     toolHintEl.textContent = 'Use as setas 3D para ajustar a caixa de recorte';
+  } else if (tab === 'plan') {
+    engine.setTool('plan');
+    if (currentPlan && engine.cameraMode !== 'top') setCamera('top');
+    toolHintEl.textContent = currentPlan
+      ? 'Toque num cômodo; arraste para mover ou puxe as bolinhas para mudar o tamanho'
+      : '';
   } else {
     engine.setTool('explore');
     toolHintEl.textContent = '';
@@ -403,6 +421,12 @@ document.getElementById('btn-reset-demo').addEventListener('click', () => {
 
 // ---------- PLANTA DE VÁRIOS CÔMODOS ----------
 const fmt = (n, d = 2) => Number(n).toFixed(d).replace('.', ',');
+const SIDE_NAMES = { n: 'Em cima', s: 'Embaixo', w: 'Esquerda', e: 'Direita' };
+const KIND_NAMES = { porta: 'Porta', janela: 'Janela', vao: 'Vão aberto', 'porta-vidro': 'Porta de vidro' };
+let selectedRoomId = null;
+
+const wallT = () => currentPlan?.wallT ?? 0.12;
+const inner = (v) => Math.max(0, v - wallT());
 
 function updatePlanUI() {
   const active = currentPlan ? currentPlan.id : 'demo';
@@ -410,18 +434,26 @@ function updatePlanUI() {
     b.setAttribute('aria-pressed', String(b.dataset.plan === active));
   });
   document.getElementById('plan-editor').hidden = !currentPlan;
+  document.getElementById('plan-empty').hidden = Boolean(currentPlan);
+  const area = currentPlan ? currentPlan.rooms.reduce((a, r) => a + inner(r.w) * inner(r.d), 0) : 0;
   document.getElementById('plan-label').textContent = currentPlan
-    ? `${currentPlan.rooms.length} cômodos · ${fmt(planArea(currentPlan), 1)} m²`
+    ? `${currentPlan.rooms.length} cômodos · ${fmt(area, 1)} m² úteis`
     : 'Um cômodo de exemplo';
   document.getElementById('wall-swatch-title').textContent = currentPlan
     ? 'Cor das paredes (todos os cômodos)'
     : 'Cor das paredes';
-  if (currentPlan) renderRoomList();
+  if (currentPlan && !currentPlan.rooms.some((r) => r.id === selectedRoomId)) selectedRoomId = null;
+  if (currentPlan) {
+    renderPlanNote();
+    renderRoomList();
+    renderRoomCard();
+  }
 }
 
 function selectPlan(id) {
   if (id === 'demo' || !PLAN_PRESETS[id]) {
     currentPlan = null;
+    selectedRoomId = null;
     const meta = engine.loadDemoRoom({ clearAll: true, wallFinish, floorFinish });
     sceneName = 'Sala Exemplo';
     sceneTitleEl.textContent = sceneName;
@@ -433,6 +465,7 @@ function selectPlan(id) {
   }
   const preset = PLAN_PRESETS[id];
   currentPlan = sanitizePlan(structuredClone(preset));
+  selectedRoomId = null;
   engine.suppressStateChange = true;
   try {
     engine.loadPlan(currentPlan, { clearAll: true });
@@ -450,7 +483,7 @@ function selectPlan(id) {
   window.kitui?.toast(`Carregado: ${currentPlan.name}`);
 }
 
-/** Reconstrói a planta mantendo móveis, medidas e câmera. */
+/** Reconstrói a planta mantendo móveis, medidas, câmera e o cômodo selecionado. */
 function rebuildPlan(next) {
   try {
     currentPlan = sanitizePlan(next);
@@ -459,25 +492,61 @@ function rebuildPlan(next) {
     return;
   }
   engine.loadPlan(currentPlan, { keepCamera: true });
+  if (selectedRoomId) engine.selectPlanRoom(selectedRoomId);
   updatePlanUI();
   pushHistorySnapshot();
   saveToLocal();
 }
 
-function makeSelect(options, value, label) {
-  const sel = document.createElement('select');
-  sel.setAttribute('aria-label', label);
-  for (const o of options) {
-    const opt = document.createElement('option');
-    opt.value = o.id;
-    opt.textContent = o.name;
-    opt.selected = o.id === value;
-    sel.appendChild(opt);
-  }
-  return sel;
+function selectRoom(id) {
+  selectedRoomId = id;
+  if (engine.planSelectedId !== id) engine.selectPlanRoom(id);
+  renderRoomList();
+  renderRoomCard();
 }
 
-function numField(label, value, onChange) {
+function renderPlanNote() {
+  const note = document.getElementById('plan-note');
+  const overlaps = findOverlaps(currentPlan);
+  const names = Object.fromEntries(currentPlan.rooms.map((r) => [r.id, r.name]));
+  note.textContent = overlaps.length
+    ? `Atenção: ${overlaps.map(([a, b]) => `${names[a]} e ${names[b]}`).join('; ')} estão se sobrepondo.`
+    : currentPlan.note || '';
+  note.classList.toggle('aviso', overlaps.length > 0);
+  const pend = PLAN_PENDING[currentPlan.id] || [];
+  const box = document.getElementById('plan-pending');
+  box.hidden = pend.length === 0;
+  document.getElementById('plan-pending-list').replaceChildren(...pend.map((t) => {
+    const li = document.createElement('li');
+    li.textContent = t;
+    return li;
+  }));
+}
+
+function renderRoomList() {
+  const list = document.getElementById('room-list');
+  list.replaceChildren();
+  for (const room of currentPlan.rooms) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'room-row';
+    btn.setAttribute('aria-pressed', String(room.id === selectedRoomId));
+    const sw = document.createElement('span');
+    sw.className = 'room-swatch';
+    sw.style.background = (WALL_FINISHES.find((f) => f.id === room.wall) || WALL_FINISHES[0]).color;
+    const nm = document.createElement('span');
+    nm.className = 'room-name';
+    nm.textContent = room.name;
+    const dm = document.createElement('small');
+    dm.className = 'num';
+    dm.textContent = `${fmt(inner(room.w))} × ${fmt(inner(room.d))} m`;
+    btn.append(sw, nm, dm);
+    btn.addEventListener('click', () => selectRoom(room.id));
+    list.appendChild(btn);
+  }
+}
+
+function numField(label, value, onChange, step = '0.05') {
   const wrap = document.createElement('div');
   wrap.className = 'field-compact';
   const id = `f-${Math.random().toString(36).slice(2, 9)}`;
@@ -487,10 +556,11 @@ function numField(label, value, onChange) {
   const input = document.createElement('input');
   input.id = id;
   input.type = 'number';
-  input.step = '0.05';
+  input.inputMode = 'decimal';
+  input.step = step;
   input.value = Number(value).toFixed(2);
   input.addEventListener('change', () => {
-    const v = Number(input.value);
+    const v = Number(String(input.value).replace(',', '.'));
     if (!Number.isFinite(v)) {
       input.setAttribute('aria-invalid', 'true');
       return;
@@ -502,111 +572,154 @@ function numField(label, value, onChange) {
   return wrap;
 }
 
-function renderRoomList() {
-  const list = document.getElementById('room-list');
-  const note = document.getElementById('plan-note');
-  const overlaps = findOverlaps(currentPlan);
-  const names = Object.fromEntries(currentPlan.rooms.map((r) => [r.id, r.name]));
-  note.textContent = overlaps.length
-    ? `Atenção: ${overlaps.map(([a, b]) => `${names[a]} e ${names[b]}`).join('; ')} estão se sobrepondo. Confira as medidas.`
-    : currentPlan.note || '';
-  note.classList.toggle('aviso', overlaps.length > 0);
+function selectField(label, options, value) {
+  const wrap = document.createElement('div');
+  wrap.className = 'field-compact';
+  const lab = document.createElement('label');
+  lab.textContent = label;
+  const sel = document.createElement('select');
+  sel.id = `s-${Math.random().toString(36).slice(2, 9)}`;
+  lab.htmlFor = sel.id;
+  for (const [id, name] of options) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = name;
+    opt.selected = id === value;
+    sel.appendChild(opt);
+  }
+  wrap.append(lab, sel);
+  return { wrap, sel };
+}
 
-  const openIds = new Set([...list.querySelectorAll('details[open]')].map((d) => d.dataset.room));
-  list.replaceChildren();
-  for (const room of currentPlan.rooms) {
-    const det = document.createElement('details');
-    det.className = 'room-item';
-    det.dataset.room = room.id;
-    if (openIds.has(room.id)) det.open = true;
-    const sum = document.createElement('summary');
-    sum.innerHTML = '<span class="room-swatch"></span><span class="room-name"></span><small class="num"></small>';
-    sum.querySelector('.room-swatch').style.background = (WALL_FINISHES.find((f) => f.id === room.wall) || WALL_FINISHES[0]).color;
-    sum.querySelector('.room-name').textContent = room.name;
-    sum.querySelector('small').textContent = `${fmt(room.w)} × ${fmt(room.d)} m · ${fmt(roomArea(room), 1)} m²`;
-    det.appendChild(sum);
+function renderRoomCard() {
+  const card = document.getElementById('room-card');
+  const room = currentPlan?.rooms.find((r) => r.id === selectedRoomId);
+  card.hidden = !room;
+  document.getElementById('room-hint').hidden = Boolean(room);
+  if (!room) return;
+  const body = document.getElementById('room-card-body');
+  body.replaceChildren();
 
-    const body = document.createElement('div');
-    body.className = 'stack room-body';
+  const nameWrap = document.createElement('div');
+  nameWrap.className = 'field-compact';
+  const nameLab = document.createElement('label');
+  nameLab.textContent = 'Nome';
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.maxLength = 40;
+  nameInput.value = room.name;
+  nameLab.htmlFor = nameInput.id = `n-${room.id}`;
+  nameInput.addEventListener('change', () => {
+    const next = structuredClone(currentPlan);
+    next.rooms.find((r) => r.id === room.id).name = nameInput.value.trim() || room.name;
+    rebuildPlan(next);
+  });
+  nameWrap.append(nameLab, nameInput);
 
-    const nameWrap = document.createElement('div');
-    nameWrap.className = 'field-compact';
-    const nameLab = document.createElement('label');
-    nameLab.textContent = 'Nome';
-    const nameInput = document.createElement('input');
-    nameInput.type = 'text';
-    nameInput.value = room.name;
-    nameInput.maxLength = 40;
-    nameLab.htmlFor = nameInput.id = `n-${room.id}`;
-    nameInput.addEventListener('change', () => {
-      const next = structuredClone(currentPlan);
-      next.rooms.find((r) => r.id === room.id).name = nameInput.value.trim() || room.name;
-      rebuildPlan(next);
-    });
-    nameWrap.append(nameLab, nameInput);
+  const dims = document.createElement('div');
+  dims.className = 'grid-2';
+  dims.append(
+    numField('Largura útil (m)', inner(room.w), (v) => rebuildPlan(setRoomRect(currentPlan, room.id, { ...room, w: v + wallT() }))),
+    numField('Profundidade útil (m)', inner(room.d), (v) => rebuildPlan(setRoomRect(currentPlan, room.id, { ...room, d: v + wallT() }))),
+  );
+  const area = document.createElement('p');
+  area.className = 't-foot muted room-area';
+  area.textContent = `Área útil ${fmt(inner(room.w) * inner(room.d))} m² · arraste o cômodo na planta para mover, ou as bolinhas para mudar o tamanho.`;
 
-    const dims = document.createElement('div');
-    dims.className = 'grid-2';
-    dims.append(
-      numField('Largura (m)', room.w, (v) => rebuildPlan(resizeRoom(currentPlan, room.id, v, room.d))),
-      numField('Profund. (m)', room.d, (v) => rebuildPlan(resizeRoom(currentPlan, room.id, room.w, v))),
-    );
-    const posRow = document.createElement('div');
-    posRow.className = 'grid-2';
-    const setPos = (key) => (v) => {
-      const next = structuredClone(currentPlan);
-      next.rooms.find((r) => r.id === room.id)[key] = v;
-      rebuildPlan(next);
-    };
-    posRow.append(numField('Posição X (m)', room.x, setPos('x')), numField('Posição Z (m)', room.z, setPos('z')));
-
-    const finRow = document.createElement('div');
-    finRow.className = 'grid-2';
-    const wallWrap = document.createElement('div');
-    wallWrap.className = 'field-compact';
-    const wallLab = document.createElement('label');
-    wallLab.textContent = 'Parede';
-    const wallSel = makeSelect(WALL_FINISHES, room.wall, `Cor da parede de ${room.name}`);
-    wallSel.addEventListener('change', () => {
-      engine.setPlanRoomFinish(room.id, { wall: wallSel.value });
-      sum.querySelector('.room-swatch').style.background = WALL_FINISHES.find((f) => f.id === wallSel.value).color;
+  const colorsH = document.createElement('div');
+  colorsH.className = 't-foot room-sub';
+  colorsH.textContent = 'Cor da parede';
+  const swRow = document.createElement('div');
+  swRow.className = 'swatch-row';
+  for (const wf of WALL_FINISHES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.background = wf.color;
+    b.title = wf.name;
+    b.setAttribute('aria-label', `Parede ${wf.name}`);
+    b.setAttribute('aria-pressed', String(wf.id === room.wall));
+    b.addEventListener('click', () => {
+      engine.setPlanRoomFinish(room.id, { wall: wf.id });
+      swRow.querySelectorAll('.swatch').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderRoomList();
       pushHistorySnapshot();
       saveToLocal();
     });
-    wallWrap.append(wallLab, wallSel);
-    const floorWrap = document.createElement('div');
-    floorWrap.className = 'field-compact';
-    const floorLab = document.createElement('label');
-    floorLab.textContent = 'Piso';
-    const floorSel = makeSelect(FLOOR_FINISHES, room.floor, `Piso de ${room.name}`);
-    floorSel.addEventListener('change', () => {
-      engine.setPlanRoomFinish(room.id, { floor: floorSel.value });
-      pushHistorySnapshot();
-      saveToLocal();
-    });
-    floorWrap.append(floorLab, floorSel);
-    finRow.append(wallWrap, floorWrap);
+    swRow.appendChild(b);
+  }
+  const floorF = selectField('Piso', FLOOR_FINISHES.map((f) => [f.id, f.name]), room.floor);
+  floorF.sel.addEventListener('change', () => {
+    engine.setPlanRoomFinish(room.id, { floor: floorF.sel.value });
+    pushHistorySnapshot();
+    saveToLocal();
+  });
 
+  const opsH = document.createElement('div');
+  opsH.className = 't-foot room-sub';
+  opsH.textContent = 'Portas, janelas e vãos';
+  const opsList = document.createElement('div');
+  opsList.className = 'op-list';
+  const ops = openingsOfRoom(currentPlan, room.id);
+  if (ops.length === 0) {
+    const none = document.createElement('p');
+    none.className = 't-foot muted';
+    none.textContent = 'Nenhuma abertura nas paredes deste cômodo.';
+    opsList.appendChild(none);
+  }
+  for (const { side, opening } of ops) {
+    const row = document.createElement('div');
+    row.className = 'op-row';
+    const t = document.createElement('span');
+    const extra = opening.kind === 'janela' ? ` · peitoril ${fmt(opening.sill)}` : '';
+    t.textContent = `${KIND_NAMES[opening.kind]} ${fmt(opening.width)} m · ${SIDE_NAMES[side].toLowerCase()}${extra}`;
     const del = document.createElement('button');
     del.type = 'button';
-    del.className = 'btn danger sm';
-    del.textContent = 'Apagar cômodo';
+    del.className = 'btn sm plain';
+    del.textContent = 'Tirar';
+    del.setAttribute('aria-label', `Tirar ${KIND_NAMES[opening.kind]} ${SIDE_NAMES[side].toLowerCase()}`);
     del.addEventListener('click', () => {
-      if (currentPlan.rooms.length <= 1) {
-        window.kitui?.toast('A planta precisa de pelo menos um cômodo.');
-        return;
-      }
       const prev = structuredClone(currentPlan);
-      const next = structuredClone(currentPlan);
-      next.rooms = next.rooms.filter((r) => r.id !== room.id);
-      rebuildPlan(next);
-      window.kitui?.toast(`${room.name} apagado`, 'Desfazer', () => rebuildPlan(prev));
+      rebuildPlan(removeOpening(currentPlan, opening.id));
+      window.kitui?.toast(`${KIND_NAMES[opening.kind]} tirada`, 'Desfazer', () => rebuildPlan(prev));
     });
-
-    body.append(nameWrap, dims, posRow, finRow, del);
-    det.appendChild(body);
-    list.appendChild(det);
+    row.append(t, del);
+    opsList.appendChild(row);
   }
+
+  const addRow = document.createElement('div');
+  addRow.className = 'grid-3';
+  const kindF = selectField('Tipo', Object.entries(KIND_NAMES), 'porta');
+  const sideF = selectField('Parede', Object.entries(SIDE_NAMES), 's');
+  const widthF = numField('Largura (m)', 0.8, () => {});
+  addRow.append(kindF.wrap, sideF.wrap, widthF);
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.className = 'btn sm wide';
+  addBtn.textContent = 'Pôr abertura no meio da parede';
+  addBtn.addEventListener('click', () => {
+    const w = Number(widthF.querySelector('input').value.replace(',', '.')) || 0.8;
+    rebuildPlan(addOpening(currentPlan, room.id, sideF.sel.value, kindF.sel.value, w));
+  });
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'btn danger sm';
+  del.textContent = 'Apagar cômodo';
+  del.addEventListener('click', () => {
+    if (currentPlan.rooms.length <= 1) {
+      window.kitui?.toast('A planta precisa de pelo menos um cômodo.');
+      return;
+    }
+    const prev = structuredClone(currentPlan);
+    const next = structuredClone(currentPlan);
+    next.rooms = next.rooms.filter((r) => r.id !== room.id);
+    selectedRoomId = null;
+    rebuildPlan(next);
+    window.kitui?.toast(`${room.name} apagado`, 'Desfazer', () => rebuildPlan(prev));
+  });
+
+  body.append(nameWrap, dims, area, colorsH, swRow, floorF.wrap, opsH, opsList, addRow, addBtn, del);
 }
 
 document.querySelectorAll('[data-plan]').forEach((btn) => {
@@ -617,22 +730,24 @@ document.querySelectorAll('[data-plan]').forEach((btn) => {
   });
 });
 
+document.getElementById('btn-room-close').addEventListener('click', () => selectRoom(null));
+
 document.getElementById('btn-add-room').addEventListener('click', () => {
   const next = structuredClone(currentPlan);
   const pos = suggestNewRoom(next, 3, 3);
   let n = next.rooms.length + 1;
   while (next.rooms.some((r) => r.id === `comodo-${n}`)) n++;
   next.rooms.push({ id: `comodo-${n}`, name: `Cômodo ${n}`, ...pos, wall: 'neve', floor: 'wood-light' });
+  selectedRoomId = `comodo-${n}`;
   rebuildPlan(next);
-  engine.setCameraMode(engine.cameraMode);
-  window.kitui?.toast('Cômodo criado a leste da planta. Ajuste as medidas e a posição.');
+  window.kitui?.toast('Cômodo novo ao lado da planta. Arraste para o lugar certo.');
 });
 
 document.getElementById('btn-reset-plan').addEventListener('click', () => {
   if (!currentPlan || !PLAN_PRESETS[currentPlan.id]) return;
   const prev = getCurrentSnapshot();
   selectPlan(currentPlan.id);
-  window.kitui?.toast('Esboço original restaurado', 'Desfazer', () => {
+  window.kitui?.toast('Planta original restaurada', 'Desfazer', () => {
     applyLoadedProject(parseProject(prev));
     pushHistorySnapshot();
     saveToLocal();
@@ -1242,13 +1357,17 @@ window.addEventListener('keydown', (e) => {
 refreshAllPanels();
 pushHistorySnapshot();
 
-// Link direto: ?planta=apto-2q&camera=top (abre a planta pronta e a câmera pedida)
+// Link direto: ?planta=apto-2q&aba=plan&camera=top&comodo=sacada
 try {
   const params = new URLSearchParams(location.search);
   const planParam = params.get('planta');
   if (planParam && PLAN_PRESETS[planParam] && (!currentPlan || currentPlan.id !== planParam)) selectPlan(planParam);
+  const tabParam = params.get('aba');
+  if (tabParam && TAB_TITLES[tabParam]) switchTab(tabParam);
   const camParam = params.get('camera');
   if (['orbit', 'walk', 'top'].includes(camParam)) setCamera(camParam);
+  const roomParam = params.get('comodo');
+  if (roomParam && currentPlan?.rooms.some((r) => r.id === roomParam)) selectRoom(roomParam);
 } catch {
   // Parâmetros inválidos são ignorados
 }

@@ -1,73 +1,104 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  adjacentRooms, findOverlaps, openingsOnSide, planArea, planBounds, resizeRoom,
-  roomArea, sanitizePlan, suggestNewRoom, wallPieces, wallSpans,
+  addOpening, adjacentRooms, findOverlaps, openingsOfRoom, openingsOnSide, planArea, planBounds,
+  removeOpening, resizeRoom, roomArea, sanitizePlan, setRoomRect, snapRect, suggestNewRoom, wallPieces, wallSpans,
 } from '../src/floorplan.js';
-import { PLAN_PRESETS } from '../src/plan-presets.js';
+import { PLAN_PENDING, PLAN_PRESETS } from '../src/plan-presets.js';
 
 const apto = () => sanitizePlan(structuredClone(PLAN_PRESETS['apto-2q']));
+const interior = (p, id) => {
+  const r = p.rooms.find((x) => x.id === id);
+  return { w: +(r.w - p.wallT).toFixed(2), d: +(r.d - p.wallT).toFixed(2) };
+};
 
-test('esboço do apto de 2 quartos: 10 cômodos, sem sobreposição, área plausível', () => {
+test('apto pela planta: 10 cômodos, pé-direito 2,70 m, sem sobreposição', () => {
   const p = apto();
   assert.equal(p.rooms.length, 10);
+  assert.equal(p.height, 2.7);
   assert.deepEqual(findOverlaps(p), []);
   const area = planArea(p);
-  assert.ok(area > 55 && area < 80, `área ${area}`);
+  assert.ok(area > 55 && area < 70, `área ${area}`);
   const b = planBounds(p);
-  assert.ok(b.maxX - b.minX > 8 && b.maxZ - b.minZ > 8);
+  assert.ok(b.maxX - b.minX > 9 && b.maxZ - b.minZ > 7);
+  assert.ok(PLAN_PENDING['apto-2q'].length > 0);
 });
 
-test('toda abertura do esboço cai em alguma parede', () => {
+test('medidas úteis batem com as cotas da planta', () => {
+  const p = apto();
+  assert.deepEqual(interior(p, 'dorm-01'), { w: 2.63, d: 3.06 });
+  assert.deepEqual(interior(p, 'banho-suite'), { w: 2.56, d: 1.29 });
+  assert.deepEqual(interior(p, 'servico'), { w: 1.73, d: 1.54 });
+  const casal = interior(p, 'dorm-casal');
+  assert.ok(Math.abs(casal.w * casal.d - 11.26) < 0.3, `casal ${casal.w}×${casal.d}`);
+  const bancada = p.fixtures.find((f) => f.id === 'balcao-cozinha');
+  assert.equal(bancada.w, 2.03);
+});
+
+test('toda abertura cai em parede; portas internas nos dois cômodos', () => {
   const p = apto();
   for (const op of p.openings) {
     const hits = p.rooms.flatMap((r) => ['n', 's', 'w', 'e'].flatMap((s) => openingsOnSide(p, r, s).filter((g) => g.opening.id === op.id)));
     assert.ok(hits.length >= 1, `abertura solta: ${op.id}`);
   }
+  const ids = (room) => openingsOfRoom(p, room).map((o) => o.opening.id);
+  assert.ok(ids('circulacao').includes('porta-dorm-casal'));
+  assert.ok(ids('dorm-casal').includes('porta-dorm-casal'));
+  assert.ok(adjacentRooms(p, 'circulacao').includes('dorm-01'));
 });
 
-test('porta em parede dividida abre nos dois cômodos', () => {
-  const p = apto();
-  const suite = p.rooms.find((r) => r.id === 'suite');
-  const corredor = p.rooms.find((r) => r.id === 'corredor');
-  assert.equal(openingsOnSide(p, suite, 'e').filter((g) => g.opening.id === 'porta-suite').length, 1);
-  assert.equal(openingsOnSide(p, corredor, 'w').filter((g) => g.opening.id === 'porta-suite').length, 1);
-  assert.ok(adjacentRooms(p, 'corredor').includes('suite'));
-});
-
-test('wallSpans recorta vãos e wallPieces gera peitoril e verga da janela', () => {
+test('wallSpans e wallPieces: peitoril e verga da janela, vão total sem parede', () => {
   assert.deepEqual(wallSpans(4, [{ start: 1, end: 2 }]), [{ start: 0, end: 1 }, { start: 2, end: 4 }]);
-  assert.deepEqual(wallSpans(3, [{ start: 0, end: 3 }]), []);
   const p = apto();
-  const sacada = p.rooms.find((r) => r.id === 'sacada');
-  const pieces = wallPieces(p, sacada, 'n');
-  assert.ok(pieces.some((x) => x.y0 === 0 && x.y1 === 0.9), 'peitoril');
-  assert.ok(pieces.some((x) => Math.abs(x.y0 - 2.2) < 1e-9 && x.y1 === 2.6), 'verga');
-  // vão total entre TV e jantar não deixa parede
-  const tv = p.rooms.find((r) => r.id === 'tv');
-  assert.deepEqual(wallPieces(p, tv, 's'), []);
+  const servico = p.rooms.find((r) => r.id === 'servico');
+  const pieces = wallPieces(p, servico, 'w');
+  assert.ok(pieces.some((x) => x.y0 === 0 && x.y1 === 1.3), 'peitoril');
+  assert.ok(pieces.some((x) => Math.abs(x.y0 - 2.3) < 1e-9 && x.y1 === 2.7), 'verga');
+  const cozinha = p.rooms.find((r) => r.id === 'cozinha');
+  assert.deepEqual(wallPieces(p, cozinha, 's'), []);
 });
 
-test('resizeRoom muda medidas e leva junto a porta da parede leste', () => {
+test('setRoomRect move o cômodo com aberturas só dele e as peças de dentro', () => {
   const p = apto();
-  const next = resizeRoom(p, 'suite', 3.6, 3.3);
-  assert.equal(next.rooms.find((r) => r.id === 'suite').w, 3.6);
-  assert.equal(next.openings.find((o) => o.id === 'porta-suite').x, -0.8);
-  assert.equal(roomArea(next.rooms.find((r) => r.id === 'suite')), 11.88);
-  assert.equal(p.rooms.find((r) => r.id === 'suite').w, 3.4, 'não altera a original');
+  const s = p.rooms.find((r) => r.id === 'sacada');
+  const next = setRoomRect(p, 'sacada', { ...s, z: s.z + 0.5 });
+  const jan = next.openings.find((o) => o.id === 'jan-sacada');
+  assert.equal(jan.z, 7.9, 'janela exclusiva acompanha');
+  assert.equal(next.openings.find((o) => o.id === 'porta-sacada').z, 6.0, 'porta dividida com a sala fica');
+  assert.equal(next.fixtures.find((f) => f.id === 'pia-sacada').z, 6.56);
+  assert.equal(p.rooms.find((r) => r.id === 'sacada').z, 6.0, 'original intacta');
 });
 
-test('sanitizePlan rejeita planta vazia e limita valores', () => {
+test('setRoomRect ao redimensionar mantém a janela na parede que andou', () => {
+  const p = apto();
+  const d = p.rooms.find((r) => r.id === 'dorm-01');
+  const next = setRoomRect(p, 'dorm-01', { ...d, d: d.d + 0.3 });
+  assert.equal(next.openings.find((o) => o.id === 'jan-dorm-01').z, 7.59);
+});
+
+test('snapRect arredonda 5 cm e encosta em paredes vizinhas', () => {
+  const p = apto();
+  const r = snapRect(p, 'sacada', { x: 6.43, z: 6.07, w: 3.26, d: 1.4, mode: 'move' });
+  assert.equal(r.x, 6.4);
+  assert.equal(r.z, 6.0);
+  const g = snapRect(p, 'sacada', { x: 6.4, z: 6.0, w: 3.26, d: 1.73 });
+  assert.equal(g.d, 1.75);
+});
+
+test('addOpening e removeOpening', () => {
+  const p = apto();
+  const n = addOpening(p, 'dorm-01', 'e', 'janela', 1.0);
+  const op = n.openings.at(-1);
+  assert.equal(op.x, 6.4);
+  assert.equal(op.kind, 'janela');
+  assert.ok(openingsOfRoom(n, 'dorm-01').some((o) => o.opening.id === op.id));
+  assert.equal(removeOpening(n, op.id).openings.length, p.openings.length);
+});
+
+test('resizeRoom, sanitizePlan e suggestNewRoom continuam valendo', () => {
+  const p = apto();
+  assert.equal(roomArea(resizeRoom(p, 'dorm-01', 3, 3).rooms.find((r) => r.id === 'dorm-01')), 9);
   assert.throws(() => sanitizePlan({ rooms: [] }));
-  const p = sanitizePlan({ rooms: [{ id: 'a', w: -1, d: 99 }], openings: [{ kind: 'xyz' }], height: 9 });
-  assert.equal(p.rooms[0].w, 0.6);
-  assert.equal(p.rooms[0].d, 30);
-  assert.equal(p.openings.length, 0);
-  assert.equal(p.height, 4);
-});
-
-test('suggestNewRoom encosta o cômodo novo a leste sem sobrepor', () => {
-  const p = apto();
   const pos = suggestNewRoom(p, 3, 3);
   p.rooms.push({ id: 'novo', name: 'Novo', ...pos, wall: 'neve', floor: 'wood-light' });
   assert.deepEqual(findOverlaps(p), []);

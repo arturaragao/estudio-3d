@@ -3,9 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.3.2';
-import { buildPlan } from './plan-builder.js?v=0.3.2';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.3.2';
+import { buildDemoRoom } from './demo-room.js?v=0.4.0';
+import { buildPlan } from './plan-builder.js?v=0.4.0';
+import { snapRect } from './floorplan.js?v=0.4.0';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.4.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -17,9 +18,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.3.2';
-import { disposeCachedTextures } from './materials.js?v=0.3.2';
-import { buildSiteTerrain } from './site-terrain.js?v=0.3.2';
+} from './geometry.js?v=0.4.0';
+import { disposeCachedTextures } from './materials.js?v=0.4.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.4.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -110,6 +111,11 @@ export class StudioEngine {
       this.furnitureGroup,
       this.siteGroup
     );
+    this.planSelGroup = new THREE.Group();
+    this.planSelGroup.visible = false;
+    this.planSelectedId = null;
+    this.planDrag = null;
+    this.scene.add(this.planSelGroup);
 
     this.gltfLoader = new GLTFLoader();
     this.raycaster = new THREE.Raycaster();
@@ -183,7 +189,77 @@ export class StudioEngine {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
     };
 
+    // Planta: arrastar cômodo selecionado ou puxar as alças das paredes (antes da câmera receber o toque).
+    this._onPlanPointerDown = (e) => {
+      if (this.activeTool !== 'plan' || !this.planData || e.button !== 0) return;
+      const hit = this._raycastPlan(e);
+      if (!hit) return;
+      const room = this._planRoom(this.planSelectedId);
+      if (!room) return;
+      if (hit.type === 'handle' || (hit.type === 'room' && hit.id === room.id)) {
+        const start = this._groundPoint(e);
+        if (!start) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        this.planDrag = {
+          mode: hit.type === 'handle' ? 'resize' : 'move',
+          side: hit.side || null,
+          start,
+          orig: { x: room.x, z: room.z, w: room.w, d: room.d },
+          rect: null,
+          pointerId: e.pointerId,
+        };
+        this.canvas.setPointerCapture?.(e.pointerId);
+      }
+    };
+
+    this._onPlanPointerMove = (e) => {
+      const drag = this.planDrag;
+      if (!drag) return;
+      const pt = this._groundPoint(e);
+      if (!pt) return;
+      const dx = pt.x - drag.start.x;
+      const dz = pt.z - drag.start.z;
+      const o = drag.orig;
+      let r = { ...o };
+      if (drag.mode === 'move') {
+        r = { x: o.x + dx, z: o.z + dz, w: o.w, d: o.d };
+      } else if (drag.side === 'n') {
+        r.d = Math.max(0.6, o.d - dz);
+        r.z = o.z + o.d - r.d;
+      } else if (drag.side === 's') {
+        r.d = Math.max(0.6, o.d + dz);
+      } else if (drag.side === 'w') {
+        r.w = Math.max(0.6, o.w - dx);
+        r.x = o.x + o.w - r.w;
+      } else if (drag.side === 'e') {
+        r.w = Math.max(0.6, o.w + dx);
+      }
+      drag.rect = snapRect(this.planData, this.planSelectedId, { ...r, mode: drag.mode });
+      this._rebuildPlanSelection(drag.rect);
+    };
+
+    this._onPlanPointerUp = () => {
+      const drag = this.planDrag;
+      if (!drag) return false;
+      this.planDrag = null;
+      try {
+        this.canvas.releasePointerCapture?.(drag.pointerId);
+      } catch {
+        // ponteiro já liberado
+      }
+      const r = drag.rect;
+      const o = drag.orig;
+      if (r && (r.x !== o.x || r.z !== o.z || r.w !== o.w || r.d !== o.d)) {
+        this.cb.onPlanEdit?.({ roomId: this.planSelectedId, mode: drag.mode, orig: o, rect: r });
+      } else {
+        this._rebuildPlanSelection();
+      }
+      return true;
+    };
+
     this._onPointerUp = (e) => {
+      if (this._onPlanPointerUp()) return;
       if (this.transformControls.dragging) return;
       const distMoved = Math.hypot(
         e.clientX - this.pointerDownPos.x,
@@ -200,6 +276,9 @@ export class StudioEngine {
       } else if (this.activeTool === 'clip') {
         const hitClip = this._raycastClipBox(e);
         if (hitClip) this.selectClipBox(hitClip.userData.clipId);
+      } else if (this.activeTool === 'plan' && this.planData) {
+        const hit = this._raycastPlan(e);
+        if (hit?.type !== 'handle') this.selectPlanRoom(hit?.type === 'room' ? hit.id : null);
       }
     };
 
@@ -211,6 +290,8 @@ export class StudioEngine {
       this.keysPressed.delete(e.code);
     };
 
+    this.canvas.addEventListener('pointerdown', this._onPlanPointerDown, { capture: true });
+    this.canvas.addEventListener('pointermove', this._onPlanPointerMove);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('keydown', this._onKeyDown);
@@ -447,6 +528,7 @@ export class StudioEngine {
 
   setTool(tool) {
     this.activeTool = tool;
+    this.planSelGroup.visible = tool === 'plan';
     this.cancelPendingMeasure();
     if (tool !== 'furnish' && tool !== 'clip') {
       this.transformControls.detach();
@@ -519,9 +601,11 @@ export class StudioEngine {
         this.removeFurniture(this.furnitureItems[0].id);
       }
     }
+    const keepSel = this.planSelectedId;
     const built = buildPlan(plan);
     this.demoController = built;
     this.planData = plan;
+    this.planSelectedId = plan.rooms.some((r) => r.id === keepSel) ? keepSel : null;
     this.planRooms = built.rooms;
     this.roomGroup.add(built.root);
     this.roomBounds = built.bounds;
@@ -534,8 +618,105 @@ export class StudioEngine {
     if (!opts.keepCamera) this.setCameraMode(this.cameraMode === 'walk' ? 'walk' : this.cameraMode === 'top' ? 'top' : 'orbit');
     this._rebuildClipVisuals();
     this._applyClipEffectsOnly();
+    this._rebuildPlanSelection();
     if (opts.clearAll) this._notifyStateChange();
     return built.meta;
+  }
+
+  // ---------- EDIÇÃO DA PLANTA NA TELA ----------
+  _planRoom(id) {
+    return this.planData?.rooms.find((r) => r.id === id) || null;
+  }
+
+  selectPlanRoom(id) {
+    this.planSelectedId = this._planRoom(id) ? id : null;
+    this._rebuildPlanSelection();
+    this.cb.onPlanSelect?.(this.planSelectedId);
+  }
+
+  _groundPoint(e) {
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const pt = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(this.dragPlane, pt) ? pt : null;
+  }
+
+  _raycastPlan(e) {
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    if (this.planSelGroup.visible) {
+      const handles = this.planSelGroup.children.filter((c) => c.userData.planHandle);
+      const h = this.raycaster.intersectObjects(handles, false)[0];
+      if (h) return { type: 'handle', side: h.object.userData.planHandle };
+    }
+    const floors = this.rayTargets.filter((m) => m.userData?.isFloor && m.userData.roomId);
+    const f = this.raycaster.intersectObjects(floors, false)[0];
+    return f ? { type: 'room', id: f.object.userData.roomId } : null;
+  }
+
+  _rebuildPlanSelection(rect = null) {
+    while (this.planSelGroup.children.length > 0) {
+      const c = this.planSelGroup.children.pop();
+      c.geometry?.dispose?.();
+      c.material?.dispose?.();
+    }
+    const room = this._planRoom(this.planSelectedId);
+    if (!room) return;
+    const r = rect || room;
+    const y = 0.03;
+    const accent = 0x3f7fb0;
+    const fill = new THREE.Mesh(
+      new THREE.PlaneGeometry(r.w, r.d),
+      new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.16, depthWrite: false })
+    );
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.set(r.x + r.w / 2, y, r.z + r.d / 2);
+    fill.renderOrder = 5;
+    const pts = [
+      [r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d],
+    ].map(([x, z]) => new THREE.Vector3(x, y + 0.01, z));
+    const outline = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: accent, depthTest: false })
+    );
+    outline.renderOrder = 6;
+    this.planSelGroup.add(fill, outline);
+    const size = Math.max(0.18, Math.min(0.32, Math.max(r.w, r.d) * 0.06));
+    const handleSpots = {
+      n: [r.x + r.w / 2, r.z],
+      s: [r.x + r.w / 2, r.z + r.d],
+      w: [r.x, r.z + r.d / 2],
+      e: [r.x + r.w, r.z + r.d / 2],
+    };
+    for (const [side, [hx, hz]] of Object.entries(handleSpots)) {
+      const h = new THREE.Mesh(
+        new THREE.CylinderGeometry(size / 2, size / 2, 0.06, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })
+      );
+      h.position.set(hx, 0.08, hz);
+      h.renderOrder = 7;
+      h.userData.planHandle = side;
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(size / 2 + 0.03, size / 2 + 0.03, 0.04, 20),
+        new THREE.MeshBasicMaterial({ color: accent, depthTest: false })
+      );
+      ring.position.set(hx, 0.07, hz);
+      ring.renderOrder = 6;
+      this.planSelGroup.add(ring, h);
+    }
+  }
+
+  /** Leva junto os móveis que estavam dentro do cômodo movido. */
+  moveFurnitureInRect(rect, dx, dz) {
+    for (const item of this.furnitureItems) {
+      if (item.x > rect.x && item.x < rect.x + rect.w && item.z > rect.z && item.z < rect.z + rect.d) {
+        item.x = Number((item.x + dx).toFixed(3));
+        item.z = Number((item.z + dz).toFixed(3));
+        item.mesh.position.set(item.x, 0, item.z);
+        item.boxHelper?.update?.();
+      }
+    }
+    this._updateCollisions();
   }
 
   setPlanRoomFinish(roomId, finish) {
@@ -691,6 +872,9 @@ export class StudioEngine {
     this.demoController = null;
     this.planData = null;
     this.planRooms = [];
+    this.planDrag = null;
+    this.planSelectedId = null;
+    this.planSelGroup?.clear();
     this.loadedMeshRoot = null;
     while (this.roomGroup.children.length > 0) {
       const child = this.roomGroup.children.pop();
@@ -1365,6 +1549,15 @@ export class StudioEngine {
       }
     }
 
+    const selRoom = this.activeTool === 'plan' ? this._planRoom(this.planSelectedId) : null;
+    if (selRoom) {
+      const r = this.planDrag?.rect || selRoom;
+      const t = this.planData.wallT;
+      const f = (v) => `${Math.max(0, v - t).toFixed(2).replace('.', ',')} m`;
+      items.push({ pos: new THREE.Vector3(r.x + r.w / 2, 0.15, r.z + 0.35), text: f(r.w) });
+      items.push({ pos: new THREE.Vector3(r.x + 0.45, 0.15, r.z + r.d / 2), text: f(r.d) });
+    }
+
     const sel = this.getSelectedFurniture();
     if (sel && sel.mesh.visible) {
       items.push({
@@ -1427,6 +1620,8 @@ export class StudioEngine {
     cancelAnimationFrame(this._raf);
     window.removeEventListener('resize', this._onResize);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    this.canvas.removeEventListener('pointerdown', this._onPlanPointerDown, { capture: true });
+    this.canvas.removeEventListener('pointermove', this._onPlanPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
