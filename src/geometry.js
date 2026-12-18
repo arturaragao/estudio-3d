@@ -16,11 +16,15 @@ export const REFORM_STATUS = {
 };
 
 export const WALL_FINISHES = [
+  { id: 'neve', name: 'Branco Neve', color: '#f6f4ef' },
   { id: 'ice', name: 'Branco Gelo', color: '#f3f4f6' },
   { id: 'nevoa', name: 'Névoa Suave', color: '#dce6ee' },
   { id: 'areia', name: 'Areia Quente', color: '#ebe2d5' },
   { id: 'salvia', name: 'Sálvia Claro', color: '#dce6dd' },
   { id: 'pedra', name: 'Pedra Clara', color: '#e2e0dc' },
+  { id: 'fendi', name: 'Fendi Claro', color: '#d9d0c4' },
+  { id: 'rosado', name: 'Rosa Algodão', color: '#ecd9d6' },
+  { id: 'lavanda', name: 'Lavanda Sonho', color: '#e2dcec' },
 ];
 
 export const FLOOR_FINISHES = [
@@ -351,7 +355,7 @@ export function computeSunPosition(lat, lon, month, hour) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.2.0',
+    version: '0.3.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',
@@ -364,6 +368,7 @@ export function serializeProject(state) {
     furniture: Array.isArray(state.furniture) ? state.furniture : [],
     bookmarks: Array.isArray(state.bookmarks) ? state.bookmarks : [],
     plateau: state.plateau || { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 },
+    plan: state.plan && typeof state.plan === 'object' ? state.plan : null,
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -398,5 +403,6 @@ export function parseProject(raw) {
           elevation: Number(data.plateau.elevation ?? 3.5),
         }
       : { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 },
+    plan: data.plan && typeof data.plan === 'object' ? data.plan : null,
   };
 }

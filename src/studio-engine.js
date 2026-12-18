@@ -3,8 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.2.1';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.2.1';
+import { buildDemoRoom } from './demo-room.js?v=0.3.0';
+import { buildPlan } from './plan-builder.js?v=0.3.0';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.3.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -16,9 +17,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.2.1';
-import { disposeCachedTextures } from './materials.js?v=0.2.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.2.1';
+} from './geometry.js?v=0.3.0';
+import { disposeCachedTextures } from './materials.js?v=0.3.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.3.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -127,6 +128,8 @@ export class StudioEngine {
     this.doorSwing = null;
     this.wallGroups = [];
     this.demoController = null;
+    this.planData = null;
+    this.planRooms = [];
     this.siteController = null;
     this.rayTargets = [];
     this.demoClippables = [];
@@ -403,20 +406,21 @@ export class StudioEngine {
   setCameraMode(mode) {
     this.cameraMode = mode;
     if (this.envMode === 'site') return;
+    const fit = this._sceneFit();
     if (mode === 'top') {
-      this.camera.position.set(0, 7.8, 0.01);
-      this.controls.target.set(0, 0, 0);
+      this.camera.position.set(fit.cx, fit.topY, fit.cz + 0.01);
+      this.controls.target.set(fit.cx, 0, fit.cz);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     } else if (mode === 'walk') {
-      this.camera.position.set(0, 1.65, 1.5);
-      this.controls.target.set(0, 1.55, 0.2);
+      this.camera.position.set(fit.walk.x, 1.65, fit.walk.z + 1.3);
+      this.controls.target.set(fit.walk.x, 1.55, fit.walk.z);
       this.controls.maxPolarAngle = Math.PI * 0.85;
       this.wallGroups.forEach((wg) => {
         wg.group.visible = true;
       });
     } else {
-      this.camera.position.set(4.6, 3.8, 5.2);
-      this.controls.target.set(0, 0.85, 0);
+      this.camera.position.set(fit.cx + fit.size * 0.885, fit.size * 0.73, fit.cz + fit.size);
+      this.controls.target.set(fit.cx, 0.85, fit.cz);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     }
     this.controls.update();
@@ -467,6 +471,8 @@ export class StudioEngine {
       }
     }
 
+    this.planData = null;
+    this.planRooms = [];
     const demo = buildDemoRoom(opts.wallFinish, opts.floorFinish);
     this.demoController = demo;
     this.roomGroup.add(demo.root);
@@ -482,6 +488,58 @@ export class StudioEngine {
     this._applyClipEffectsOnly();
     if (opts.clearAll) this._notifyStateChange();
     return demo.meta;
+  }
+
+  /** Enquadramento da câmera a partir dos limites do ambiente (Sala Exemplo mantém os valores antigos). */
+  _sceneFit() {
+    const b = this.roomBounds;
+    const cx = (b.minX + b.maxX) / 2;
+    const cz = (b.minZ + b.maxZ) / 2;
+    const size = Math.max(5.2, b.maxX - b.minX, b.maxZ - b.minZ);
+    const spawn = this.roomMeta?.spawn;
+    return {
+      cx,
+      cz,
+      size,
+      topY: Math.max(7.8, size * 1.5),
+      walk: spawn ? { x: spawn.x, z: spawn.z - 1.3 } : { x: cx, z: cz + 0.2 },
+    };
+  }
+
+  /** Carrega uma planta de vários cômodos (ver floorplan.js). */
+  loadPlan(plan, opts = {}) {
+    this._clearRoomMeshes();
+    this._clearSplat();
+    if (opts.clearAll) {
+      this.measurements = [];
+      this.cancelPendingMeasure();
+      this._rebuildMeasureVisuals();
+      this.clipBoxes = [];
+      while (this.furnitureItems.length > 0) {
+        this.removeFurniture(this.furnitureItems[0].id);
+      }
+    }
+    const built = buildPlan(plan);
+    this.demoController = built;
+    this.planData = plan;
+    this.planRooms = built.rooms;
+    this.roomGroup.add(built.root);
+    this.roomBounds = built.bounds;
+    this.roomMeta = built.meta;
+    this.doorSwing = null;
+    this.wallGroups = built.wallGroups;
+    this.rayTargets = built.structuralMeshes;
+    this.demoClippables = [];
+    this.setMeshMode(this.meshMode);
+    if (!opts.keepCamera) this.setCameraMode(this.cameraMode === 'walk' ? 'walk' : this.cameraMode === 'top' ? 'top' : 'orbit');
+    this._rebuildClipVisuals();
+    this._applyClipEffectsOnly();
+    if (opts.clearAll) this._notifyStateChange();
+    return built.meta;
+  }
+
+  setPlanRoomFinish(roomId, finish) {
+    this.demoController?.setRoomFinish?.(roomId, finish);
   }
 
   _notifyStateChange() {
@@ -631,6 +689,8 @@ export class StudioEngine {
     this.rayTargets = [];
     this.wallGroups = [];
     this.demoController = null;
+    this.planData = null;
+    this.planRooms = [];
     this.loadedMeshRoot = null;
     while (this.roomGroup.children.length > 0) {
       const child = this.roomGroup.children.pop();
@@ -1194,6 +1254,7 @@ export class StudioEngine {
       clipBoxes: this.clipBoxes,
       bookmarks: extra.bookmarks || [],
       plateau: extra.plateau,
+      plan: this.planData,
       furniture: this.furnitureItems.map((f) => ({
         id: f.id,
         name: f.name,
@@ -1231,7 +1292,8 @@ export class StudioEngine {
         this.restoreFurnitureSnapshot(f);
       }
       this.selectFurniture(null);
-      if (data.wallFinish || data.floorFinish) {
+      // Na planta de vários cômodos a cor é por cômodo (já vem na própria planta).
+      if (!this.planData && (data.wallFinish || data.floorFinish)) {
         this.setRoomFinishes(data.wallFinish, data.floorFinish);
       }
       this.setComparisonMode(this.comparisonMode);
@@ -1292,6 +1354,15 @@ export class StudioEngine {
         pos: new THREE.Vector3(cx, cy + 0.12, cz),
         text: `${m.value.toFixed(2)} ${unit}`,
       });
+    }
+
+    if (this.cameraMode === 'top' && this.planRooms.length > 0) {
+      for (const r of this.planRooms) {
+        items.push({
+          pos: new THREE.Vector3(r.center.x, 0.1, r.center.z),
+          text: `${r.name} · ${r.area.toFixed(1)} m²`,
+        });
+      }
     }
 
     const sel = this.getSelectedFurniture();

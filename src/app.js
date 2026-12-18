@@ -8,8 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.2.1';
-import { StudioEngine } from './studio-engine.js?v=0.2.1';
+} from './geometry.js?v=0.3.0';
+import { StudioEngine } from './studio-engine.js?v=0.3.0';
+import { PLAN_PRESETS } from './plan-presets.js?v=0.3.0';
+import { findOverlaps, planArea, resizeRoom, roomArea, sanitizePlan, suggestNewRoom } from './floorplan.js?v=0.3.0';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';
@@ -39,6 +41,7 @@ let floorFinish = 'wood-light';
 let sceneName = 'Sala Exemplo';
 let bookmarks = [];
 let plateau = { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 };
+let currentPlan = null; // planta de vários cômodos ativa (null = Sala Exemplo ou scan)
 
 const undoStack = [];
 let isRestoringHistory = false;
@@ -322,6 +325,7 @@ function buildFinishesUI() {
       swWrap.querySelectorAll('.swatch').forEach((s) => {
         s.setAttribute('aria-pressed', String(s === btn));
       });
+      if (currentPlan) renderRoomList();
       pushHistorySnapshot();
       saveToLocal();
     });
@@ -394,11 +398,245 @@ function renderBookmarks() {
 }
 
 document.getElementById('btn-reset-demo').addEventListener('click', () => {
-  const meta = engine.loadDemoRoom({ clearAll: true, wallFinish, floorFinish });
-  sceneName = 'Sala Exemplo';
+  selectPlan('demo');
+});
+
+// ---------- PLANTA DE VÁRIOS CÔMODOS ----------
+const fmt = (n, d = 2) => Number(n).toFixed(d).replace('.', ',');
+
+function updatePlanUI() {
+  const active = currentPlan ? currentPlan.id : 'demo';
+  document.querySelectorAll('[data-plan]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.plan === active));
+  });
+  document.getElementById('plan-editor').hidden = !currentPlan;
+  document.getElementById('plan-label').textContent = currentPlan
+    ? `${currentPlan.rooms.length} cômodos · ${fmt(planArea(currentPlan), 1)} m²`
+    : 'Um cômodo de exemplo';
+  document.getElementById('wall-swatch-title').textContent = currentPlan
+    ? 'Cor das paredes (todos os cômodos)'
+    : 'Cor das paredes';
+  if (currentPlan) renderRoomList();
+}
+
+function selectPlan(id) {
+  if (id === 'demo' || !PLAN_PRESETS[id]) {
+    currentPlan = null;
+    const meta = engine.loadDemoRoom({ clearAll: true, wallFinish, floorFinish });
+    sceneName = 'Sala Exemplo';
+    sceneTitleEl.textContent = sceneName;
+    updatePlanUI();
+    pushHistorySnapshot();
+    saveToLocal();
+    window.kitui?.toast(`Carregado: ${meta.name}`);
+    return;
+  }
+  const preset = PLAN_PRESETS[id];
+  currentPlan = sanitizePlan(structuredClone(preset));
+  engine.suppressStateChange = true;
+  try {
+    engine.loadPlan(currentPlan, { clearAll: true });
+    for (const f of preset.furniture || []) engine.addFurnitureBox({ ...f });
+    engine.selectFurniture(null);
+  } finally {
+    engine.suppressStateChange = false;
+  }
+  sceneName = currentPlan.name;
   sceneTitleEl.textContent = sceneName;
+  updatePlanUI();
+  refreshAllPanels();
   pushHistorySnapshot();
-  window.kitui?.toast(`Carregado: ${meta.name}`);
+  saveToLocal();
+  window.kitui?.toast(`Carregado: ${currentPlan.name}`);
+}
+
+/** Reconstrói a planta mantendo móveis, medidas e câmera. */
+function rebuildPlan(next) {
+  try {
+    currentPlan = sanitizePlan(next);
+  } catch (err) {
+    window.kitui?.toast(err.message);
+    return;
+  }
+  engine.loadPlan(currentPlan, { keepCamera: true });
+  updatePlanUI();
+  pushHistorySnapshot();
+  saveToLocal();
+}
+
+function makeSelect(options, value, label) {
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', label);
+  for (const o of options) {
+    const opt = document.createElement('option');
+    opt.value = o.id;
+    opt.textContent = o.name;
+    opt.selected = o.id === value;
+    sel.appendChild(opt);
+  }
+  return sel;
+}
+
+function numField(label, value, onChange) {
+  const wrap = document.createElement('div');
+  wrap.className = 'field-compact';
+  const id = `f-${Math.random().toString(36).slice(2, 9)}`;
+  const lab = document.createElement('label');
+  lab.htmlFor = id;
+  lab.textContent = label;
+  const input = document.createElement('input');
+  input.id = id;
+  input.type = 'number';
+  input.step = '0.05';
+  input.value = Number(value).toFixed(2);
+  input.addEventListener('change', () => {
+    const v = Number(input.value);
+    if (!Number.isFinite(v)) {
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    input.removeAttribute('aria-invalid');
+    onChange(v);
+  });
+  wrap.append(lab, input);
+  return wrap;
+}
+
+function renderRoomList() {
+  const list = document.getElementById('room-list');
+  const note = document.getElementById('plan-note');
+  const overlaps = findOverlaps(currentPlan);
+  const names = Object.fromEntries(currentPlan.rooms.map((r) => [r.id, r.name]));
+  note.textContent = overlaps.length
+    ? `Atenção: ${overlaps.map(([a, b]) => `${names[a]} e ${names[b]}`).join('; ')} estão se sobrepondo. Confira as medidas.`
+    : currentPlan.note || '';
+  note.classList.toggle('aviso', overlaps.length > 0);
+
+  const openIds = new Set([...list.querySelectorAll('details[open]')].map((d) => d.dataset.room));
+  list.replaceChildren();
+  for (const room of currentPlan.rooms) {
+    const det = document.createElement('details');
+    det.className = 'room-item';
+    det.dataset.room = room.id;
+    if (openIds.has(room.id)) det.open = true;
+    const sum = document.createElement('summary');
+    sum.innerHTML = '<span class="room-swatch"></span><span class="room-name"></span><small class="num"></small>';
+    sum.querySelector('.room-swatch').style.background = (WALL_FINISHES.find((f) => f.id === room.wall) || WALL_FINISHES[0]).color;
+    sum.querySelector('.room-name').textContent = room.name;
+    sum.querySelector('small').textContent = `${fmt(room.w)} × ${fmt(room.d)} m · ${fmt(roomArea(room), 1)} m²`;
+    det.appendChild(sum);
+
+    const body = document.createElement('div');
+    body.className = 'stack room-body';
+
+    const nameWrap = document.createElement('div');
+    nameWrap.className = 'field-compact';
+    const nameLab = document.createElement('label');
+    nameLab.textContent = 'Nome';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.value = room.name;
+    nameInput.maxLength = 40;
+    nameLab.htmlFor = nameInput.id = `n-${room.id}`;
+    nameInput.addEventListener('change', () => {
+      const next = structuredClone(currentPlan);
+      next.rooms.find((r) => r.id === room.id).name = nameInput.value.trim() || room.name;
+      rebuildPlan(next);
+    });
+    nameWrap.append(nameLab, nameInput);
+
+    const dims = document.createElement('div');
+    dims.className = 'grid-2';
+    dims.append(
+      numField('Largura (m)', room.w, (v) => rebuildPlan(resizeRoom(currentPlan, room.id, v, room.d))),
+      numField('Profund. (m)', room.d, (v) => rebuildPlan(resizeRoom(currentPlan, room.id, room.w, v))),
+    );
+    const posRow = document.createElement('div');
+    posRow.className = 'grid-2';
+    const setPos = (key) => (v) => {
+      const next = structuredClone(currentPlan);
+      next.rooms.find((r) => r.id === room.id)[key] = v;
+      rebuildPlan(next);
+    };
+    posRow.append(numField('Posição X (m)', room.x, setPos('x')), numField('Posição Z (m)', room.z, setPos('z')));
+
+    const finRow = document.createElement('div');
+    finRow.className = 'grid-2';
+    const wallWrap = document.createElement('div');
+    wallWrap.className = 'field-compact';
+    const wallLab = document.createElement('label');
+    wallLab.textContent = 'Parede';
+    const wallSel = makeSelect(WALL_FINISHES, room.wall, `Cor da parede de ${room.name}`);
+    wallSel.addEventListener('change', () => {
+      engine.setPlanRoomFinish(room.id, { wall: wallSel.value });
+      sum.querySelector('.room-swatch').style.background = WALL_FINISHES.find((f) => f.id === wallSel.value).color;
+      pushHistorySnapshot();
+      saveToLocal();
+    });
+    wallWrap.append(wallLab, wallSel);
+    const floorWrap = document.createElement('div');
+    floorWrap.className = 'field-compact';
+    const floorLab = document.createElement('label');
+    floorLab.textContent = 'Piso';
+    const floorSel = makeSelect(FLOOR_FINISHES, room.floor, `Piso de ${room.name}`);
+    floorSel.addEventListener('change', () => {
+      engine.setPlanRoomFinish(room.id, { floor: floorSel.value });
+      pushHistorySnapshot();
+      saveToLocal();
+    });
+    floorWrap.append(floorLab, floorSel);
+    finRow.append(wallWrap, floorWrap);
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn danger sm';
+    del.textContent = 'Apagar cômodo';
+    del.addEventListener('click', () => {
+      if (currentPlan.rooms.length <= 1) {
+        window.kitui?.toast('A planta precisa de pelo menos um cômodo.');
+        return;
+      }
+      const prev = structuredClone(currentPlan);
+      const next = structuredClone(currentPlan);
+      next.rooms = next.rooms.filter((r) => r.id !== room.id);
+      rebuildPlan(next);
+      window.kitui?.toast(`${room.name} apagado`, 'Desfazer', () => rebuildPlan(prev));
+    });
+
+    body.append(nameWrap, dims, posRow, finRow, del);
+    det.appendChild(body);
+    list.appendChild(det);
+  }
+}
+
+document.querySelectorAll('[data-plan]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.plan;
+    if ((currentPlan ? currentPlan.id : 'demo') === id) return;
+    selectPlan(id);
+  });
+});
+
+document.getElementById('btn-add-room').addEventListener('click', () => {
+  const next = structuredClone(currentPlan);
+  const pos = suggestNewRoom(next, 3, 3);
+  let n = next.rooms.length + 1;
+  while (next.rooms.some((r) => r.id === `comodo-${n}`)) n++;
+  next.rooms.push({ id: `comodo-${n}`, name: `Cômodo ${n}`, ...pos, wall: 'neve', floor: 'wood-light' });
+  rebuildPlan(next);
+  engine.setCameraMode(engine.cameraMode);
+  window.kitui?.toast('Cômodo criado a leste da planta. Ajuste as medidas e a posição.');
+});
+
+document.getElementById('btn-reset-plan').addEventListener('click', () => {
+  if (!currentPlan || !PLAN_PRESETS[currentPlan.id]) return;
+  const prev = getCurrentSnapshot();
+  selectPlan(currentPlan.id);
+  window.kitui?.toast('Esboço original restaurado', 'Desfazer', () => {
+    applyLoadedProject(parseProject(prev));
+    pushHistorySnapshot();
+    saveToLocal();
+  });
 });
 
 // ---------- MEDIR ----------
@@ -842,6 +1080,10 @@ document.getElementById('btn-pick-project-json').addEventListener('click', () =>
 async function handleRoomFiles(files) {
   try {
     const res = await engine.loadLocalFiles(files);
+    if (!engine.planData) {
+      currentPlan = null;
+      updatePlanUI();
+    }
     if (res.loaded.length > 0) {
       sceneName = res.meta?.name || res.loaded[0];
       sceneTitleEl.textContent = sceneName;
@@ -924,6 +1166,21 @@ function applyLoadedProject(parsed) {
     b.setAttribute('aria-pressed', String(b.dataset.city === cityKey));
   });
 
+  if (parsed.plan) {
+    const sameAsCurrent = currentPlan && JSON.stringify(currentPlan) === JSON.stringify(parsed.plan);
+    if (!sameAsCurrent) {
+      try {
+        currentPlan = sanitizePlan(parsed.plan);
+        engine.loadPlan(currentPlan, { keepCamera: isRestoringHistory && engine.planData !== null });
+      } catch {
+        currentPlan = null;
+      }
+    }
+  } else if (currentPlan) {
+    currentPlan = null;
+    engine.loadDemoRoom({ wallFinish, floorFinish });
+  }
+  updatePlanUI();
   engine.importState(parsed);
   buildFinishesUI();
   refreshAllPanels();
@@ -944,7 +1201,7 @@ try {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     const parsed = parseProject(saved);
-    if (parsed.sceneName === 'Sala Exemplo') {
+    if (parsed.sceneName === 'Sala Exemplo' || parsed.plan) {
       isRestoringHistory = true;
       applyLoadedProject(parsed);
       isRestoringHistory = false;

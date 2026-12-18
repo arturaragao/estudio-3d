@@ -468,3 +468,36 @@ input[type="range"] {
     transition: none;
   }
 }
+
+/* ---------- Planta de vários cômodos (v0.3.0) ---------- */
+.plan-note {
+  margin: 0;
+  padding: var(--s2) var(--s4) 0;
+  color: var(--ink-2);
+}
+.plan-note.aviso { color: var(--bad); }
+.plan-note:empty { display: none; }
+.room-list { display: flex; flex-direction: column; padding: var(--s2) var(--s3) 0; gap: var(--s1); }
+.room-item { border-radius: var(--r-sm); background: var(--fill); }
+.room-item > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  padding: 0 var(--s3);
+  cursor: pointer;
+  list-style: none;
+  font: var(--t-sub);
+}
+.room-item > summary::-webkit-details-marker { display: none; }
+.room-item > summary small { margin-left: auto; color: var(--ink-2); }
+.room-item[open] > summary { font-weight: 600; }
+.room-swatch {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--sep);
+}
+.room-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-body { padding: 0 var(--s3) var(--s3); }

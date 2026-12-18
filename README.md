@@ -4,6 +4,7 @@ Visualizador e editor híbrido local-first para ambientes 3D (Gaussian Splat `.s
 
 - **Privacidade:** nenhum scan ou foto da casa é enviado para servidores externos. Os arquivos abrem direto do navegador (arrastar e soltar ou seletor local).
 - **Compatibilidade:** roda em WebGL2 (Three.js + Spark 2.4 carregado sob demanda) no PC (inclusive RX 550) e no celular.
+- **Novo na v0.3.0:** planta de vários cômodos (paredes, portas, janelas e vãos), esboço de um apartamento de 2 quartos com medidas editáveis, cor de parede e piso por cômodo, novo cômodo, nomes e áreas na vista de planta.
 - **Recursos (v0.1.0):**
   - Sala de Exemplo em escala métrica real (`5,20 × 4,10 × 2,70 m`)
   - Trena 3D (distância em metros) e medição de área (`m²`)

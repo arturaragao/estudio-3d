@@ -7,8 +7,8 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.2.1">
-  <link rel="stylesheet" href="styles.css?v=0.2.1">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.3.0">
+  <link rel="stylesheet" href="styles.css?v=0.3.0">
   <script type="importmap">
   {
     "imports": {
@@ -22,7 +22,7 @@
 <body>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.2.1')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.3.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -137,9 +137,30 @@
           </label>
         </div>
 
+        <div class="group" id="plan-group">
+          <div class="cell">
+            <div class="cell-t">
+              <div>Planta</div>
+              <small id="plan-label">Um cômodo de exemplo</small>
+            </div>
+            <div class="seg" role="group" aria-label="Escolher planta">
+              <button type="button" data-plan="demo" aria-pressed="true">Exemplo</button>
+              <button type="button" data-plan="apto-2q" aria-pressed="false">Apto 2 quartos</button>
+            </div>
+          </div>
+          <div id="plan-editor" hidden>
+            <p id="plan-note" class="t-foot plan-note"></p>
+            <div id="room-list" class="room-list"></div>
+            <div class="hrow" style="padding:var(--s2) var(--s3) var(--s3)">
+              <button id="btn-add-room" class="btn sm wide" type="button">Novo cômodo</button>
+              <button id="btn-reset-plan" class="btn sm plain" type="button">Recomeçar esboço</button>
+            </div>
+          </div>
+        </div>
+
         <div class="group" id="finishes-group">
           <div class="cell">
-            <span class="cell-t">Cor das paredes</span>
+            <span class="cell-t" id="wall-swatch-title">Cor das paredes</span>
           </div>
           <div id="wall-swatches" class="swatch-row"></div>
           <div class="cell">
@@ -406,7 +427,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.2.1"></script>
-  <script type="module" src="src/app.js?v=0.2.1"></script>
+  <script src="vendor/kit-ui.js?v=0.3.0"></script>
+  <script type="module" src="src/app.js?v=0.3.0"></script>
 </body>
 </html>
