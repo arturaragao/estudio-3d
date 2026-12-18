@@ -8,10 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.3.1';
-import { StudioEngine } from './studio-engine.js?v=0.3.1';
-import { PLAN_PRESETS } from './plan-presets.js?v=0.3.1';
-import { findOverlaps, planArea, resizeRoom, roomArea, sanitizePlan, suggestNewRoom } from './floorplan.js?v=0.3.1';
+} from './geometry.js?v=0.3.2';
+import { StudioEngine } from './studio-engine.js?v=0.3.2';
+import { PLAN_PRESETS } from './plan-presets.js?v=0.3.2';
+import { findOverlaps, planArea, resizeRoom, roomArea, sanitizePlan, suggestNewRoom } from './floorplan.js?v=0.3.2';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';

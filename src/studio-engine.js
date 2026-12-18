@@ -3,9 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.3.1';
-import { buildPlan } from './plan-builder.js?v=0.3.1';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.3.1';
+import { buildDemoRoom } from './demo-room.js?v=0.3.2';
+import { buildPlan } from './plan-builder.js?v=0.3.2';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.3.2';
 import {
   CITIES,
   REFORM_STATUS,
@@ -17,9 +17,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.3.1';
-import { disposeCachedTextures } from './materials.js?v=0.3.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.3.1';
+} from './geometry.js?v=0.3.2';
+import { disposeCachedTextures } from './materials.js?v=0.3.2';
+import { buildSiteTerrain } from './site-terrain.js?v=0.3.2';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -1360,7 +1360,7 @@ export class StudioEngine {
       for (const r of this.planRooms) {
         items.push({
           pos: new THREE.Vector3(r.center.x, 0.1, r.center.z),
-          text: `${r.name} · ${r.area.toFixed(1)} m²`,
+          text: `${r.name} · ${r.area.toFixed(1).replace('.', ',')} m²`,
         });
       }
     }
