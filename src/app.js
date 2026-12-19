@@ -8,10 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.4.0';
-import { StudioEngine } from './studio-engine.js?v=0.4.0';
-import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.4.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.4.0';
+} from './geometry.js?v=0.5.0';
+import { StudioEngine } from './studio-engine.js?v=0.5.0';
+import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.5.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.5.0';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';
@@ -417,6 +417,110 @@ function renderBookmarks() {
 
 document.getElementById('btn-reset-demo').addEventListener('click', () => {
   selectPlan('demo');
+});
+
+// ---------- LUZ E FOTO REALISTA ----------
+const LIGHT_LABELS = {
+  dia: 'Dia, com o sol do simulador',
+  tarde: 'Sol baixo e luzes acesas pela metade',
+  noite: 'Só as luminárias do apê acesas',
+};
+let lightMode = 'dia';
+
+function setLightMode(mode) {
+  lightMode = LIGHT_LABELS[mode] ? mode : 'dia';
+  engine.setLightingMode(lightMode);
+  document.querySelectorAll('[data-light]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.light === lightMode));
+  });
+  document.getElementById('light-label').textContent = LIGHT_LABELS[lightMode];
+}
+
+document.querySelectorAll('[data-light]').forEach((btn) => {
+  btn.addEventListener('click', () => setLightMode(btn.dataset.light));
+});
+
+const ptPanel = document.getElementById('pt-panel');
+const ptStatus = document.getElementById('pt-status');
+const ptBar = document.getElementById('pt-bar');
+const ptSave = document.getElementById('btn-pt-save');
+let ptImage = null;
+
+document.getElementById('btn-pt').addEventListener('click', async () => {
+  ptImage = null;
+  ptSave.disabled = true;
+  ptBar.style.width = '0%';
+  ptStatus.textContent = 'Preparando a cena… pode levar alguns segundos.';
+  ptPanel.hidden = false;
+  collapsePanel();
+  try {
+    await engine.startRealisticRender({
+      samples: 160,
+      onProgress: (n, total) => {
+        ptStatus.textContent = `Calculando a luz: ${n} de ${total} passadas`;
+        ptBar.style.width = `${Math.round((n / total) * 100)}%`;
+      },
+      onDone: (img) => {
+        ptImage = img;
+        ptSave.disabled = false;
+        ptStatus.textContent = 'Pronta. Salve a foto ou volte ao 3D.';
+      },
+    });
+  } catch (err) {
+    engine.stopRealisticRender();
+    ptStatus.textContent = `Não deu para renderizar neste aparelho: ${err.message}`;
+  }
+});
+
+ptSave.addEventListener('click', () => {
+  if (!ptImage) return;
+  const a = document.createElement('a');
+  a.href = ptImage;
+  a.download = `${sceneName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'estudio'}-foto-realista.png`;
+  a.click();
+});
+
+document.getElementById('btn-pt-close').addEventListener('click', () => {
+  engine.stopRealisticRender();
+  ptPanel.hidden = true;
+  openPanel();
+});
+
+// ---------- ENCAIXE DO SCAN ----------
+const SP_FIELDS = { x: 'sp-x', y: 'sp-y', z: 'sp-z', rot: 'sp-rot', scale: 'sp-scale' };
+
+function refreshSplatPanel() {
+  const has = Boolean(engine.splatMesh);
+  document.getElementById('splat-group').hidden = !has;
+  if (!has) return;
+  const t = engine.splatTransform || { x: 0, y: 0, z: 0, rot: 0, scale: 1 };
+  for (const [k, id] of Object.entries(SP_FIELDS)) document.getElementById(id).value = String(t[k]);
+}
+
+for (const [k, id] of Object.entries(SP_FIELDS)) {
+  document.getElementById(id).addEventListener('change', (e) => {
+    const v = Number(String(e.target.value).replace(',', '.'));
+    if (!Number.isFinite(v)) return;
+    engine.setSplatTransform({ [k]: v });
+    refreshSplatPanel();
+    pushHistorySnapshot();
+    saveToLocal();
+  });
+}
+
+document.getElementById('btn-sp-scale').addEventListener('click', () => {
+  const meas = Number(String(document.getElementById('sp-meas').value).replace(',', '.'));
+  const real = Number(String(document.getElementById('sp-real').value).replace(',', '.'));
+  if (!(meas > 0) || !(real > 0)) {
+    window.kitui?.toast('Digite as duas medidas em metros.');
+    return;
+  }
+  const cur = engine.splatTransform?.scale || 1;
+  engine.setSplatTransform({ scale: Number((cur * (real / meas)).toFixed(4)) });
+  refreshSplatPanel();
+  pushHistorySnapshot();
+  saveToLocal();
+  window.kitui?.toast(`Escala corrigida em ${((real / meas - 1) * 100).toFixed(1).replace('.', ',')}%`);
 });
 
 // ---------- PLANTA DE VÁRIOS CÔMODOS ----------
@@ -1199,6 +1303,7 @@ async function handleRoomFiles(files) {
       currentPlan = null;
       updatePlanUI();
     }
+    refreshSplatPanel();
     if (res.loaded.length > 0) {
       sceneName = res.meta?.name || res.loaded[0];
       sceneTitleEl.textContent = sceneName;
@@ -1297,6 +1402,7 @@ function applyLoadedProject(parsed) {
   }
   updatePlanUI();
   engine.importState(parsed);
+  refreshSplatPanel();
   buildFinishesUI();
   refreshAllPanels();
 }
@@ -1366,6 +1472,9 @@ try {
   if (tabParam && TAB_TITLES[tabParam]) switchTab(tabParam);
   const camParam = params.get('camera');
   if (['orbit', 'walk', 'top'].includes(camParam)) setCamera(camParam);
+  const lightParam = params.get('luz');
+  if (LIGHT_LABELS[lightParam]) setLightMode(lightParam);
+  if (params.get('foto') === '1') setTimeout(() => document.getElementById('btn-pt').click(), 400);
   const roomParam = params.get('comodo');
   if (roomParam && currentPlan?.rooms.some((r) => r.id === roomParam)) selectRoom(roomParam);
 } catch {

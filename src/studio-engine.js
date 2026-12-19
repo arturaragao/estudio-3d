@@ -3,10 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.4.0';
-import { buildPlan } from './plan-builder.js?v=0.4.0';
-import { snapRect } from './floorplan.js?v=0.4.0';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.4.0';
+import { buildDemoRoom } from './demo-room.js?v=0.5.0';
+import { buildPlan } from './plan-builder.js?v=0.5.0';
+import { snapRect } from './floorplan.js?v=0.5.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.5.0';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.5.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -18,9 +19,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.4.0';
-import { disposeCachedTextures } from './materials.js?v=0.4.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.4.0';
+} from './geometry.js?v=0.5.0';
+import { disposeCachedTextures } from './materials.js?v=0.5.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.5.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -111,6 +112,14 @@ export class StudioEngine {
       this.furnitureGroup,
       this.siteGroup
     );
+    this.lightMode = 'dia';
+    this.planLights = null;
+    this.ceilings = null;
+    this.sunCenter = new THREE.Vector3();
+    this.sunLight.target.position.set(0, 0, 0);
+    this.scene.add(this.sunLight.target);
+    this.pathTracer = null;
+    this.pt = null;
     this.planSelGroup = new THREE.Group();
     this.planSelGroup.visible = false;
     this.planSelectedId = null;
@@ -454,7 +463,8 @@ export class StudioEngine {
   }
 
   setTheme(isDark) {
-    this.scene.background = new THREE.Color(isDark ? 0x0e1318 : 0xe8eff5);
+    this._isDarkTheme = Boolean(isDark);
+    this.scene.background = new THREE.Color(isDark ? 0x0e1318 : (LIGHT_MODES[this.lightMode] || LIGHT_MODES.dia).bg);
     this.grid.material.color?.setHex(isDark ? 0x2b3947 : 0xcbd5df);
   }
 
@@ -471,13 +481,41 @@ export class StudioEngine {
   setMeshMode(mode) {
     this.meshMode = mode;
     if (this.envMode === 'house') this.roomGroup.visible = mode !== 'hidden';
+    const ghost = mode === 'ghost';
     this.roomGroup.traverse((obj) => {
       if (!obj.isMesh || !obj.material) return;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach((m) => {
         m.wireframe = mode === 'wire';
+        if (m.userData.origOpacity === undefined) {
+          m.userData.origOpacity = m.opacity;
+          m.userData.origTransparent = m.transparent;
+          m.userData.origDepthWrite = m.depthWrite;
+        }
+        m.transparent = ghost ? true : m.userData.origTransparent;
+        m.opacity = ghost ? Math.min(m.userData.origOpacity, 0.22) : m.userData.origOpacity;
+        m.depthWrite = ghost ? false : m.userData.origDepthWrite;
+        m.needsUpdate = true;
       });
     });
+  }
+
+  /** Encaixe do scan na planta: deslocamento (m), giro (graus) e escala. */
+  setSplatTransform(t = {}) {
+    const cur = this.splatTransform || { x: 0, y: 0, z: 0, rot: 0, scale: 1 };
+    const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+    this.splatTransform = {
+      x: n(t.x, cur.x),
+      y: n(t.y, cur.y),
+      z: n(t.z, cur.z),
+      rot: n(t.rot, cur.rot),
+      scale: Math.min(100, Math.max(0.01, n(t.scale, cur.scale))),
+    };
+    const st = this.splatTransform;
+    this.splatGroup.position.set(st.x, st.y, st.z);
+    this.splatGroup.rotation.set(0, THREE.MathUtils.degToRad(st.rot), 0);
+    this.splatGroup.scale.setScalar(st.scale);
+    return st;
   }
 
   setRoomFinishes(wallId, floorId) {
@@ -486,6 +524,7 @@ export class StudioEngine {
 
   setCameraMode(mode) {
     this.cameraMode = mode;
+    if (this.ceilings) this.ceilings.visible = mode === 'walk';
     if (this.envMode === 'site') return;
     const fit = this._sceneFit();
     if (mode === 'top') {
@@ -608,9 +647,13 @@ export class StudioEngine {
     this.planSelectedId = plan.rooms.some((r) => r.id === keepSel) ? keepSel : null;
     this.planRooms = built.rooms;
     this.roomGroup.add(built.root);
+    this.planLights = buildPlanLights(plan);
+    this.ceilings = buildCeilings(plan);
+    built.root.add(this.planLights.group, this.ceilings);
     this.roomBounds = built.bounds;
     this.roomMeta = built.meta;
     this.doorSwing = null;
+    this.sunCenter.set(built.meta.center.x, 0, built.meta.center.z);
     this.wallGroups = built.wallGroups;
     this.rayTargets = built.structuralMeshes;
     this.demoClippables = [];
@@ -619,6 +662,7 @@ export class StudioEngine {
     this._rebuildClipVisuals();
     this._applyClipEffectsOnly();
     this._rebuildPlanSelection();
+    this.setLightingMode(this.lightMode);
     if (opts.clearAll) this._notifyStateChange();
     return built.meta;
   }
@@ -754,7 +798,7 @@ export class StudioEngine {
     }
 
     if (meta && typeof meta.scale === 'number' && meta.scale > 0) {
-      this.splatGroup.scale.setScalar(meta.scale);
+      this.setSplatTransform({ scale: meta.scale });
       if (this.loadedMeshRoot) this.loadedMeshRoot.scale.setScalar(meta.scale);
     }
 
@@ -875,6 +919,9 @@ export class StudioEngine {
     this.planDrag = null;
     this.planSelectedId = null;
     this.planSelGroup?.clear();
+    this.planLights = null;
+    this.ceilings = null;
+    this.sunCenter?.set(0, 0, 0);
     this.loadedMeshRoot = null;
     while (this.roomGroup.children.length > 0) {
       const child = this.roomGroup.children.pop();
@@ -930,6 +977,15 @@ export class StudioEngine {
     const targets = this.roomGroup.visible
       ? [...this.rayTargets, ...this.demoClippables.filter((m) => m.visible)]
       : [];
+    // Medir em cima do scan (splat), quando o Spark souber responder ao raio.
+    if (this.splatMesh && this.splatGroup.visible) {
+      try {
+        const sh = this.raycaster.intersectObject(this.splatMesh, false);
+        if (sh.length > 0) return sh[0].point.clone();
+      } catch {
+        // versão do Spark sem raio no splat: segue para as paredes
+      }
+    }
     const hits = this.raycaster.intersectObjects(targets, false);
     if (hits.length > 0) return hits[0].point.clone();
 
@@ -1415,14 +1471,36 @@ export class StudioEngine {
     const city = CITIES[cityKey] || CITIES.blumenau;
     const sun = computeSunPosition(city.lat, city.lon, month, hour);
     const dist = this.envMode === 'site' ? 36 : 14;
+    const c = this.envMode === 'site' ? new THREE.Vector3() : this.sunCenter;
     this.sunLight.position.set(
-      sun.direction.x * dist,
+      c.x + sun.direction.x * dist,
       Math.max(0.4, sun.direction.y * dist),
-      sun.direction.z * dist
+      c.z + sun.direction.z * dist
     );
-    this.sunLight.intensity = sun.isDaylight ? 1.45 : 0.15;
-    this.hemiLight.intensity = sun.isDaylight ? 0.65 : 0.35;
+    this.sunLight.target.position.copy(c);
+    this._sunBase = { sun: sun.isDaylight ? 1.45 : 0.15, hemi: sun.isDaylight ? 0.65 : 0.35 };
+    this._applyLightLevels();
     return sun;
+  }
+
+  /** Dia, fim de tarde ou noite: sol, céu, exposição e luminárias do apê. */
+  setLightingMode(mode) {
+    this.lightMode = LIGHT_MODES[mode] ? mode : 'dia';
+    this._applyLightLevels();
+  }
+
+  _applyLightLevels() {
+    const m = LIGHT_MODES[this.lightMode] || LIGHT_MODES.dia;
+    const base = this._sunBase || { sun: 1.45, hemi: 0.65 };
+    const house = this.envMode !== 'site';
+    this.sunLight.intensity = base.sun * (house ? m.sun : 1);
+    this.hemiLight.intensity = house ? m.hemi * (base.hemi / 0.65) : base.hemi;
+    if (house) {
+      this.renderer.toneMappingExposure = m.exposure;
+      if (this.scene.background?.isColor && !this._isDarkTheme) this.scene.background.set(m.bg);
+      if (this.envRT) this.scene.environmentIntensity = m.hemi / 0.65 * 0.9 + 0.1;
+    }
+    this.planLights?.setLevel(house ? m.interior : 0);
   }
 
   // ---------- SERIALIZAÇÃO ----------
@@ -1439,6 +1517,7 @@ export class StudioEngine {
       bookmarks: extra.bookmarks || [],
       plateau: extra.plateau,
       plan: this.planData,
+      splat: this.splatTransform || null,
       furniture: this.furnitureItems.map((f) => ({
         id: f.id,
         name: f.name,
@@ -1476,6 +1555,7 @@ export class StudioEngine {
         this.restoreFurnitureSnapshot(f);
       }
       this.selectFurniture(null);
+      if (data.splat) this.setSplatTransform(data.splat);
       // Na planta de vários cômodos a cor é por cômodo (já vem na própria planta).
       if (!this.planData && (data.wallFinish || data.floorFinish)) {
         this.setRoomFinishes(data.wallFinish, data.floorFinish);
@@ -1586,8 +1666,86 @@ export class StudioEngine {
     this.labelsEl.appendChild(frag);
   }
 
+  // ---------- FOTO REALISTA (traçado de raios, three-gpu-pathtracer) ----------
+  async startRealisticRender({ samples = 160, onProgress, onDone } = {}) {
+    if (this.pt) return;
+    const mod = await import('three-gpu-pathtracer');
+    if (!this.pathTracer) {
+      this.pathTracer = new mod.WebGLPathTracer(this.renderer);
+      this.pathTracer.renderDelay = 0;
+      this.pathTracer.fadeDuration = 0;
+      this.pathTracer.minSamples = 1;
+      this.pathTracer.bounces = 5;
+      this.pathTracer.filterGlossyFactor = 0.5;
+      this.pathTracer.tiles.set(2, 2);
+    }
+    const m = LIGHT_MODES[this.lightMode] || LIGHT_MODES.dia;
+    const hidden = [];
+    const hide = (o) => {
+      if (o && o.visible) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    };
+    [this.grid, this.planSelGroup, this.measureGroup, this.clipGroup, this.splatGroup].forEach(hide);
+    hide(this.transformControls.getHelper ? this.transformControls.getHelper() : this.transformControls);
+    this.scene.traverse((o) => {
+      if (o.isLine || o.isLineSegments || o.isBox3Helper || o.type === 'BoxHelper') hide(o);
+    });
+    const sky = new mod.GradientEquirectTexture(128);
+    sky.topColor.set(this.lightMode === 'noite' ? 0x0b1220 : this.lightMode === 'tarde' ? 0xf3c9a0 : 0xbfd8ef);
+    sky.bottomColor.set(this.lightMode === 'noite' ? 0x05080c : 0xe9e4dc);
+    sky.update();
+    this.pt = {
+      target: samples,
+      onProgress,
+      onDone,
+      hidden,
+      prevEnv: this.scene.environment,
+      prevEnvIntensity: this.scene.environmentIntensity,
+      prevBg: this.scene.background,
+      sky,
+      image: null,
+    };
+    this.scene.environment = sky;
+    this.scene.environmentIntensity = this.lightMode === 'noite' ? 0.05 : m.hemi + 0.35;
+    this.scene.background = sky;
+    this.controls.enabled = false;
+    this.labelsEl?.replaceChildren();
+    await this.pathTracer.setSceneAsync(this.scene, this.camera);
+  }
+
+  stopRealisticRender() {
+    const pt = this.pt;
+    if (!pt) return;
+    this.pt = null;
+    pt.hidden.forEach((o) => {
+      o.visible = true;
+    });
+    this.planSelGroup.visible = this.activeTool === 'plan';
+    this.scene.environment = pt.prevEnv;
+    this.scene.environmentIntensity = pt.prevEnvIntensity;
+    this.scene.background = pt.prevBg;
+    pt.sky.dispose();
+    this.controls.enabled = true;
+  }
+
   _animate() {
     this._raf = requestAnimationFrame(() => this._animate());
+
+    if (this.pt) {
+      const pt = this.pt;
+      if (!pt.image && this.pathTracer && !this.pathTracer.isCompiling) {
+        this.pathTracer.renderSample();
+        const n = Math.floor(this.pathTracer.samples);
+        pt.onProgress?.(Math.min(n, pt.target), pt.target);
+        if (n >= pt.target) {
+          pt.image = this.canvas.toDataURL('image/png');
+          pt.onDone?.(pt.image);
+        }
+      }
+      return;
+    }
 
     if (this.keysPressed.size > 0) {
       const speed = this.envMode === 'site' ? 0.3 : 0.05;

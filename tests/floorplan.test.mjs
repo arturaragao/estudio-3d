@@ -103,3 +103,13 @@ test('resizeRoom, sanitizePlan e suggestNewRoom continuam valendo', () => {
   p.rooms.push({ id: 'novo', name: 'Novo', ...pos, wall: 'neve', floor: 'wood-light' });
   assert.deepEqual(findOverlaps(p), []);
 });
+
+test('luminárias do apê passam pela limpeza e acompanham o cômodo movido', () => {
+  const p = apto();
+  assert.equal(p.lights.length, 10);
+  assert.ok(p.lights.some((l) => l.kind === 'trilho' && l.axis === 'z'));
+  const s = p.rooms.find((r) => r.id === 'sacada');
+  const next = setRoomRect(p, 'sacada', { ...s, x: s.x + 1 });
+  assert.equal(next.lights.find((l) => l.room === 'sacada').x, 9.0);
+  assert.equal(sanitizePlan({ rooms: [{ id: 'a' }], lights: [{ kind: 'lustre' }] }).lights.length, 0);
+});

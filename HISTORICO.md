@@ -18,6 +18,13 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Aba Planta: seleção por toque (raycast no piso), arraste com captura do ponteiro antes do OrbitControls (listener em captura + stopImmediatePropagation), alças nas 4 paredes, `snapRect` (5 cm + paredes vizinhas a 12 cm), `setRoomRect` (aberturas exclusivas e peças fixas acompanham; móveis acompanham via `moveFurnitureInRect`). Medidas na interface são úteis (eixo − espessura).
 - Parâmetros de URL: `planta`, `aba`, `camera`, `comodo`.
 
+## v0.5.0 (19/12/2026)
+- `src/lighting.js`: luminárias por `plan.lights` (trilho, pendente, plafon; sem sombra para ser leve) e tetos (só no passeio). Modos `LIGHT_MODES` dia/tarde/noite mexem em sol, céu, exposição e luzes internas. O sol mira o centro da planta.
+- Foto realista: `three-gpu-pathtracer@0.0.23` (último compatível com three 0.175; o 0.0.24+ pede three ≥0.180) com `three-mesh-bvh@0.8.3`, importado só ao apertar o botão. Durante a foto troca o ambiente PMREM por `GradientEquirectTexture`, esconde grade, seleção, linhas e splat; 160 passadas; PNG salvo do canvas logo após a última passada.
+- Encaixe do scan: `setSplatTransform` (x, y, z, giro, escala) salvo no projeto (`splat`); escala pela trena = escala × real/medido; malha "Transparente" (paredes a 22 %) para ver o scan por baixo; a trena tenta medir em cima do splat.
+- `colab/video-para-splat.ipynb` v1 (não rodado ainda): quadros nítidos → 8 vistas por quadro 360 → pycolmap sequencial → gsplat `simple_trainer.py --save_ply` → `.ply` no Drive.
+- URL: `luz=noite`, `foto=1`.
+
 ## Próximos passos
 1. Ajustar o esboço com as medidas de trena.
 2. Notebook Colab: vídeo 360 (.insv exportado em equirretangular) → quadros nítidos → alinhamento → Gaussian splat `.spz` na escala da trena, aberto por cima da planta.

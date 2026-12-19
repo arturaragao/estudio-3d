@@ -4,6 +4,7 @@ Visualizador e editor híbrido local-first para ambientes 3D (Gaussian Splat `.s
 
 - **Privacidade:** nenhum scan ou foto da casa é enviado para servidores externos. Os arquivos abrem direto do navegador (arrastar e soltar ou seletor local).
 - **Compatibilidade:** roda em WebGL2 (Three.js + Spark 2.4 carregado sob demanda) no PC (inclusive RX 550) e no celular.
+- **Novo na v0.5.0:** teto e luminárias do apê (trilhos, pendente, plafons) com luz de dia, fim de tarde e noite; foto realista por traçado de raios (three-gpu-pathtracer, sob demanda); encaixe do scan na planta (deslocar, girar, escala pela trena) e paredes transparentes por cima do scan; roteiro do Colab `colab/video-para-splat.ipynb`.
 - **Novo na v0.4.0:** aba Planta; apto montado pela planta de aprovação (pé-direito 2,70 m, bancada 2,03 m, portas e janelas da tabela de esquadrias); toque num cômodo para selecionar, arraste para mover, puxe as bolinhas para redimensionar (encaixa em 5 cm e nas paredes vizinhas); medidas úteis, cor, piso, portas, janelas e vãos por cômodo; link `?planta=apto-2q&aba=plan&comodo=sacada`.
 - **Novo na v0.3.0–0.3.1:** planta de vários cômodos (paredes, portas, janelas e vãos), esboço de um apartamento de 2 quartos com medidas editáveis, cor de parede e piso por cômodo, novo cômodo, nomes e áreas na vista de planta; link direto `?planta=apto-2q&camera=top`.
 - **Recursos (v0.1.0):**

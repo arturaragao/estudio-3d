@@ -528,3 +528,22 @@ input[type="range"] {
 .pending summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .pending ul { margin: var(--s1) 0 0; padding-left: 18px; }
 #room-card .swatch-row { padding: 0; }
+
+/* ---------- Foto realista (v0.5.0) ---------- */
+.pt-panel {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(92vw, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-lg);
+}
+.pt-panel[hidden] { display: none; }
+.pt-bar { height: 6px; border-radius: 6px; background: var(--fill); overflow: hidden; }
+.pt-bar i { display: block; height: 100%; width: 0; background: var(--accent-mid, #3f7fb0); transition: width .3s; }
+@media (prefers-reduced-motion: reduce) { .pt-bar i { transition: none; } }

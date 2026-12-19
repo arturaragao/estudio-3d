@@ -356,7 +356,7 @@ export function computeSunPosition(lat, lon, month, hour) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.4.0',
+    version: '0.5.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',
@@ -370,6 +370,7 @@ export function serializeProject(state) {
     bookmarks: Array.isArray(state.bookmarks) ? state.bookmarks : [],
     plateau: state.plateau || { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 },
     plan: state.plan && typeof state.plan === 'object' ? state.plan : null,
+    splat: state.splat && typeof state.splat === 'object' ? state.splat : null,
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -405,5 +406,6 @@ export function parseProject(raw) {
         }
       : { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 },
     plan: data.plan && typeof data.plan === 'object' ? data.plan : null,
+    splat: data.splat && typeof data.splat === 'object' ? data.splat : null,
   };
 }

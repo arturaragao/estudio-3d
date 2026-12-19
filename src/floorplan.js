@@ -189,6 +189,17 @@ export function sanitizePlan(raw) {
         hinge: o.hinge === 'end' ? 'end' : 'start',
         into: o.into ? String(o.into).slice(0, 40) : null,
       })),
+    lights: (Array.isArray(raw.lights) ? raw.lights : []).slice(0, 30)
+      .filter((l) => ['plafon', 'pendente', 'trilho'].includes(l.kind))
+      .map((l) => ({
+        kind: l.kind,
+        x: r3(num(l.x)),
+        z: r3(num(l.z)),
+        len: r3(Math.min(6, Math.max(0.5, num(l.len, 2)))),
+        axis: l.axis === 'z' ? 'z' : 'x',
+        drop: r3(Math.min(1.5, Math.max(0.2, num(l.drop, 0.85)))),
+        room: l.room ? String(l.room).slice(0, 40) : null,
+      })),
     fixtures: (Array.isArray(raw.fixtures) ? raw.fixtures : []).slice(0, 80).map((f, i) => ({
       id: String(f.id || `f${i + 1}`).slice(0, 40),
       kind: String(f.kind || 'bloco'),
@@ -288,6 +299,12 @@ export function setRoomRect(plan, roomId, rect) {
   if (moved) {
     const dx = nr.x - old.x;
     const dz = nr.z - old.z;
+    for (const l of next.lights || []) {
+      if (l.x > old.x && l.x < old.x + old.w && l.z > old.z && l.z < old.z + old.d) {
+        l.x = r3(l.x + dx);
+        l.z = r3(l.z + dz);
+      }
+    }
     for (const f of next.fixtures || []) {
       const cx = f.x + f.w / 2;
       const cz = f.z + f.d / 2;

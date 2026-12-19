@@ -42,6 +42,19 @@ export const PLAN_PRESETS = {
       { id: 'jan-dorm-01', kind: 'janela', x: 5.05, z: 7.29, width: 1.2, height: 1.2, sill: 1.1 },
       { id: 'jan-dorm-casal', kind: 'janela', x: 0, z: 4.48, width: 1.5, height: 1.2, sill: 1.1 },
     ],
+    // Luminárias vistas nos vídeos: trilhos pretos com spots na cozinha e na sala, pendente sobre a mesa.
+    lights: [
+      { kind: 'trilho', x: 6.6, z: 0.9, len: 2.0, axis: 'x', room: 'cozinha' },
+      { kind: 'trilho', x: 8.0, z: 5.05, len: 1.6, axis: 'z', room: 'estar' },
+      { kind: 'pendente', x: 7.9, z: 3.0, drop: 0.85, room: 'jantar' },
+      { kind: 'plafon', x: 4.4, z: 0.83, room: 'servico' },
+      { kind: 'plafon', x: 1.34, z: 2.37, room: 'banho-suite' },
+      { kind: 'plafon', x: 4.0, z: 2.37, room: 'banho-social' },
+      { kind: 'plafon', x: 4.49, z: 3.59, room: 'circulacao' },
+      { kind: 'plafon', x: 1.82, z: 4.73, room: 'dorm-casal' },
+      { kind: 'plafon', x: 5.02, z: 5.7, room: 'dorm-01' },
+      { kind: 'plafon', x: 8.0, z: 6.7, room: 'sacada' },
+    ],
     // Peças fixas vistas nos vídeos: cozinha planejada em madeira, granito preto, torre de forno e micro-ondas.
     fixtures: [
       { id: 'balcao-cozinha', kind: 'balcao', name: 'Balcão da cozinha (2,03 m)', x: 5.39, z: 0.06, w: 2.03, d: 0.6, h: 0.88, color: '#7a5a43' },
