@@ -1,5 +1,38 @@
 import * as THREE from 'three';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.6.1';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { REAL_MODELS } from './geometry.js?v=0.7.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.7.0';
+
+const realCache = new Map();
+/** Modelo fiel (.glb do 3D Builds) no lugar do bloco genérico, que fica só até carregar ou se falhar. */
+function buildRealModel(spec, real, w, d, h) {
+  const group = buildRealisticFurniture({ ...spec, kind: real.fallback, elevation: 0 });
+  const url = new URL(`../${real.file}`, import.meta.url).href;
+  if (!realCache.has(url)) realCache.set(url, new GLTFLoader().loadAsync(url).catch((e) => { realCache.delete(url); throw e; }));
+  realCache.get(url).then((gltf) => {
+    const ref = group.children.find((c) => c.userData.isPrimaryTint)?.material;
+    const model = gltf.scene.clone(true);
+    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    model.scale.set(w / size.x, h / size.y, d / size.z);
+    model.traverse((n) => {
+      n.userData.furnitureId = group.userData.furnitureId;
+      if (!n.isMesh) return;
+      n.geometry = n.geometry.clone();
+      n.material = n.material.clone();
+      n.castShadow = n.receiveShadow = true;
+      n.userData.isPrimaryTint = n.material.name === real.tint;
+      if (ref) {
+        n.material.transparent = ref.transparent;
+        n.material.opacity = ref.opacity;
+        if (n.userData.isPrimaryTint) n.material.color.copy(ref.color);
+      }
+    });
+    group.clear();
+    group.add(model);
+    group.userData.realModel = true;
+  }).catch((e) => console.warn('Modelo real não carregou, fica o genérico:', e));
+  return group;
+}
 
 /**
  * Constrói móveis 3D compostos em escala métrica real (pivô no centro da base, Y-up).
@@ -10,6 +43,7 @@ export function buildRealisticFurniture(spec) {
   const h = Math.max(0.01, Number(spec.height) || 0.75);
   const color = spec.color || '#8fa6bc';
   const kind = spec.kind || 'box';
+  if (REAL_MODELS[kind]) return buildRealModel(spec, REAL_MODELS[kind], w, d, h);
 
   const group = new THREE.Group();
   const mainColor = new THREE.Color(color);

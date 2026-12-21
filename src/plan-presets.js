@@ -85,7 +85,7 @@ export const PLAN_PRESETS = {
       { name: 'Carrinho sapateira', kind: 'carrinho', width: 0.75, depth: 0.38, height: 0.65, x: 9.41, z: 2.97, rotY: -Math.PI / 2, color: '#3a3d42', status: 'keep' },
       { name: 'Arranhador dos gatos', kind: 'box', width: 0.5, depth: 0.5, height: 1.05, x: 9.35, z: 2.33, rotY: 0, color: '#7d7f82', status: 'keep' },
       { name: 'Ventilador de coluna', kind: 'ventilador', width: 0.42, depth: 0.42, height: 1.25, x: 6.0, z: 3.8, rotY: 0, color: '#3a3d42', status: 'keep' },
-      { name: 'Sofá retrátil', kind: 'sofa-3', width: 2.2, depth: 0.95, height: 0.9, x: 9.125, z: 4.85, rotY: -Math.PI / 2, color: '#b9c9d8', status: 'keep' },
+      { name: 'Sofá com capa e manta', kind: 'sofa-capa', width: 2.2, depth: 0.95, height: 0.9, x: 9.125, z: 4.85, rotY: -Math.PI / 2, color: '#aebccd', status: 'keep' },
       { name: 'Rack branco', kind: 'rack', width: 2.0, depth: 0.4, height: 0.4, x: 6.72, z: 5.0, rotY: Math.PI / 2, color: '#f1f0ec', status: 'keep' },
       { name: 'TV da sala', kind: 'tv', width: 1.12, depth: 0.06, height: 0.65, x: 6.53, z: 5.0, rotY: Math.PI / 2, color: '#2b2e33', status: 'keep', elevation: 1.05 },
       { name: 'Ar-condicionado da sala', kind: 'box', width: 0.85, depth: 0.22, height: 0.28, x: 6.6, z: 5.0, rotY: Math.PI / 2, color: '#f4f4f2', status: 'keep', elevation: 2.25 },

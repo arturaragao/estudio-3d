@@ -126,3 +126,12 @@ test('serializeProject e parseProject preservam estado v0.2.0 e rejeitam JSON in
   assert.throws(() => parseProject('não é json'), /inválido/i);
   assert.throws(() => parseProject('{"schema":"outro"}'), /não reconhecido/i);
 });
+
+test('todo modelo real tem arquivo .glb e item no catálogo', async () => {
+  const { REAL_MODELS, FURNITURE_CATALOG } = await import('../src/geometry.js');
+  const { readFileSync } = await import('node:fs');
+  for (const [kind, m] of Object.entries(REAL_MODELS)) {
+    assert.equal(readFileSync(new URL(`../${m.file}`, import.meta.url)).subarray(0, 4).toString(), 'glTF');
+    assert.ok(FURNITURE_CATALOG.some((f) => f.kind === kind));
+  }
+});

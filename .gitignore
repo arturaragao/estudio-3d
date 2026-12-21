@@ -12,5 +12,6 @@ dist/
 *.glb
 *.gltf
 !assets/demo-*.glb
+!assets/moveis/*.glb
 scans/
 data/

@@ -46,3 +46,8 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Colisão ignora tapetes e peças em alturas diferentes (árvore sobre a mesa, TV sobre o rack).
 - Preset "Apto 2 quartos": 41 móveis, plantas e decoração com posições aproximadas, todos movíveis.
 - 0.6.1: ajustes de posição depois da conferência (cortinas, espelho acima do carrinho, sofá dentro da sala).
+
+## v0.7.0 (21/12/2026)
+- Primeiro móvel fiel: `sofa-capa`, modelado no Claude 3D Builds a partir das vistas do vídeo (2,20 × 0,95 × 0,90 m; dois módulos, capa, mantas com franja, quatro almofadas) e convertido sem IA para `assets/moveis/sofa-capa.glb`.
+- `REAL_MODELS` (geometry.js) liga um tipo de móvel ao `.glb`; o bloco genérico aparece até carregar e fica se o arquivo falhar. A cor do móvel pinta só a parte `tint`.
+- Só modelos desenhados entram em `assets/moveis`; scans continuam fora do repositório.

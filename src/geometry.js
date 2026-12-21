@@ -35,7 +35,13 @@ export const FLOOR_FINISHES = [
   { id: 'concrete', name: 'Cimento Queimado', type: 'concrete', color: '#c7c9cc' },
 ];
 
+/** Móveis fiéis feitos no Claude 3D Builds; `tint` é a cor (sem #) da parte que muda com a cor do móvel. */
+export const REAL_MODELS = {
+  'sofa-capa': { file: 'assets/moveis/sofa-capa.glb', fallback: 'sofa-3', tint: 'aebccd' },
+};
+
 export const FURNITURE_CATALOG = [
+  { id: 'sofa-capa', kind: 'sofa-capa', name: 'Sofá com capa e manta', width: 2.2, depth: 0.95, height: 0.9, color: '#aebccd' },
   { id: 'sofa-3', kind: 'sofa-3', name: 'Sofá 3 lugares', width: 2.1, depth: 0.9, height: 0.85, color: '#8fa6bc' },
   { id: 'poltrona', kind: 'poltrona', name: 'Poltrona', width: 0.85, depth: 0.85, height: 0.82, color: '#9ab4a0' },
   { id: 'mesa-6', kind: 'mesa-6', name: 'Mesa 6 lugares', width: 1.8, depth: 1.6, height: 0.76, color: '#c4aa8c' },
@@ -374,7 +380,7 @@ export function computeSunPosition(lat, lon, month, hour) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.6.1',
+    version: '0.7.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',
