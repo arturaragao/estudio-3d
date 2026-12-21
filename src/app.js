@@ -8,10 +8,27 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.5.1';
-import { StudioEngine } from './studio-engine.js?v=0.5.1';
-import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.5.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.5.1';
+} from './geometry.js?v=0.5.2';
+import { StudioEngine } from './studio-engine.js?v=0.5.2';
+import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.5.2';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.5.2';
+
+// Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
+// também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
+function sincronizarSeg(seg) {
+  const bs = [...seg.querySelectorAll(':scope > button')];
+  const i = bs.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+  if (i < 0) return;
+  seg.style.setProperty('--i', i);
+  bs.forEach((b, n) => b.setAttribute('aria-selected', String(n === i)));
+}
+new MutationObserver((muts) => {
+  for (const m of muts) {
+    const seg = m.target.parentElement;
+    if (seg?.classList.contains('seg') && m.target.getAttribute('aria-pressed') === 'true') sincronizarSeg(seg);
+  }
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+window.addEventListener('load', () => document.querySelectorAll('.seg').forEach(sincronizarSeg));
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';

@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.5.1';
-import { buildPlan } from './plan-builder.js?v=0.5.1';
-import { snapRect } from './floorplan.js?v=0.5.1';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.5.1';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.5.1';
+import { buildDemoRoom } from './demo-room.js?v=0.5.2';
+import { buildPlan } from './plan-builder.js?v=0.5.2';
+import { snapRect } from './floorplan.js?v=0.5.2';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.5.2';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.5.2';
 import {
   CITIES,
   REFORM_STATUS,
@@ -19,9 +19,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.5.1';
-import { disposeCachedTextures } from './materials.js?v=0.5.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.5.1';
+} from './geometry.js?v=0.5.2';
+import { disposeCachedTextures } from './materials.js?v=0.5.2';
+import { buildSiteTerrain } from './site-terrain.js?v=0.5.2';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 

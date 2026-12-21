@@ -34,3 +34,7 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Foto realista: `setScene` síncrono (o `setSceneAsync` da 0.0.23 exige `setBVHWorker` e falhava).
 - Link `?luz=`: cada parâmetro tem seu próprio try; erros vão para `window.__erros` e `<pre id="debug-erros" hidden>` (a conferência por dump-dom lê); a luz é reaplicada 300 ms depois, caso a restauração do projeto recarregue a cena. Noite mais escura (ambiente 0,03).
 - Kit UI v3: `vendor/kit-ui.css/js` atualizados; modo Mesa no PC (tela ≥900 px com mouse) e busca de comandos Ctrl/Cmd K (abas, câmeras, luz, foto realista). `overflow: clip` no lugar de `hidden`.
+
+## v0.5.2 (21/12/2026)
+- Conferência no notebook (Edge headless): `?luz=noite` agora marca Noite e o fundo escurece; foto realista não dá mais o erro do `setBVHWorker` (no headless a placa trava em 0 passadas, conferir num navegador de verdade).
+- Kit UI v3: o trilho do `.seg` só andava no clique; um MutationObserver em `aria-pressed` o acompanha quando o código troca a opção.
