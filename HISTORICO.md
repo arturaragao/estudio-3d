@@ -39,9 +39,10 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Conferência no notebook (Edge headless): `?luz=noite` agora marca Noite e o fundo escurece; foto realista não dá mais o erro do `setBVHWorker` (no headless a placa trava em 0 passadas, conferir num navegador de verdade).
 - Kit UI v3: o trilho do `.seg` só andava no clique; um MutationObserver em `aria-pressed` o acompanha quando o código troca a opção.
 
-## v0.6.0 (21/12/2026)
+## v0.6.0–0.6.1 (21/12/2026)
 - Vídeo 360 da X3 (2 min, 4K) lido pelo Colab; 164 vistas comuns tiradas no notebook com OpenCV; inventário de 68 itens por cômodo feito pelo Antigravity (Helium alto).
 - 18 tipos novos de móvel na fábrica (feitos pelo Antigravity, revisados): tv, painel-tv, rack, cadeira, banqueta, cama-solteiro, criado, guarda-roupa, comoda, estante, carrinho, planta, arvore-natal, quadro, espelho, tapete, cortina, ventilador; no máximo 11 malhas cada.
 - Peças de parede: `elevation` (m até a base) salvo no projeto; padrão por tipo em `WALL_LIFT` (tv 1,05, quadro 1,35, espelho 0,8). Medida mínima caiu para 1 cm (tapete, quadro).
 - Colisão ignora tapetes e peças em alturas diferentes (árvore sobre a mesa, TV sobre o rack).
 - Preset "Apto 2 quartos": 41 móveis, plantas e decoração com posições aproximadas, todos movíveis.
+- 0.6.1: ajustes de posição depois da conferência (cortinas, espelho acima do carrinho, sofá dentro da sala).
