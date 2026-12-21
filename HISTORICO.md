@@ -29,3 +29,8 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 1. Ajustar o esboço com as medidas de trena.
 2. Notebook Colab: vídeo 360 (.insv exportado em equirretangular) → quadros nítidos → alinhamento → Gaussian splat `.spz` na escala da trena, aberto por cima da planta.
 3. Malha do scan, móvel a partir de foto (TRELLIS.2/Hunyuan3D em Spaces grátis), render com traçado de raios, catálogo de decoração.
+
+## v0.5.1 (21/12/2026)
+- Foto realista: `setScene` síncrono (o `setSceneAsync` da 0.0.23 exige `setBVHWorker` e falhava).
+- Link `?luz=`: cada parâmetro tem seu próprio try; erros vão para `window.__erros` e `<pre id="debug-erros" hidden>` (a conferência por dump-dom lê); a luz é reaplicada 300 ms depois, caso a restauração do projeto recarregue a cena. Noite mais escura (ambiente 0,03).
+- Kit UI v3: `vendor/kit-ui.css/js` atualizados; modo Mesa no PC (tela ≥900 px com mouse) e busca de comandos Ctrl/Cmd K (abas, câmeras, luz, foto realista). `overflow: clip` no lugar de `hidden`.

@@ -8,10 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.5.0';
-import { StudioEngine } from './studio-engine.js?v=0.5.0';
-import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.5.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.5.0';
+} from './geometry.js?v=0.5.1';
+import { StudioEngine } from './studio-engine.js?v=0.5.1';
+import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.5.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.5.1';
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 const THEME_KEY = 'estudio3d_tema';
@@ -1463,22 +1463,60 @@ window.addEventListener('keydown', (e) => {
 refreshAllPanels();
 pushHistorySnapshot();
 
-// Link direto: ?planta=apto-2q&aba=plan&camera=top&comodo=sacada
-try {
-  const params = new URLSearchParams(location.search);
+// Link direto: ?planta=apto-2q&aba=plan&camera=top&luz=noite&comodo=sacada
+// Cada parâmetro tem seu próprio try: um erro não derruba os outros e fica registrado
+// em window.__erros e no <pre id="debug-erros"> (lido pela conferência automática).
+window.__erros = window.__erros || [];
+function registrarErro(onde, err) {
+  const linha = `${onde}: ${err?.message || err}`;
+  window.__erros.push(linha);
+  const pre = document.getElementById('debug-erros');
+  if (pre) pre.textContent = window.__erros.join('\n');
+}
+window.addEventListener('error', (e) => registrarErro('erro', e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => registrarErro('promessa', e.reason));
+const params = new URLSearchParams(location.search);
+const passo = (onde, fn) => {
+  try {
+    fn();
+  } catch (err) {
+    registrarErro(onde, err);
+  }
+};
+passo('planta', () => {
   const planParam = params.get('planta');
   if (planParam && PLAN_PRESETS[planParam] && (!currentPlan || currentPlan.id !== planParam)) selectPlan(planParam);
+});
+passo('aba', () => {
   const tabParam = params.get('aba');
   if (tabParam && TAB_TITLES[tabParam]) switchTab(tabParam);
+});
+passo('camera', () => {
   const camParam = params.get('camera');
   if (['orbit', 'walk', 'top'].includes(camParam)) setCamera(camParam);
-  const lightParam = params.get('luz');
-  if (LIGHT_LABELS[lightParam]) setLightMode(lightParam);
-  if (params.get('foto') === '1') setTimeout(() => document.getElementById('btn-pt').click(), 400);
+});
+const lightParam = params.get('luz');
+if (LIGHT_LABELS[lightParam]) {
+  passo('luz', () => setLightMode(lightParam));
+  // A restauração do projeto salvo pode recarregar a cena depois; reaplica a luz.
+  setTimeout(() => passo('luz-reaplicar', () => setLightMode(lightParam)), 300);
+}
+passo('comodo', () => {
   const roomParam = params.get('comodo');
   if (roomParam && currentPlan?.rooms.some((r) => r.id === roomParam)) selectRoom(roomParam);
-} catch {
-  // Parâmetros inválidos são ignorados
-}
+});
+if (params.get('foto') === '1') setTimeout(() => passo('foto', () => document.getElementById('btn-pt').click()), 600);
+
+// Kit UI v3, modo Mesa: Ctrl/Cmd K abre a busca de comandos (abas, câmeras e luz).
+passo('cmdk', () => {
+  if (document.documentElement.dataset.mode !== 'mesa' || !window.kitui?.cmdk) return;
+  const itens = [
+    ...Object.entries(TAB_TITLES).map(([id, t]) => ({ t: `Ir para ${t}`, fn: () => switchTab(id) })),
+    ...Object.entries(CAM_NAMES).map(([id, t]) => ({ t: `Câmera: ${t}`, fn: () => setCamera(id) })),
+    ...Object.keys(LIGHT_LABELS).map((id) => ({ t: `Luz: ${id === 'tarde' ? 'fim de tarde' : id}`, fn: () => setLightMode(id) })),
+    { t: 'Foto realista', fn: () => document.getElementById('btn-pt').click() },
+  ];
+  window.kitui.cmdk(itens);
+});
 
 window.__estudioReady = true;

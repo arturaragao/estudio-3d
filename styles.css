@@ -1,8 +1,9 @@
-/* Layout específico do Estúdio 3D sobre o Kit UI v2.1 (paleta Névoa). */
+/* Layout específico do Estúdio 3D sobre o Kit UI v3 (paleta Névoa; modo Mesa no PC). */
 
 html, body {
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
+  font-variant-numeric: tabular-nums;
 }
 
 .viewport-wrap {

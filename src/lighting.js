@@ -9,7 +9,7 @@ import * as THREE from 'three';
 export const LIGHT_MODES = {
   dia: { label: 'Dia', hemi: 0.65, sun: 1, interior: 0, bg: 0xe8eff5, exposure: 1.06 },
   tarde: { label: 'Fim de tarde', hemi: 0.32, sun: 0.55, interior: 0.6, bg: 0xf1d9c2, exposure: 1.0 },
-  noite: { label: 'Noite', hemi: 0.06, sun: 0, interior: 1, bg: 0x1c2533, exposure: 1.12 },
+  noite: { label: 'Noite', hemi: 0.03, sun: 0, interior: 1, bg: 0x141b26, exposure: 1.0 },
 };
 
 const WARM = 0xffd9a8; // ~3000 K

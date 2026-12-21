@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.5.0';
-import { buildPlan } from './plan-builder.js?v=0.5.0';
-import { snapRect } from './floorplan.js?v=0.5.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.5.0';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.5.0';
+import { buildDemoRoom } from './demo-room.js?v=0.5.1';
+import { buildPlan } from './plan-builder.js?v=0.5.1';
+import { snapRect } from './floorplan.js?v=0.5.1';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.5.1';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.5.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -19,9 +19,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.5.0';
-import { disposeCachedTextures } from './materials.js?v=0.5.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.5.0';
+} from './geometry.js?v=0.5.1';
+import { disposeCachedTextures } from './materials.js?v=0.5.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.5.1';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -1498,7 +1498,7 @@ export class StudioEngine {
     if (house) {
       this.renderer.toneMappingExposure = m.exposure;
       if (this.scene.background?.isColor && !this._isDarkTheme) this.scene.background.set(m.bg);
-      if (this.envRT) this.scene.environmentIntensity = m.hemi / 0.65 * 0.9 + 0.1;
+      if (this.envRT) this.scene.environmentIntensity = this.lightMode === 'noite' ? 0.03 : m.hemi / 0.65 * 0.9 + 0.1;
     }
     this.planLights?.setLevel(house ? m.interior : 0);
   }
@@ -1712,7 +1712,7 @@ export class StudioEngine {
     this.scene.background = sky;
     this.controls.enabled = false;
     this.labelsEl?.replaceChildren();
-    await this.pathTracer.setSceneAsync(this.scene, this.camera);
+    this.pathTracer.setScene(this.scene, this.camera);
   }
 
   stopRealisticRender() {
