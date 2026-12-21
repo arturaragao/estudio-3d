@@ -44,6 +44,24 @@ export const FURNITURE_CATALOG = [
   { id: 'armario', kind: 'armario', name: 'Armário', width: 1.6, depth: 0.6, height: 2.2, color: '#d8dce0' },
   { id: 'mesa-centro', kind: 'mesa-centro', name: 'Mesa de centro', width: 1.1, depth: 0.6, height: 0.38, color: '#bfa68a' },
   { id: 'luminaria', kind: 'luminaria', name: 'Luminária piso', width: 0.4, depth: 0.4, height: 1.65, color: '#e6dfd3' },
+  { id: 'tv', kind: 'tv', name: 'TV de parede', width: 1.25, depth: 0.06, height: 0.72, color: '#7f8c9a' },
+  { id: 'painel-tv', kind: 'painel-tv', name: 'Painel de TV', width: 1.8, depth: 0.25, height: 1.4, color: '#ccb8a0' },
+  { id: 'rack', kind: 'rack', name: 'Rack TV', width: 1.6, depth: 0.42, height: 0.52, color: '#cbb9a6' },
+  { id: 'cadeira', kind: 'cadeira', name: 'Cadeira', width: 0.46, depth: 0.5, height: 0.84, color: '#9ab0bf' },
+  { id: 'banqueta', kind: 'banqueta', name: 'Banqueta alta', width: 0.4, depth: 0.4, height: 0.74, color: '#c9a9a6' },
+  { id: 'cama-solteiro', kind: 'cama-solteiro', name: 'Cama Solteiro', width: 0.9, depth: 1.9, height: 0.5, color: '#a8b8c8' },
+  { id: 'criado', kind: 'criado', name: 'Criado-mudo', width: 0.48, depth: 0.4, height: 0.52, color: '#d4c6b5' },
+  { id: 'guarda-roupa', kind: 'guarda-roupa', name: 'Guarda-roupa', width: 1.8, depth: 0.58, height: 2.2, color: '#cfd5dc' },
+  { id: 'comoda', kind: 'comoda', name: 'Cômoda', width: 0.9, depth: 0.46, height: 0.92, color: '#d8ccd4' },
+  { id: 'estante', kind: 'estante', name: 'Estante', width: 0.9, depth: 0.35, height: 1.85, color: '#c7b8a3' },
+  { id: 'carrinho', kind: 'carrinho', name: 'Carrinho bar', width: 0.75, depth: 0.42, height: 0.82, color: '#d8c5b4' },
+  { id: 'planta', kind: 'planta', name: 'Planta', width: 0.4, depth: 0.4, height: 1.1, color: '#c8a992' },
+  { id: 'arvore-natal', kind: 'arvore-natal', name: 'Árvore de Natal', width: 0.9, depth: 0.9, height: 1.8, color: '#ecd174' },
+  { id: 'quadro', kind: 'quadro', name: 'Quadro', width: 0.6, depth: 0.03, height: 0.45, color: '#b8a99a' },
+  { id: 'espelho', kind: 'espelho', name: 'Espelho', width: 0.6, depth: 0.04, height: 1.2, color: '#c9c4bc' },
+  { id: 'tapete', kind: 'tapete', name: 'Tapete', width: 2.0, depth: 1.4, height: 0.01, color: '#d5cdc0' },
+  { id: 'cortina', kind: 'cortina', name: 'Cortina', width: 1.6, depth: 0.12, height: 2.5, color: '#e6dfd5' },
+  { id: 'ventilador', kind: 'ventilador', name: 'Ventilador', width: 0.42, depth: 0.38, height: 1.25, color: '#cbd3db' },
 ];
 
 export function snapValue(v, step = 0.1) {
@@ -356,7 +374,7 @@ export function computeSunPosition(lat, lon, month, hour) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.5.2',
+    version: '0.6.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',

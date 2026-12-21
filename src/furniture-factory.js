@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.5.2';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.6.0';
 
 /**
  * Constrói móveis 3D compostos em escala métrica real (pivô no centro da base, Y-up).
  */
 export function buildRealisticFurniture(spec) {
-  const w = Math.max(0.15, Number(spec.width) || 1);
-  const d = Math.max(0.15, Number(spec.depth) || 0.8);
-  const h = Math.max(0.15, Number(spec.height) || 0.75);
+  const w = Math.max(0.05, Number(spec.width) || 1);
+  const d = Math.max(0.01, Number(spec.depth) || 0.8);
+  const h = Math.max(0.01, Number(spec.height) || 0.75);
   const color = spec.color || '#8fa6bc';
   const kind = spec.kind || 'box';
 
@@ -32,6 +32,15 @@ export function buildRealisticFurniture(spec) {
   const whiteMat = new THREE.MeshStandardMaterial({
     color: 0xf4f5f6,
     roughness: 0.75,
+  });
+  const foliageMat = new THREE.MeshStandardMaterial({
+    color: 0x4f7d4d,
+    roughness: 0.85,
+  });
+  const mirrorMat = new THREE.MeshStandardMaterial({
+    color: 0xdbe5ec,
+    roughness: 0.08,
+    metalness: 0.9,
   });
 
   function part(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -145,6 +154,303 @@ export function buildRealisticFurniture(spec) {
       roughness: 0.6,
     });
     part(new THREE.CylinderGeometry(0.14, 0.2, 0.32, 18), shadeMat, 0, h - 0.16, 0);
+  } else if (kind === 'tv') {
+    const border = Math.min(0.03, w * 0.04, h * 0.06);
+    const frameD = d * 0.85;
+    const screenD = Math.max(0.006, d - frameD);
+    part(new THREE.BoxGeometry(w, h, frameD), fabricMat, 0, h / 2, -screenD / 2);
+    part(
+      new THREE.BoxGeometry(Math.max(0.04, w - border * 2), Math.max(0.04, h - border * 2), screenD),
+      metalMat,
+      0,
+      h / 2,
+      frameD / 2
+    );
+  } else if (kind === 'painel-tv') {
+    const backD = d * 0.2;
+    const slatD = d * 0.14;
+    const shelfD = d * 0.8;
+    const shelfH = Math.min(0.04, h * 0.05);
+    part(new THREE.BoxGeometry(w, h, backD), fabricMat, 0, h / 2, -d / 2 + backD / 2);
+    const slatCount = 7;
+    const slatW = (w / slatCount) * 0.62;
+    for (let i = 0; i < slatCount; i++) {
+      const sx = -w / 2 + (i + 0.5) * (w / slatCount);
+      part(new THREE.BoxGeometry(slatW, h, slatD), woodMat, sx, h / 2, -d / 2 + backD + slatD / 2);
+    }
+    part(new THREE.BoxGeometry(w, shelfH, shelfD), woodMat, 0, h * 0.22, d / 2 - shelfD / 2);
+  } else if (kind === 'rack') {
+    const legH = Math.min(0.14, h * 0.28);
+    const bodyH = h - legH;
+    const bodyD = Math.max(0.08, d - 0.04);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        part(
+          new THREE.CylinderGeometry(0.018, 0.012, legH, 8),
+          metalMat,
+          sx * (w / 2 - 0.07),
+          legH / 2,
+          sz * (bodyD / 2 - 0.06)
+        );
+      }
+    }
+    part(new THREE.BoxGeometry(w, bodyH, bodyD), woodMat, 0, legH + bodyH / 2, -0.02);
+    const doors = 3;
+    const dw = w / doors - 0.012;
+    for (let i = 0; i < doors; i++) {
+      const dx = -w / 2 + (i + 0.5) * (w / doors);
+      part(new THREE.BoxGeometry(dw, bodyH - 0.04, 0.02), fabricMat, dx, legH + bodyH / 2, d / 2 - 0.03);
+      part(new THREE.BoxGeometry(Math.min(0.12, dw * 0.35), 0.015, 0.018), metalMat, dx, legH + bodyH * 0.6, d / 2 - 0.011);
+    }
+  } else if (kind === 'cadeira') {
+    const seatT = 0.04;
+    const seatH = Math.min(0.45, h * 0.54);
+    const legH = Math.max(0.08, seatH - seatT / 2);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        part(
+          new THREE.CylinderGeometry(0.018, 0.014, legH, 8),
+          woodMat,
+          sx * (w / 2 - 0.05),
+          legH / 2,
+          sz * (d / 2 - 0.05)
+        );
+      }
+    }
+    part(new THREE.BoxGeometry(w, seatT, d), fabricMat, 0, seatH, 0);
+    const backH = Math.max(0.08, h - seatH);
+    part(new THREE.BoxGeometry(w, backH, 0.045), fabricMat, 0, seatH + backH / 2, -d / 2 + 0.0225);
+  } else if (kind === 'banqueta') {
+    const r = Math.min(w, d) / 2;
+    const seatT = Math.min(0.05, h * 0.1);
+    const legH = Math.max(0.1, h - seatT);
+    const spread = r * 0.56;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        part(new THREE.CylinderGeometry(0.013, 0.01, legH, 8), metalMat, sx * spread, legH / 2, sz * spread);
+      }
+    }
+    part(new THREE.TorusGeometry(spread * 1.15, 0.01, 6, 18), metalMat, 0, h * 0.32, 0, Math.PI / 2, 0, 0);
+    part(new THREE.CylinderGeometry(r * 0.9, r * 0.85, seatT, 20), fabricMat, 0, h - seatT / 2, 0);
+  } else if (kind === 'cama-solteiro') {
+    const baseH = Math.min(0.22, h * 0.42);
+    const mattH = Math.min(0.2, h * 0.38);
+    const topH = Math.max(0.04, h - baseH - mattH);
+    const quiltH = Math.min(0.05, topH * 0.6);
+    part(new THREE.BoxGeometry(w, baseH, d), woodMat, 0, baseH / 2, 0);
+    part(new THREE.BoxGeometry(w - 0.04, mattH, d - 0.04), whiteMat, 0, baseH + mattH / 2, 0);
+    part(new THREE.BoxGeometry(w, quiltH, d * 0.6), fabricMat, 0, baseH + mattH + quiltH / 2, d * 0.18);
+    part(
+      new THREE.BoxGeometry(w * 0.62, topH, Math.min(0.36, d * 0.2)),
+      whiteMat,
+      0,
+      baseH + mattH + topH / 2,
+      -d / 2 + Math.min(0.26, d * 0.16)
+    );
+  } else if (kind === 'criado') {
+    const legH = Math.min(0.12, h * 0.24);
+    const bodyH = h - legH;
+    const bodyD = Math.max(0.08, d - 0.03);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        part(
+          new THREE.CylinderGeometry(0.016, 0.012, legH, 8),
+          woodMat,
+          sx * (w / 2 - 0.05),
+          legH / 2,
+          sz * (bodyD / 2 - 0.05)
+        );
+      }
+    }
+    part(new THREE.BoxGeometry(w, bodyH, bodyD), woodMat, 0, legH + bodyH / 2, -0.015);
+    const drawH = bodyH * 0.42;
+    for (const fy of [0.26, 0.72]) {
+      const cy = legH + bodyH * fy;
+      part(new THREE.BoxGeometry(w - 0.04, drawH, 0.02), fabricMat, 0, cy, d / 2 - 0.02);
+      part(new THREE.BoxGeometry(Math.min(0.12, w * 0.3), 0.014, 0.016), metalMat, 0, cy, d / 2 - 0.002);
+    }
+  } else if (kind === 'guarda-roupa') {
+    const bodyD = Math.max(0.1, d - 0.04);
+    part(new THREE.BoxGeometry(w, h, bodyD), whiteMat, 0, h / 2, -0.02);
+    const doors = w >= 1.7 ? 3 : 2;
+    const dw = w / doors - 0.004;
+    for (let i = 0; i < doors; i++) {
+      const dx = -w / 2 + (i + 0.5) * (w / doors);
+      const zDoor = d / 2 - (i % 2 === 0 ? 0.014 : 0.032);
+      part(new THREE.BoxGeometry(dw, h - 0.05, 0.018), fabricMat, dx, h / 2, zDoor);
+      const handleSide = i % 2 === 0 ? -1 : 1;
+      part(
+        new THREE.BoxGeometry(0.016, Math.min(0.55, h * 0.28), 0.014),
+        metalMat,
+        dx + handleSide * (dw * 0.38),
+        h * 0.48,
+        zDoor + 0.014
+      );
+    }
+  } else if (kind === 'comoda') {
+    const legH = Math.min(0.08, h * 0.1);
+    const bodyH = h - legH;
+    const bodyD = Math.max(0.1, d - 0.035);
+    for (const sx of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.04, legH, bodyD - 0.04), woodMat, sx * (w / 2 - 0.04), legH / 2, -0.0175);
+    }
+    part(new THREE.BoxGeometry(w, bodyH, bodyD), whiteMat, 0, legH + bodyH / 2, -0.0175);
+    const drawers = 4;
+    const dh = bodyH / drawers - 0.014;
+    for (let i = 0; i < drawers; i++) {
+      const cy = legH + (i + 0.5) * (bodyH / drawers);
+      part(new THREE.BoxGeometry(w - 0.04, dh, 0.02), fabricMat, 0, cy, d / 2 - 0.025);
+      part(new THREE.BoxGeometry(Math.min(0.18, w * 0.25), 0.015, 0.018), metalMat, 0, cy, d / 2 - 0.006);
+    }
+  } else if (kind === 'estante') {
+    const sideT = 0.03;
+    for (const sx of [-1, 1]) {
+      part(new THREE.BoxGeometry(sideT, h, d), metalMat, sx * (w / 2 - sideT / 2), h / 2, 0);
+    }
+    const shelves = 5;
+    const shelfT = 0.025;
+    const innerW = Math.max(0.05, w - sideT * 2);
+    for (let i = 0; i < shelves; i++) {
+      const sy = 0.05 + (i * (h - 0.05 - shelfT / 2)) / (shelves - 1);
+      part(new THREE.BoxGeometry(innerW, shelfT, d), fabricMat, 0, sy, 0);
+    }
+  } else if (kind === 'carrinho') {
+    const wheelR = Math.min(0.045, h * 0.06);
+    const postH = h - wheelR;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        part(
+          new THREE.CylinderGeometry(wheelR, wheelR, 0.022, 12),
+          metalMat,
+          sx * (w / 2 - 0.06),
+          wheelR,
+          sz * (d / 2 - 0.06),
+          0,
+          0,
+          Math.PI / 2
+        );
+        part(
+          new THREE.CylinderGeometry(0.012, 0.012, postH, 8),
+          metalMat,
+          sx * (w / 2 - 0.04),
+          wheelR + postH / 2,
+          sz * (d / 2 - 0.04)
+        );
+      }
+    }
+    part(new THREE.BoxGeometry(w - 0.02, 0.03, d - 0.02), fabricMat, 0, wheelR * 2 + (h - wheelR * 2) * 0.18, 0);
+    part(new THREE.BoxGeometry(w - 0.02, 0.03, d - 0.02), fabricMat, 0, h - 0.05, 0);
+  } else if (kind === 'planta') {
+    const potH = h * 0.34;
+    const crownH = h - potH;
+    const potR = Math.min(w, d) * 0.34;
+    const rMax = Math.min(w, d) * 0.44;
+    part(new THREE.CylinderGeometry(potR, potR * 0.72, potH, 16), fabricMat, 0, potH / 2, 0);
+    part(new THREE.CylinderGeometry(0.018, 0.022, crownH * 0.55, 8), woodMat, 0, potH + crownH * 0.25, 0);
+    const clusters = [
+      { r: rMax * 0.6, det: 0, sx: 1, sy: 0.55, sz: 1, x: -rMax * 0.28, y: potH + crownH * 0.28, z: rMax * 0.16 },
+      { r: rMax * 0.58, det: 0, sx: 1, sy: 0.55, sz: 1, x: rMax * 0.28, y: potH + crownH * 0.32, z: -rMax * 0.14 },
+      { r: rMax * 0.56, det: 1, sx: 1, sy: 0.6, sz: 1, x: 0, y: potH + crownH * 0.52, z: rMax * 0.22 },
+      { r: rMax * 0.54, det: 0, sx: 1, sy: 0.58, sz: 1, x: -rMax * 0.16, y: potH + crownH * 0.58, z: -rMax * 0.2 },
+    ];
+    for (const c of clusters) {
+      const m = part(new THREE.IcosahedronGeometry(c.r, c.det), foliageMat, c.x, c.y, c.z);
+      m.scale.set(c.sx, c.sy, c.sz);
+    }
+    const rTop = Math.min(rMax * 0.56, crownH * 0.35);
+    const syTop = 0.62;
+    const topMesh = part(new THREE.IcosahedronGeometry(rTop, 1), foliageMat, 0, h - rTop * syTop, 0);
+    topMesh.scale.set(1, syTop, 1);
+  } else if (kind === 'arvore-natal') {
+    const baseH = h * 0.12;
+    const starH = h * 0.1;
+    const treeTop = h - starH;
+    const span = treeTop - baseH;
+    const baseR = Math.min(w, d) * 0.16;
+    part(new THREE.CylinderGeometry(baseR, baseR * 0.85, baseH, 12), woodMat, 0, baseH / 2, 0);
+    const c1h = span * 0.46;
+    const c2h = span * 0.4;
+    const c3h = span * 0.36;
+    part(new THREE.ConeGeometry(Math.min(w, d) * 0.48, c1h, 14), foliageMat, 0, baseH + c1h / 2, 0);
+    part(new THREE.ConeGeometry(Math.min(w, d) * 0.37, c2h, 14), foliageMat, 0, baseH + span * 0.32 + c2h / 2, 0);
+    part(new THREE.ConeGeometry(Math.min(w, d) * 0.25, c3h, 14), foliageMat, 0, treeTop - c3h / 2, 0);
+    part(new THREE.OctahedronGeometry(starH * 0.5, 0), fabricMat, 0, h - starH * 0.5, 0);
+  } else if (kind === 'quadro') {
+    const frame = Math.min(0.03, w * 0.06, h * 0.06);
+    const frameD = d * 0.75;
+    const artD = Math.max(0.004, d - frameD);
+    part(new THREE.BoxGeometry(w, h, frameD), fabricMat, 0, h / 2, -artD / 2);
+    part(
+      new THREE.BoxGeometry(Math.max(0.04, w - frame * 2), Math.max(0.04, h - frame * 2), artD),
+      whiteMat,
+      0,
+      h / 2,
+      frameD / 2
+    );
+  } else if (kind === 'espelho') {
+    const frame = Math.min(0.035, w * 0.06, h * 0.05);
+    const frameD = d * 0.75;
+    const glassD = Math.max(0.004, d - frameD);
+    part(new THREE.BoxGeometry(w, h, frameD), fabricMat, 0, h / 2, -glassD / 2);
+    part(
+      new THREE.BoxGeometry(Math.max(0.04, w - frame * 2), Math.max(0.04, h - frame * 2), glassD),
+      mirrorMat,
+      0,
+      h / 2,
+      frameD / 2
+    );
+  } else if (kind === 'tapete') {
+    part(new THREE.BoxGeometry(w, h, d), fabricMat, 0, h / 2, 0);
+  } else if (kind === 'cortina') {
+    part(new THREE.CylinderGeometry(0.012, 0.012, w, 10), metalMat, 0, h - 0.015, 0, 0, 0, Math.PI / 2);
+    const gap = Math.min(0.06, w * 0.04);
+    const panelW = (w - gap) / 2;
+    const folds = 5;
+    const foldW = panelW / folds;
+    const foldD = Math.min(0.025, d * 0.25);
+    const waveZ = Math.min(0.03, d * 0.32);
+    const panelH = Math.max(0.1, h - 0.03);
+    for (const side of [-1, 1]) {
+      const startX = side === -1 ? -w / 2 : gap / 2;
+      for (let i = 0; i < folds; i++) {
+        const fx = startX + (i + 0.5) * foldW;
+        const fz = (i % 2 === 0 ? 1 : -1) * waveZ;
+        part(new THREE.BoxGeometry(foldW, panelH, foldD), fabricMat, fx, panelH / 2, fz);
+      }
+    }
+  } else if (kind === 'ventilador') {
+    const baseR = Math.min(w, d) * 0.45;
+    const baseH = Math.min(0.04, h * 0.05);
+    const headR = Math.min(w, d) * 0.46;
+    const tubeR = 0.012;
+    const headY = Math.max(baseH + headR + tubeR, h - headR - tubeR);
+    part(new THREE.CylinderGeometry(baseR * 0.9, baseR, baseH, 18), fabricMat, 0, baseH / 2, 0);
+    part(new THREE.CylinderGeometry(0.018, 0.022, headY - baseH, 10), metalMat, 0, baseH + (headY - baseH) / 2, 0);
+    part(
+      new THREE.CylinderGeometry(headR * 0.22, headR * 0.24, Math.min(0.14, d * 0.35), 14),
+      fabricMat,
+      0,
+      headY,
+      -headR * 0.1,
+      Math.PI / 2,
+      0,
+      0
+    );
+    part(new THREE.TorusGeometry(headR, tubeR, 8, 22), metalMat, 0, headY, headR * 0.08);
+    part(new THREE.CylinderGeometry(headR * 0.14, headR * 0.14, 0.025, 12), metalMat, 0, headY, headR * 0.08, Math.PI / 2, 0, 0);
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI * 2) / 3;
+      part(
+        new THREE.BoxGeometry(headR * 0.78, headR * 0.2, 0.012),
+        whiteMat,
+        Math.cos(a) * headR * 0.42,
+        headY + Math.sin(a) * headR * 0.42,
+        headR * 0.08,
+        0.15,
+        0,
+        a
+      );
+    }
   } else {
     // Bloco paramétrico limpo
     const boxMat = new THREE.MeshStandardMaterial({
@@ -160,5 +466,13 @@ export function buildRealisticFurniture(spec) {
     group.add(mesh);
   }
 
+  // Peças de parede ficam na altura certa (spec.elevation em metros a partir do chão até a base da peça).
+  const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : WALL_LIFT[kind] || 0;
+  if (lift) group.children.forEach((c) => { c.position.y += lift; });
+  group.userData.elevation = lift;
+
   return group;
 }
+
+/** Altura padrão da base das peças de parede (m). */
+export const WALL_LIFT = { tv: 1.05, quadro: 1.35, espelho: 0.8 };

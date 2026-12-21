@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.5.2';
-import { buildPlan } from './plan-builder.js?v=0.5.2';
-import { snapRect } from './floorplan.js?v=0.5.2';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.5.2';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.5.2';
+import { buildDemoRoom } from './demo-room.js?v=0.6.0';
+import { buildPlan } from './plan-builder.js?v=0.6.0';
+import { snapRect } from './floorplan.js?v=0.6.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.6.0';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.6.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -19,9 +19,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.5.2';
-import { disposeCachedTextures } from './materials.js?v=0.5.2';
-import { buildSiteTerrain } from './site-terrain.js?v=0.5.2';
+} from './geometry.js?v=0.6.0';
+import { disposeCachedTextures } from './materials.js?v=0.6.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.6.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -1253,9 +1253,10 @@ export class StudioEngine {
       id: spec.id,
       name: spec.name || 'Bloco',
       kind: spec.kind || 'box',
-      width: Math.max(0.15, Number(spec.width) || 1),
-      depth: Math.max(0.15, Number(spec.depth) || 0.8),
-      height: Math.max(0.15, Number(spec.height) || 0.75),
+      width: Math.max(0.05, Number(spec.width) || 1),
+      depth: Math.max(0.01, Number(spec.depth) || 0.8),
+      height: Math.max(0.01, Number(spec.height) || 0.75),
+      elevation: Number.isFinite(Number(spec.elevation)) && spec.elevation !== null && spec.elevation !== '' ? Number(spec.elevation) : undefined,
       x: Number(spec.x ?? 0.6),
       y: 0,
       z: Number(spec.z ?? 0.4),
@@ -1296,6 +1297,7 @@ export class StudioEngine {
       color: clamped.color,
       status: clamped.status,
       isCustomGlb: Boolean(clamped.isCustomGlb),
+      elevation: clamped.elevation,
       mesh,
       boxHelper,
       colliding: false,
@@ -1366,6 +1368,7 @@ export class StudioEngine {
       rotY: item.rotY,
       color: item.color,
       status: item.status,
+      elevation: item.elevation,
     });
   }
 
@@ -1428,6 +1431,7 @@ export class StudioEngine {
       color: removed.color,
       status: removed.status,
       isCustomGlb: removed.isCustomGlb,
+      elevation: removed.elevation,
     };
   }
 
@@ -1450,10 +1454,18 @@ export class StudioEngine {
 
   _updateCollisions() {
     const boxes = this.furnitureItems.map((f) => getOrientedFootprintBox(f));
+    // Faixa de altura de cada peça: tapete no chão e peça de parede acima de outra não contam como batida.
+    const faixa = this.furnitureItems.map((f) => {
+      const base = f.elevation ?? WALL_LIFT[f.kind] ?? 0;
+      return [base, base + f.height];
+    });
+    const plano = (f) => f.height <= 0.03;
     for (let i = 0; i < this.furnitureItems.length; i++) {
       let hit = false;
       for (let j = 0; j < this.furnitureItems.length; j++) {
-        if (i !== j && checkCollision(boxes[i], boxes[j])) {
+        if (i === j || plano(this.furnitureItems[i]) || plano(this.furnitureItems[j])) continue;
+        if (faixa[i][0] >= faixa[j][1] - 0.01 || faixa[j][0] >= faixa[i][1] - 0.01) continue;
+        if (checkCollision(boxes[i], boxes[j])) {
           hit = true;
           break;
         }
@@ -1532,6 +1544,7 @@ export class StudioEngine {
         color: f.color,
         status: f.status,
         isCustomGlb: f.isCustomGlb,
+        ...(f.elevation !== undefined ? { elevation: f.elevation } : {}),
       })),
     };
   }

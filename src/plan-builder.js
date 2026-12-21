@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.5.2';
-import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.5.2';
-import { SIDE_KEYS, openingsOnSide, planBounds, roomEdges, wallPieces } from './floorplan.js?v=0.5.2';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.6.0';
+import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.6.0';
+import { SIDE_KEYS, openingsOnSide, planBounds, roomEdges, wallPieces } from './floorplan.js?v=0.6.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
