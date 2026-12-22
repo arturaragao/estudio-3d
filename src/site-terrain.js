@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { sampleTerrainHeight } from './geometry.js?v=0.9.0';
-import { heightAtLocal, planPointToLocal, toLocal } from './site-pack.js?v=0.9.0';
+import { sampleTerrainHeight } from './geometry.js?v=0.10.0';
+import { heightAtLocal, planPointToLocal, toLocal } from './site-pack.js?v=0.10.0';
 
 /**
  * Constrói o Sítio em 3D: terreno com curvas de nível (1 m; 5 m mais fortes) e o platô de corte/aterro.

@@ -8,8 +8,8 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.9.0">
-  <link rel="stylesheet" href="styles.css?v=0.9.0">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.10.0">
+  <link rel="stylesheet" href="styles.css?v=0.10.0">
   <script type="importmap">
   {
     "imports": {
@@ -25,7 +25,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.9.0')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.10.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -79,6 +79,18 @@
     </div>
 
     <div class="topbar-actions">
+      <button id="nuvem-aviso" class="chip glass" type="button" hidden>Toque para reconectar</button>
+      <div class="conta-wrap">
+        <button id="btn-conta" class="btn sm glass conta-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Projetos salvos na sua conta Google">
+          <img id="conta-foto" class="conta-foto" alt="" referrerpolicy="no-referrer" hidden>
+          <span id="conta-txt"><span class="so-pc">Entrar com Google</span><span class="so-cel">Entrar</span></span>
+        </button>
+        <div id="conta-menu" class="conta-menu glass" role="menu" hidden>
+          <div id="conta-nome" class="t-sub"></div>
+          <div id="conta-status" class="t-foot muted">Projetos salvos na sua conta</div>
+          <button id="btn-sair" class="btn sm gray wide" type="button" role="menuitem">Sair</button>
+        </div>
+      </div>
       <button id="btn-undo" class="btn circ glass" type="button" aria-label="Desfazer última ação" title="Desfazer (Ctrl+Z)" disabled>
         <svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
       </button>
@@ -402,15 +414,21 @@
             <div class="cell">
               <div class="cell-t">
                 <div>Pacote do sítio</div>
-                <small id="site-pack-label">Terreno de exemplo. Abra a pasta do pacote (terreno.json, orto.jpg e casa.json); os arquivos ficam só neste aparelho.</small>
+                <small id="site-pack-label">Terreno de exemplo. Entre com o Google para abrir o sítio salvo na sua conta.</small>
               </div>
             </div>
             <div class="stack" style="padding:0 var(--s3) var(--s3);gap:var(--s2)">
-              <button id="btn-site-pack" class="btn sm wide" type="button">Abrir pacote do sítio</button>
-              <input id="site-pack-input" type="file" multiple accept=".json,.jpg,.jpeg,.png,application/json,image/*" hidden>
               <button id="btn-site-measure" class="btn sm wide" type="button" aria-pressed="false" disabled>Medir no terreno</button>
-              <button id="btn-site-forget" class="btn sm plain" type="button" hidden>Esquecer pacote</button>
+              <button id="btn-site-edit-plan" class="btn sm wide" type="button" hidden>Editar planta da casa</button>
+              <button id="btn-site-pack" class="btn sm plain" type="button">Abrir pacote do aparelho (terreno.json, orto.jpg e casa.json)</button>
+              <input id="site-pack-input" type="file" multiple accept=".json,.jpg,.jpeg,.png,application/json,image/*" hidden>
+              <button id="btn-site-forget" class="btn sm plain" type="button" hidden>Esquecer cópia deste aparelho</button>
             </div>
+          </div>
+          <div id="nuvem-bloco" class="stack" hidden>
+            <div class="group-h">Projetos na nuvem</div>
+            <div id="nuvem-lista" class="group"></div>
+            <small id="nuvem-status" class="t-foot muted" style="padding:0 var(--s3)"></small>
           </div>
           <div id="site-measure-out" class="group" hidden></div>
           <div id="site-stats" class="metric-pair" hidden></div>
@@ -526,7 +544,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.9.0"></script>
-  <script type="module" src="src/app.js?v=0.9.0"></script>
+  <script src="vendor/kit-ui.js?v=0.10.0"></script>
+  <script type="module" src="src/app.js?v=0.10.0"></script>
 </body>
 </html>

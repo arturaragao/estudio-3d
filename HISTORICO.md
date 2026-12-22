@@ -66,3 +66,10 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Aba Planta: "Abrir planta de arquivo" (JSON no formato de PLAN_PRESETS). Cômodo com `externo: true` (garagem, varanda) só leva mureta de 1 m.
 - Teste local: `?pacote=pasta/relativa&ambiente=sitio` carrega o pacote do mesmo servidor sem salvar. Dados reais nunca entram no repositório.
 - Conferência no PC (Edge por CDP): corrigido nome duplicado em app.js que impedia o site de abrir (agora há teste de sintaxe de todos os módulos), vista Planta no modo Sítio, casa assentada no ponto mais alto do terreno sob ela e botões ocultos do Kit UI.
+
+## v0.10.0 (22/12/2026): projetos salvos na conta Google
+- "Entrar com Google" no topo (Google Identity Services, mesmo cliente OAuth dos outros apps; só a conta autorizada entra, conferida por hash SHA-256 com sal, sem e-mail no código). Sessão e token (com validade) no localStorage; token vencido renova sem perguntar no próximo toque, ou pelo aviso "Toque para reconectar". Sem login, tudo funciona como antes.
+- `src/nuvem.js` (funções puras testadas em `tests/nuvem.test.mjs`, sem rede) fala com o servidor do Estúdio (Cloudflare Worker): lista projetos, baixa e sobe arquivos, confere `/versao`.
+- Logado: o projeto do sítio (ou o último aberto) abre sozinho com `terreno.json`, `orto.jpg` e `casa.json`, pela mesma `applySiteFiles`, e fica copiado no IndexedDB para abrir sem internet. Seção "Projetos na nuvem" no Platô.
+- Atualização na hora: com a aba visível, confere `/versao` a cada 20 s e ao voltar o foco; se mudou, baixa só os arquivos com sha diferente e avisa "Atualizado agora".
+- Salvar na nuvem: "Editar planta da casa" abre a planta do sítio no modo Casa e cada mudança sobe como `casa.json` (3 s depois da última); abrir o pacote do aparelho (agora opção secundária) sobe os três arquivos. Servidor fora do ar: "Nuvem indisponível agora", sem quebrar o app.

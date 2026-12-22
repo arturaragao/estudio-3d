@@ -548,3 +548,58 @@ input[type="range"] {
 .pt-bar { height: 6px; border-radius: 6px; background: var(--fill); overflow: hidden; }
 .pt-bar i { display: block; height: 100%; width: 0; background: var(--accent-mid, #3f7fb0); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { .pt-bar i { transition: none; } }
+
+/* v0.10.0: conta Google e projetos na nuvem */
+.conta-wrap {
+  position: relative;
+}
+.conta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--sh-1);
+  color: var(--ink);
+}
+.conta-foto {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-left: -6px;
+}
+.conta-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--s2));
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--sh-1);
+}
+.conta-menu[hidden],
+#nuvem-aviso[hidden] {
+  display: none;
+}
+#nuvem-aviso {
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--sh-1);
+}
+.nuvem-item[aria-current="true"] .cell-t {
+  font-weight: 600;
+}
+.so-cel {
+  display: none;
+}
+@media (max-width: 899px) {
+  .so-pc {
+    display: none;
+  }
+  .so-cel {
+    display: inline;
+  }
+}

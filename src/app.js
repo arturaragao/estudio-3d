@@ -8,12 +8,13 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.9.0';
-import { StudioEngine } from './studio-engine.js?v=0.9.0';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.9.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.9.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.9.0';
-import { buildPlan } from './plan-builder.js?v=0.9.0';
+} from './geometry.js?v=0.10.0';
+import { StudioEngine } from './studio-engine.js?v=0.10.0';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.10.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.10.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.10.0';
+import { buildPlan } from './plan-builder.js?v=0.10.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, prepararLogin, quandoFoi } from './nuvem.js?v=0.10.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -52,7 +53,12 @@ let currentTab = 'explore';
 let measureMode = 'line';
 let sunOpen = false;
 let envMode = 'house';
-let sitePack = null; // pacote do sítio (terreno real), só no aparelho
+let sitePack = null; // pacote do sítio (terreno real)
+let siteFiles = null; // arquivos do sítio aplicados agora ({ terreno, orto, planta, nuvem: { projeto, shas } })
+let sitePlanId = null; // id da planta que veio no casa.json do sítio (editar ela sobe para a nuvem)
+let plantaSitioSuja = false; // a planta do sítio mudou no modo Casa; reaplicar ao voltar ao Sítio
+let plantaSitioUltimo = null; // texto da planta do sítio visto por último; só mudanças depois dele sobem
+const nuvem = criarNuvem(); // conta Google + servidor do Estúdio (src/nuvem.js)
 let cityKey = 'blumenau';
 let sunMonth = 6;
 let sunHour = 10;
@@ -194,6 +200,10 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
     document.getElementById('btn-site-measure').disabled = !isSite;
     if (isSite) fitPlateauRanges();
     else setSiteMeasure(false);
+    if (isSite && plantaSitioSuja && siteFiles) {
+      plantaSitioSuja = false;
+      applySiteFiles(siteFiles, { save: false }).catch((err) => registrarErro('planta do sítio', err));
+    }
     refreshCutFill();
   });
 });
@@ -1331,6 +1341,10 @@ async function applySiteFiles(files, { save = true } = {}) {
     planInfo = plan;
   }
   sitePack = pack;
+  siteFiles = files;
+  sitePlanId = planInfo?.id || null;
+  plantaSitioSuja = false;
+  plantaSitioUltimo = null;
   engine.setSitePack(pack, { orthoImage, planObject }, plateau);
   if (save) await siteDbPut(files);
   renderSitePanel(planInfo, Boolean(orthoImage));
@@ -1338,20 +1352,27 @@ async function applySiteFiles(files, { save = true } = {}) {
   refreshCutFill();
 }
 
+let painelSitioArgs = [null, false];
 function renderSitePanel(planInfo = null, hasOrtho = false) {
+  painelSitioArgs = [planInfo, hasOrtho];
   const label = document.getElementById('site-pack-label');
   const stats = document.getElementById('site-stats');
   const blds = document.getElementById('site-buildings');
+  const logado = Boolean(nuvem.sessao());
   document.getElementById('btn-site-forget').hidden = !sitePack;
+  document.getElementById('btn-site-edit-plan').hidden = !sitePack || !sitePlanId;
   document.getElementById('btn-site-measure').disabled = !engine.siteController && !sitePack;
   if (!sitePack) {
-    label.textContent = 'Terreno de exemplo. Abra a pasta do pacote (terreno.json, orto.jpg e casa.json); os arquivos ficam só neste aparelho.';
+    label.textContent = logado
+      ? 'Terreno de exemplo. Nenhum sítio aberto da sua conta; abra o pacote do aparelho uma vez e ele fica salvo na sua conta.'
+      : 'Terreno de exemplo. Entre com o Google para abrir o sítio salvo na sua conta.';
     stats.hidden = true;
     blds.hidden = true;
     return;
   }
   const st = lotStats(sitePack);
-  label.textContent = `${sitePack.cols} × ${sitePack.rows} m de relevo${hasOrtho ? ', com foto aérea' : ''}${planInfo ? `, com a planta "${planInfo.name}"` : ''}.${sitePack.source ? ` ${sitePack.source}` : ''}`;
+  const onde = siteFiles?.nuvem ? ' Salvo na sua conta.' : logado ? ' Salvando na sua conta…' : ' Só neste aparelho; entre com o Google para salvar na sua conta.';
+  label.textContent = `${sitePack.cols} × ${sitePack.rows} m de relevo${hasOrtho ? ', com foto aérea' : ''}${planInfo ? `, com a planta "${planInfo.name}"` : ''}.${sitePack.source ? ` ${sitePack.source}` : ''}${onde}`;
   stats.hidden = false;
   stats.innerHTML = `
     <div class="metric-box"><strong>${st.area ? fmtSitio(st.area, 0) : '—'} m²</strong><span>Área do lote</span></div>
@@ -1402,8 +1423,14 @@ async function readSiteFiles(fileList) {
 document.getElementById('btn-site-pack').addEventListener('click', () => document.getElementById('site-pack-input').click());
 document.getElementById('site-pack-input').addEventListener('change', async (e) => {
   try {
-    await applySiteFiles(await readSiteFiles(e.target.files));
-    window.kitui?.toast('Terreno real carregado (só neste aparelho)');
+    const files = await readSiteFiles(e.target.files);
+    await applySiteFiles(files);
+    if (nuvem.sessao()) {
+      agendarSubida({ 'terreno.json': files.terreno, 'orto.jpg': files.orto, 'casa.json': files.planta });
+      window.kitui?.toast('Terreno real carregado; salvando na sua conta');
+    } else {
+      window.kitui?.toast('Terreno real carregado (só neste aparelho; entre com o Google para salvar na conta)');
+    }
   } catch (err) {
     window.kitui?.toast(err.message || 'Não deu para abrir o pacote');
     registrarErro('pacote do sítio', err);
@@ -1412,13 +1439,15 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
 });
 document.getElementById('btn-site-forget').addEventListener('click', async () => {
   sitePack = null;
+  siteFiles = null;
+  sitePlanId = null;
   engine.setSitePack(null, {}, plateau);
   await siteDbPut(null).catch(() => {});
   setSiteMeasure(false);
   renderSitePanel();
   fitPlateauRanges();
   refreshCutFill();
-  window.kitui?.toast('Pacote esquecido; voltou o terreno de exemplo');
+  window.kitui?.toast(nuvem.sessao() ? 'Cópia deste aparelho esquecida (a da conta continua)' : 'Pacote esquecido; voltou o terreno de exemplo');
 });
 
 function setSiteMeasure(on) {
@@ -1473,31 +1502,74 @@ document.getElementById('plan-file-input').addEventListener('change', async (e) 
   e.target.value = '';
   if (!f) return;
   try {
-    const plan = sanitizePlan(JSON.parse(await f.text()));
-    currentPlan = plan;
-    selectedRoomId = null;
-    engine.suppressStateChange = true;
-    try {
-      engine.loadPlan(currentPlan, { clearAll: true });
-    } finally {
-      engine.suppressStateChange = false;
-    }
-    sceneName = currentPlan.name;
-    sceneTitleEl.textContent = sceneName;
-    updatePlanUI();
-    refreshAllPanels();
-    pushHistorySnapshot();
-    saveToLocal();
-    window.kitui?.toast(`Planta aberta: ${currentPlan.name}`);
+    abrirPlantaObjeto(JSON.parse(await f.text()));
   } catch (err) {
     window.kitui?.toast(err.message || 'Arquivo de planta inválido');
   }
 });
 
+/** Abre uma planta (formato de PLAN_PRESETS) no modo Casa, com os móveis que vierem nela. */
+function abrirPlantaObjeto(raw) {
+  const plan = sanitizePlan(raw);
+  currentPlan = plan;
+  selectedRoomId = null;
+  engine.suppressStateChange = true;
+  try {
+    engine.loadPlan(currentPlan, { clearAll: true });
+    for (const f of Array.isArray(raw.furniture) ? raw.furniture : []) engine.addFurnitureBox({ ...f });
+    engine.selectFurniture(null);
+  } finally {
+    engine.suppressStateChange = false;
+  }
+  sceneName = currentPlan.name;
+  sceneTitleEl.textContent = sceneName;
+  updatePlanUI();
+  refreshAllPanels();
+  pushHistorySnapshot();
+  saveToLocal();
+  window.kitui?.toast(`Planta aberta: ${currentPlan.name}`);
+}
+
+// Planta do sítio: abre no modo Casa para editar; cada mudança vai para casa.json (aparelho e conta).
+document.getElementById('btn-site-edit-plan').addEventListener('click', () => {
+  if (!siteFiles?.planta) return;
+  try {
+    const raw = JSON.parse(siteFiles.planta);
+    plantaSitioUltimo = null;
+    document.querySelector('[data-env="house"]')?.click();
+    abrirPlantaObjeto(raw);
+    switchTab('plan');
+  } catch (err) {
+    window.kitui?.toast(err.message || 'Planta do sítio inválida');
+    registrarErro('planta do sítio', err);
+  }
+});
+
+let plantaSitioTimer = null;
+function notarPlantaSitio() {
+  if (!sitePlanId || !siteFiles?.planta || currentPlan?.id !== sitePlanId) return;
+  let original = {};
+  try {
+    original = JSON.parse(siteFiles.planta);
+  } catch { /* fica só o que o app sabe */ }
+  const texto = JSON.stringify({ ...original, ...currentPlan, furniture: engine.exportState({}).furniture });
+  if (plantaSitioUltimo === null || texto === siteFiles.planta) {
+    plantaSitioUltimo = texto; // abrir a planta não conta como edição
+    return;
+  }
+  if (texto === plantaSitioUltimo) return;
+  plantaSitioUltimo = texto;
+  siteFiles.planta = texto;
+  plantaSitioSuja = true;
+  clearTimeout(plantaSitioTimer);
+  plantaSitioTimer = setTimeout(() => siteDbPut(siteFiles).catch((err) => registrarErro('planta do sítio', err)), 1000);
+  agendarSubida({ 'casa.json': texto });
+}
+
 // Teste local: ?pacote=pasta/relativa carrega o pacote do mesmo servidor (sem salvar). No GitHub Pages não há pacote.
 const pacoteParam = new URLSearchParams(location.search).get('pacote');
 const pacoteDir = pacoteParam && /^[\w./-]+$/.test(pacoteParam) && !pacoteParam.includes('..') ? pacoteParam.replace(/\/?$/, '/') : null;
-(pacoteDir
+const carregamentoLocal = (pacoteDir
   ? (async () => {
     const terreno = await (await fetch(`${pacoteDir}terreno.json`)).text();
     const meta = JSON.parse(terreno);
@@ -1519,6 +1591,320 @@ const pacoteDir = pacoteParam && /^[\w./-]+$/.test(pacoteParam) && !pacoteParam.
   return null;
 }).catch((err) => {
   registrarErro('pacote do sítio', err);
+});
+// ---------- NUVEM: projetos salvos na conta Google (v0.10.0) ----------
+// Sem login o app funciona como antes. Logado: abre sozinho o sítio da conta, confere /versao a cada 20 s
+// com a aba visível e sobe as mudanças (planta do sítio, pacote aberto do aparelho) depois de 3 s parado.
+let nuvemProjetos = [];
+let nuvemProjeto = null; // id do projeto do sítio aberto
+let nuvemOcupada = false;
+let nuvemFora = false;
+let nuvemStatus = '';
+let precisaReconectar = false;
+let renovacaoTentada = false;
+const subidaPendente = new Map(); // nome do arquivo → texto ou Blob
+let subidaTimer = null;
+
+const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function setStatusNuvem(texto) {
+  nuvemStatus = texto;
+  document.getElementById('nuvem-status').textContent = texto;
+  document.getElementById('conta-status').textContent = texto || 'Projetos salvos na sua conta';
+}
+
+function mostrarReconectar(on) {
+  precisaReconectar = on;
+  if (on) renovacaoTentada = false;
+  document.getElementById('nuvem-aviso').hidden = !on;
+}
+
+/** Trata erro da nuvem sem quebrar o app; avisa "Nuvem indisponível agora" uma vez por queda. */
+function avisoNuvem(err, onde) {
+  registrarErro(onde, err);
+  if (err?.codigo === 'auth' && nuvem.sessao()) {
+    mostrarReconectar(true);
+    return;
+  }
+  if (err?.codigo === 'rede' || err?.codigo === 'servidor') {
+    setStatusNuvem('Nuvem indisponível agora');
+    if (!nuvemFora) window.kitui?.toast('Nuvem indisponível agora');
+    nuvemFora = true;
+    return;
+  }
+  window.kitui?.toast(err?.message || 'Não deu para falar com a nuvem');
+}
+function nuvemVoltou() {
+  if (nuvemFora) setStatusNuvem('');
+  nuvemFora = false;
+}
+
+function renderConta() {
+  const s = nuvem.sessao();
+  const foto = document.getElementById('conta-foto');
+  const txt = document.getElementById('conta-txt');
+  if (s) {
+    foto.hidden = !s.foto;
+    if (s.foto) foto.src = s.foto;
+    txt.innerHTML = s.foto ? `<span class="so-pc">${escHtml(s.nome)}</span>` : escHtml(s.nome);
+    document.getElementById('conta-nome').textContent = s.nome;
+  } else {
+    foto.hidden = true;
+    foto.removeAttribute('src');
+    txt.innerHTML = '<span class="so-pc">Entrar com Google</span><span class="so-cel">Entrar</span>';
+    document.getElementById('conta-menu').hidden = true;
+    mostrarReconectar(false);
+  }
+  renderNuvemLista();
+  renderSitePanel(...painelSitioArgs);
+}
+
+function renderNuvemLista() {
+  const bloco = document.getElementById('nuvem-bloco');
+  bloco.hidden = !nuvem.sessao();
+  if (bloco.hidden) return;
+  const lista = document.getElementById('nuvem-lista');
+  if (!nuvemProjetos.length) {
+    lista.innerHTML = `<div class="cell"><span class="cell-t">${nuvemFora ? 'Nuvem indisponível agora' : 'Nenhum projeto na sua conta ainda.'}</span></div>`;
+    return;
+  }
+  lista.innerHTML = nuvemProjetos.map((p) => `
+    <button type="button" class="cell nuvem-item" data-projeto="${escHtml(p.id)}" aria-current="${p.id === nuvemProjeto}">
+      <span class="cell-t">${escHtml(p.nome)}${p.id === nuvemProjeto ? ' · aberto' : ''}</span>
+      <span class="cell-v">${escHtml(quandoFoi(p.em))}</span>
+    </button>`).join('');
+}
+
+/** Baixa só o que mudou do projeto e reaplica. Devolve true se trocou algo na cena. */
+async function abrirProjetoNuvem(p) {
+  const atual = siteFiles?.nuvem?.projeto === p.id ? siteFiles : null;
+  const shas = { ...(atual?.nuvem?.shas || {}) };
+  const shaRemoto = (nome) => p.arquivos.find((a) => a.nome === nome)?.sha || '';
+  const files = { terreno: atual?.terreno ?? null, orto: atual?.orto ?? null, planta: atual?.planta ?? null };
+  let nomes = arquivosDoSitio(p.arquivos);
+  if (!nomes.terreno) throw new Error('Este projeto não tem terreno.json');
+  let mudou = !atual;
+  if (!files.terreno || arquivosMudados(shas, p.arquivos, [nomes.terreno]).length) {
+    files.terreno = await (await nuvem.baixar(p.id, nomes.terreno)).blob.text();
+    shas[nomes.terreno] = shaRemoto(nomes.terreno);
+    mudou = true;
+  }
+  nomes = arquivosDoSitio(p.arquivos, JSON.parse(files.terreno));
+  let plantaNova = false;
+  for (const nome of arquivosMudados(shas, p.arquivos, [nomes.orto, nomes.planta].filter(Boolean))) {
+    const { blob } = await nuvem.baixar(p.id, nome);
+    if (nome === nomes.orto) files.orto = blob;
+    else {
+      files.planta = await blob.text();
+      plantaNova = true;
+    }
+    shas[nome] = shaRemoto(nome);
+    mudou = true;
+  }
+  if (!nomes.orto && files.orto) { files.orto = null; mudou = true; }
+  if (!nomes.planta && files.planta) { files.planta = null; mudou = true; }
+  nuvemProjeto = p.id;
+  nuvem.lembrarProjeto(p.id);
+  if (!mudou) return false;
+  files.nuvem = { projeto: p.id, shas };
+  await applySiteFiles(files); // também guarda no IndexedDB para abrir sem internet
+  // A planta do sítio aberta no modo Casa veio mais nova de outro aparelho: troca para não sobrescrever.
+  if (plantaNova && sitePlanId && currentPlan?.id === sitePlanId && envMode === 'house') {
+    abrirPlantaObjeto(JSON.parse(files.planta));
+  }
+  return true;
+}
+
+/** Lista os projetos e abre (ou atualiza) o do sítio. */
+async function sincronizarNuvem({ avisar = false } = {}) {
+  if (nuvemOcupada) return;
+  nuvemOcupada = true;
+  try {
+    const { projetos } = await nuvem.listar();
+    nuvemVoltou();
+    nuvemProjetos = projetos;
+    const alvo = projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
+    if (alvo && !pacoteDir) {
+      const primeira = siteFiles?.nuvem?.projeto !== alvo.id;
+      const mudou = await abrirProjetoNuvem(alvo);
+      if (mudou) window.kitui?.toast(avisar && !primeira ? 'Atualizado agora' : `Aberto da sua conta: ${alvo.nome}`);
+    }
+    setStatusNuvem(`Conferido ${quandoFoi(Date.now())}`);
+  } catch (err) {
+    avisoNuvem(err, 'nuvem: sincronizar');
+  } finally {
+    nuvemOcupada = false;
+    renderNuvemLista();
+  }
+}
+
+async function checarNuvem() {
+  if (!nuvem.sessao() || document.hidden || nuvemOcupada) return;
+  if (!nuvem.token()) {
+    mostrarReconectar(true);
+    return;
+  }
+  try {
+    const { mudou } = await nuvem.checarVersao();
+    if (nuvemFora) {
+      nuvemVoltou();
+      await sincronizarNuvem();
+    } else if (mudou) {
+      await sincronizarNuvem({ avisar: true });
+    }
+  } catch (err) {
+    avisoNuvem(err, 'nuvem: versão');
+  }
+}
+setInterval(checarNuvem, INTERVALO_VERSAO_MS);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checarNuvem();
+});
+window.addEventListener('focus', checarNuvem);
+
+/** Junta arquivos a subir e envia 3 s depois da última mudança. */
+function agendarSubida(arquivos) {
+  if (!nuvem.sessao()) return;
+  for (const [nome, corpo] of Object.entries(arquivos)) if (corpo != null) subidaPendente.set(nome, corpo);
+  clearTimeout(subidaTimer);
+  subidaTimer = setTimeout(subirPendentes, ESPERA_SUBIDA_MS);
+}
+
+async function subirPendentes() {
+  if (!subidaPendente.size || !nuvem.sessao()) return;
+  if (!nuvem.token()) {
+    mostrarReconectar(true); // continua pendente; sobe depois de reconectar
+    return;
+  }
+  if (nuvemOcupada) {
+    subidaTimer = setTimeout(subirPendentes, ESPERA_SUBIDA_MS);
+    return;
+  }
+  nuvemOcupada = true;
+  const itens = [...subidaPendente];
+  subidaPendente.clear();
+  const id = nuvemProjeto || 'sitio';
+  try {
+    if (!nuvemProjetos.some((p) => p.id === id)) await nuvem.salvarProjeto(id, { nome: 'Sítio', tipo: 'sitio' });
+    const shas = { ...(siteFiles?.nuvem?.projeto === id ? siteFiles.nuvem.shas : {}) };
+    for (const [nome, corpo] of itens) shas[nome] = (await nuvem.subir(id, nome, corpo)).sha;
+    nuvemProjeto = id;
+    nuvem.lembrarProjeto(id);
+    if (siteFiles) {
+      siteFiles.nuvem = { projeto: id, shas };
+      await siteDbPut(siteFiles).catch((err) => registrarErro('pacote do sítio', err));
+    }
+    nuvemVoltou();
+    setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
+    nuvemProjetos = (await nuvem.listar()).projetos;
+  } catch (err) {
+    for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
+    avisoNuvem(err, 'nuvem: salvar');
+  } finally {
+    nuvemOcupada = false;
+    renderNuvemLista();
+    renderSitePanel(...painelSitioArgs);
+  }
+}
+
+async function reconectar({ interativo = false } = {}) {
+  try {
+    await nuvem.renovar();
+  } catch (err) {
+    if (!interativo) return false;
+    try {
+      await nuvem.entrar();
+    } catch (err2) {
+      window.kitui?.toast(err2.message || 'Não deu para reconectar');
+      registrarErro('nuvem: reconectar', err2);
+      return false;
+    }
+    registrarErro('nuvem: renovar', err);
+  }
+  mostrarReconectar(false);
+  renderConta();
+  await sincronizarNuvem({ avisar: true });
+  subirPendentes();
+  return true;
+}
+
+// Renovação discreta: o Google só abre o popup dentro de um toque, então tenta uma vez no próximo toque.
+document.addEventListener('pointerup', () => {
+  if (!precisaReconectar || renovacaoTentada) return;
+  renovacaoTentada = true;
+  reconectar();
+}, true);
+document.getElementById('nuvem-aviso').addEventListener('click', (e) => {
+  e.stopPropagation();
+  reconectar({ interativo: true });
+});
+
+const contaMenu = document.getElementById('conta-menu');
+const contaBtn = document.getElementById('btn-conta');
+contaBtn.addEventListener('click', async () => {
+  if (nuvem.sessao()) {
+    contaMenu.hidden = !contaMenu.hidden;
+    contaBtn.setAttribute('aria-expanded', String(!contaMenu.hidden));
+    return;
+  }
+  contaBtn.disabled = true;
+  try {
+    const s = await nuvem.entrar();
+    window.kitui?.toast(`Olá, ${s.nome}! Seus projetos ficam salvos na sua conta.`);
+    renderConta();
+    await sincronizarNuvem();
+    subirPendentes();
+  } catch (err) {
+    window.kitui?.toast(err.message || 'Não deu para entrar');
+    registrarErro('nuvem: entrar', err);
+  } finally {
+    contaBtn.disabled = false;
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!contaMenu.hidden && !e.target.closest('.conta-wrap')) {
+    contaMenu.hidden = true;
+    contaBtn.setAttribute('aria-expanded', 'false');
+  }
+});
+document.getElementById('btn-sair').addEventListener('click', () => {
+  nuvem.sair();
+  nuvemProjetos = [];
+  nuvemProjeto = null;
+  subidaPendente.clear();
+  clearTimeout(subidaTimer);
+  setStatusNuvem('');
+  renderConta();
+  window.kitui?.toast('Você saiu. A cópia deste aparelho continua para abrir sem internet.');
+});
+document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-projeto]');
+  if (!btn || nuvemOcupada) return;
+  const p = nuvemProjetos.find((x) => x.id === btn.dataset.projeto);
+  if (!p) return;
+  if (!p.arquivos.some((a) => a.nome === 'terreno.json')) {
+    window.kitui?.toast('Este tipo de projeto ainda não abre aqui');
+    return;
+  }
+  nuvemOcupada = true;
+  try {
+    await abrirProjetoNuvem(p);
+    window.kitui?.toast(`Aberto: ${p.nome}`);
+  } catch (err) {
+    avisoNuvem(err, 'nuvem: abrir projeto');
+  } finally {
+    nuvemOcupada = false;
+    renderNuvemLista();
+  }
+});
+
+// Início: primeiro a cópia do aparelho (abre sem internet), depois confere a conta.
+carregamentoLocal.finally(() => {
+  renderConta();
+  if (!nuvem.sessao()) return;
+  prepararLogin().catch((err) => registrarErro('nuvem: login', err)); // deixa o Google pronto para o toque de renovar
+  if (nuvem.token()) sincronizarNuvem();
+  else mostrarReconectar(true);
 });
 
 // ---------- SIMULADOR SOLAR ----------
@@ -1637,6 +2023,11 @@ function saveToLocal() {
     localStorage.setItem(STORAGE_KEY, getCurrentSnapshot());
   } catch {
     // Silencioso se quota excedida
+  }
+  try {
+    notarPlantaSitio();
+  } catch (err) {
+    registrarErro('planta do sítio', err);
   }
 }
 
