@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toLocal } from './site-pack.js?v=0.10.1';
-import { CORES_TIPO, especiesDe, formaCopa } from './site-layers.js?v=0.10.1';
+import { toLocal } from './site-pack.js?v=0.11.0';
+import { CORES_TIPO, especiesDe, formaCopa } from './site-layers.js?v=0.11.0';
 
 /**
  * Desenho 3D das camadas do sítio (ver site-layers.js): áreas com textura leve assentadas no relevo,
