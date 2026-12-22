@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splitFloors } from './floorplan.js?v=0.10.1';
 
 /**
  * Luminárias do apê (trilho com spots, pendente, plafons) e modos de luz (dia, fim de tarde, noite).
@@ -14,7 +15,7 @@ export const LIGHT_MODES = {
 
 const WARM = 0xffd9a8; // ~3000 K
 
-export function buildPlanLights(plan) {
+function buildFloorLights(plan) {
   const group = new THREE.Group();
   group.name = 'Luminarias';
   const H = plan.height;
@@ -37,7 +38,7 @@ export function buildPlanLights(plan) {
 
   const specs = plan.lights?.length
     ? plan.lights
-    : plan.rooms.map((r) => ({ kind: 'plafon', x: r.x + r.w / 2, z: r.z + r.d / 2, room: r.id }));
+    : plan.rooms.filter((r) => r.status !== 'remover').map((r) => ({ kind: 'plafon', x: r.x + r.w / 2, z: r.z + r.d / 2, room: r.id }));
 
   const areaOf = (spec) => {
     const r = plan.rooms.find((x) => x.id === spec.room)
@@ -92,14 +93,36 @@ export function buildPlanLights(plan) {
   };
 }
 
+/** Luminárias de todos os andares (o superior sobe para pé-direito + laje). */
+export function buildPlanLights(plan) {
+  const floors = splitFloors(plan);
+  if (floors.length <= 1) return buildFloorLights(plan);
+  const group = new THREE.Group();
+  group.name = 'Luminarias';
+  const parts = floors.map((f) => {
+    const part = buildFloorLights(f.plan);
+    part.group.position.y = f.y;
+    group.add(part.group);
+    return part;
+  });
+  return {
+    group,
+    lights: parts.flatMap((p) => p.lights),
+    setLevel(level) {
+      for (const p of parts) p.setLevel(level);
+    },
+  };
+}
+
 /** Tetos por cômodo (só aparecem no passeio e na foto realista). */
 export function buildCeilings(plan) {
   const group = new THREE.Group();
   group.name = 'Tetos';
   const mat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.95, side: THREE.DoubleSide });
-  for (const r of plan.rooms) {
+  for (const f of splitFloors(plan)) for (const r of f.plan.rooms) {
+    if (r.status === 'remover') continue;
     const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.04, r.d), mat);
-    m.position.set(r.x + r.w / 2, plan.height + 0.02, r.z + r.d / 2);
+    m.position.set(r.x + r.w / 2, f.y + plan.height + 0.02, r.z + r.d / 2);
     m.receiveShadow = true;
     group.add(m);
   }

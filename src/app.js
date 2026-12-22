@@ -14,6 +14,8 @@ import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-preset
 import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.10.1';
 import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.10.1';
 import { buildPlan } from './plan-builder.js?v=0.10.1';
+import { planParaVista } from './scenarios.js?v=0.10.1';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.10.1';
 import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, prepararLogin, quandoFoi } from './nuvem.js?v=0.10.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
@@ -564,6 +566,11 @@ let selectedRoomId = null;
 
 const wallT = () => currentPlan?.wallT ?? 0.12;
 const inner = (v) => Math.max(0, v - wallT());
+// Andar e cenário mostrados; no Sítio a casa segue a mesma escolha ao voltar para lá.
+const painelCenarios = criarPainelCenarios(document.getElementById('cenarios-painel'), (vista) => {
+  engine.setPlanView(vista);
+  if (siteFiles?.planta) plantaSitioSuja = true;
+});
 
 function updatePlanUI() {
   const active = currentPlan ? currentPlan.id : 'demo';
@@ -580,6 +587,7 @@ function updatePlanUI() {
     ? 'Cor das paredes (todos os cômodos)'
     : 'Cor das paredes';
   if (currentPlan && !currentPlan.rooms.some((r) => r.id === selectedRoomId)) selectedRoomId = null;
+  painelCenarios.render(currentPlan);
   if (currentPlan) {
     renderPlanNote();
     renderRoomList();
@@ -1337,7 +1345,7 @@ async function applySiteFiles(files, { save = true } = {}) {
   const planRaw = files.planta ? JSON.parse(files.planta) : pack.plan?.inline;
   if (planRaw && pack.plan) {
     const plan = sanitizePlan(planRaw);
-    planObject = buildPlan(plan).root;
+    planObject = buildPlan(planParaVista(plan, engine.planView)).root;
     planInfo = plan;
   }
   sitePack = pack;

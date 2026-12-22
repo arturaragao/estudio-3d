@@ -24,6 +24,51 @@ export function roomEdges(room) {
   };
 }
 
+/** Andar de um cômodo/abertura/peça: 0 = térreo (padrão), 1 = superior. */
+export const andarDe = (o) => (Number(o?.andar) === 1 ? 1 : 0);
+
+/** Altura do piso de um andar: o superior fica em cima do pé-direito + laje. */
+export function floorY(plan, andar) {
+  return andar === 1 ? r3(num(plan.height, 2.6) + num(plan.laje, 0.12)) : 0;
+}
+
+/**
+ * Separa a planta em uma planta por andar (só os cômodos, aberturas, luzes e peças daquele andar),
+ * com a altura do piso. Planta térrea devolve um item só.
+ */
+export function splitFloors(plan) {
+  const andares = [...new Set((plan.rooms || []).map(andarDe))].sort();
+  return andares.map((andar) => {
+    const so = (list) => (list || []).filter((o) => andarDe(o) === andar);
+    return {
+      andar,
+      y: floorY(plan, andar),
+      plan: { ...plan, rooms: so(plan.rooms), openings: so(plan.openings), lights: so(plan.lights), fixtures: so(plan.fixtures) },
+    };
+  });
+}
+
+/**
+ * Escada reta simples ocupando o retângulo do cômodo: degraus de ~18 cm de espelho e até 28 cm de piso,
+ * subindo pelo lado mais comprido, do norte/oeste para o sul/leste. Cada degrau é um bloco cheio até o chão.
+ */
+export function stairSteps(room, rise, riser = 0.18, tread = 0.28) {
+  const n = Math.max(1, Math.ceil(rise / riser));
+  const h = rise / n;
+  const alongX = room.w >= room.d;
+  const len = alongX ? room.w : room.d;
+  const t = Math.min(tread, len / n);
+  const inset = 0.07;
+  const width = Math.max(0.4, (alongX ? room.d : room.w) - 2 * inset);
+  const steps = [];
+  for (let i = 0; i < n; i++) {
+    steps.push(alongX
+      ? { x: r3(room.x + i * t), z: r3(room.z + inset), w: r3(t), d: r3(width), y: 0, h: r3((i + 1) * h) }
+      : { x: r3(room.x + inset), z: r3(room.z + i * t), w: r3(width), d: r3(t), y: 0, h: r3((i + 1) * h) });
+  }
+  return steps;
+}
+
 export function roomArea(room) {
   return r3(Math.max(0, room.w) * Math.max(0, room.d));
 }
@@ -45,7 +90,8 @@ export function planBounds(plan) {
     minZ = Math.min(minZ, r.z);
     maxZ = Math.max(maxZ, r.z + r.d);
   }
-  return { minX, maxX, minY: 0, maxY: plan.height || 2.6, minZ, maxZ };
+  const top = rooms.some((r) => andarDe(r) === 1) ? floorY(plan, 1) : 0;
+  return { minX, maxX, minY: 0, maxY: top + (plan.height || 2.6), minZ, maxZ };
 }
 
 /**
@@ -56,6 +102,7 @@ export function openingsOnSide(plan, room, side, tol = 0.08) {
   const edge = roomEdges(room)[side];
   const out = [];
   for (const op of plan.openings || []) {
+    if (andarDe(op) !== andarDe(room)) continue;
     const along = edge.axis === 'x' ? op.x : op.z;
     const across = edge.axis === 'x' ? op.z : op.x;
     if (Math.abs(across - edge.line) > tol) continue;
@@ -109,7 +156,7 @@ export function adjacentRooms(plan, roomId, tol = 0.05) {
   const mine = roomEdges(room);
   const result = [];
   for (const other of rooms) {
-    if (other.id === room.id) continue;
+    if (other.id === room.id || andarDe(other) !== andarDe(room)) continue;
     const theirs = roomEdges(other);
     const pairs = [['n', 's'], ['s', 'n'], ['w', 'e'], ['e', 'w']];
     for (const [a, b] of pairs) {
@@ -132,6 +179,7 @@ export function findOverlaps(plan, tol = 0.02) {
     for (let j = i + 1; j < rooms.length; j++) {
       const a = rooms[i];
       const b = rooms[j];
+      if (andarDe(a) !== andarDe(b)) continue;
       const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
       const oz = Math.min(a.z + a.d, b.z + b.d) - Math.max(a.z, b.z);
       if (ox > tol && oz > tol) out.push([a.id, b.id]);
@@ -147,6 +195,59 @@ export function suggestNewRoom(plan, w = 3, d = 3) {
   return { x: r3(hasRooms ? b.maxX : 0), z: r3(hasRooms ? b.minZ : 0), w, d };
 }
 
+const andarSe = (o) => (andarDe(o) ? { andar: 1 } : {});
+
+/** Limpa um cômodo; ids guarda os já usados (não repete). */
+export function cleanRoom(r, i, ids = new Set()) {
+  let id = String(r.id || `c${i + 1}`).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || `c${i + 1}`;
+  while (ids.has(id)) id = `${id}-${i}`;
+  ids.add(id);
+  return {
+    id,
+    name: String(r.name || `Cômodo ${i + 1}`).slice(0, 40),
+    x: r3(num(r.x)),
+    z: r3(num(r.z)),
+    w: r3(Math.min(30, Math.max(0.6, num(r.w, 3)))),
+    d: r3(Math.min(30, Math.max(0.6, num(r.d, 3)))),
+    wall: String(r.wall || 'neve'),
+    floor: String(r.floor || 'wood-light'),
+    ...(r.externo ? { externo: true } : {}),
+    ...andarSe(r),
+    ...(r.escada ? { escada: true } : {}),
+  };
+}
+
+const ALTERA_CAMPOS = ['name', 'x', 'z', 'w', 'd', 'wall', 'floor', 'andar', 'externo', 'escada'];
+
+/** Cenários de ampliação: o que cada um adiciona, remove e altera sobre a planta atual. */
+export function sanitizeScenarios(list, baseIds = new Set()) {
+  if (!Array.isArray(list)) return [];
+  const vistos = new Set();
+  return list.slice(0, 12).filter((c) => c && typeof c === 'object').map((c, i) => {
+    let id = String(c.id || `cenario-${i + 1}`).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || `cenario-${i + 1}`;
+    while (vistos.has(id)) id = `${id}-${i}`;
+    vistos.add(id);
+    const ids = new Set(baseIds);
+    const adiciona = (Array.isArray(c.adiciona) ? c.adiciona : []).slice(0, 30).map((r, j) => cleanRoom(r, j, ids));
+    const remove = (Array.isArray(c.remove) ? c.remove : []).slice(0, 40).map((x) => String(x).slice(0, 40));
+    const altera = (Array.isArray(c.altera) ? c.altera : []).slice(0, 40)
+      .filter((a) => a && typeof a === 'object' && a.id)
+      .map((a) => {
+        const out = { id: String(a.id).slice(0, 40) };
+        for (const k of ALTERA_CAMPOS) if (k in a) out[k] = ['name', 'wall', 'floor'].includes(k) ? String(a[k]).slice(0, 40) : ['externo', 'escada'].includes(k) ? Boolean(a[k]) : k === 'andar' ? andarDe(a) : r3(num(a[k]));
+        return out;
+      });
+    return {
+      id,
+      nome: String(c.nome || `Cenário ${i + 1}`).slice(0, 60),
+      descricao: String(c.descricao || '').slice(0, 400),
+      adiciona,
+      remove,
+      altera,
+    };
+  });
+}
+
 /** Valida e limpa uma planta vinda de arquivo/localStorage. */
 export function sanitizePlan(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Planta inválida.');
@@ -159,24 +260,10 @@ export function sanitizePlan(raw) {
     name: String(raw.name || 'Planta'),
     note: String(raw.note || ''),
     height: Math.min(4, Math.max(2.2, num(raw.height, 2.6))),
+    laje: r3(Math.min(0.4, Math.max(0.06, num(raw.laje, 0.12)))),
     wallT: Math.min(0.3, Math.max(0.06, num(raw.wallT, 0.14))),
     spawn: raw.spawn && typeof raw.spawn === 'object' ? { x: num(raw.spawn.x), z: num(raw.spawn.z) } : null,
-    rooms: rooms.slice(0, 40).map((r, i) => {
-      let id = String(r.id || `c${i + 1}`).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || `c${i + 1}`;
-      while (ids.has(id)) id = `${id}-${i}`;
-      ids.add(id);
-      return {
-        id,
-        name: String(r.name || `Cômodo ${i + 1}`).slice(0, 40),
-        x: r3(num(r.x)),
-        z: r3(num(r.z)),
-        w: r3(Math.min(30, Math.max(0.6, num(r.w, 3)))),
-        d: r3(Math.min(30, Math.max(0.6, num(r.d, 3)))),
-        wall: String(r.wall || 'neve'),
-        floor: String(r.floor || 'wood-light'),
-        ...(r.externo ? { externo: true } : {}),
-      };
-    }),
+    rooms: rooms.slice(0, 40).map((r, i) => cleanRoom(r, i, ids)),
     openings: (Array.isArray(raw.openings) ? raw.openings : []).slice(0, 120)
       .filter((o) => OPENING_KINDS.includes(o.kind))
       .map((o, i) => ({
@@ -189,6 +276,7 @@ export function sanitizePlan(raw) {
         sill: r3(Math.max(0, num(o.sill, o.kind === 'janela' ? 1.0 : 0))),
         hinge: o.hinge === 'end' ? 'end' : 'start',
         into: o.into ? String(o.into).slice(0, 40) : null,
+        ...andarSe(o),
       })),
     lights: (Array.isArray(raw.lights) ? raw.lights : []).slice(0, 30)
       .filter((l) => ['plafon', 'pendente', 'trilho'].includes(l.kind))
@@ -200,6 +288,7 @@ export function sanitizePlan(raw) {
         axis: l.axis === 'z' ? 'z' : 'x',
         drop: r3(Math.min(1.5, Math.max(0.2, num(l.drop, 0.85)))),
         room: l.room ? String(l.room).slice(0, 40) : null,
+        ...andarSe(l),
       })),
     fixtures: (Array.isArray(raw.fixtures) ? raw.fixtures : []).slice(0, 80).map((f, i) => ({
       id: String(f.id || `f${i + 1}`).slice(0, 40),
@@ -212,8 +301,11 @@ export function sanitizePlan(raw) {
       h: r3(Math.max(0.02, num(f.h, 0.9))),
       y: r3(Math.max(0, num(f.y, 0))),
       color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#c9c2b8',
+      ...andarSe(f),
     })),
   };
+  const cenarios = sanitizeScenarios(raw.cenarios, ids);
+  if (cenarios.length) clean.cenarios = cenarios;
   return clean;
 }
 
@@ -248,7 +340,8 @@ export function openingsOfRoom(plan, roomId) {
 }
 
 function onOtherRoomEdge(plan, roomId, op, tol = 0.08) {
-  return (plan.rooms || []).some((r) => r.id !== roomId && SIDE_KEYS.some((side) => {
+  const dono = (plan.rooms || []).find((r) => r.id === roomId);
+  return (plan.rooms || []).some((r) => r.id !== roomId && andarDe(r) === andarDe(dono) && SIDE_KEYS.some((side) => {
     const e = roomEdges(r)[side];
     const along = e.axis === 'x' ? op.x : op.z;
     const across = e.axis === 'x' ? op.z : op.x;
@@ -275,7 +368,7 @@ export function setRoomRect(plan, roomId, rect) {
   const ne = roomEdges({ ...old, ...nr });
   const moved = nr.w === old.w && nr.d === old.d;
   for (const op of next.openings) {
-    if (onOtherRoomEdge(plan, roomId, op)) continue;
+    if (andarDe(op) !== andarDe(old) || onOtherRoomEdge(plan, roomId, op)) continue;
     for (const side of SIDE_KEYS) {
       const e = oe[side];
       const along = e.axis === 'x' ? op.x : op.z;
@@ -301,7 +394,7 @@ export function setRoomRect(plan, roomId, rect) {
     const dx = nr.x - old.x;
     const dz = nr.z - old.z;
     for (const l of next.lights || []) {
-      if (l.x > old.x && l.x < old.x + old.w && l.z > old.z && l.z < old.z + old.d) {
+      if (andarDe(l) === andarDe(old) && l.x > old.x && l.x < old.x + old.w && l.z > old.z && l.z < old.z + old.d) {
         l.x = r3(l.x + dx);
         l.z = r3(l.z + dz);
       }
@@ -309,7 +402,7 @@ export function setRoomRect(plan, roomId, rect) {
     for (const f of next.fixtures || []) {
       const cx = f.x + f.w / 2;
       const cz = f.z + f.d / 2;
-      if (cx > old.x && cx < old.x + old.w && cz > old.z && cz < old.z + old.d) {
+      if (andarDe(f) === andarDe(old) && cx > old.x && cx < old.x + old.w && cz > old.z && cz < old.z + old.d) {
         f.x = r3(f.x + dx);
         f.z = r3(f.z + dz);
       }
@@ -323,8 +416,9 @@ export function setRoomRect(plan, roomId, rect) {
 export function snapRect(plan, roomId, rect, step = 0.05, tol = 0.12) {
   const xs = [];
   const zs = [];
+  const dono = (plan.rooms || []).find((r) => r.id === roomId);
   for (const r of plan.rooms || []) {
-    if (r.id === roomId) continue;
+    if (r.id === roomId || andarDe(r) !== andarDe(dono)) continue;
     xs.push(r.x, r.x + r.w);
     zs.push(r.z, r.z + r.d);
   }
@@ -379,6 +473,7 @@ export function addOpening(plan, roomId, side, kind, width = 0.8, pos = null) {
     sill: kind === 'janela' ? 1.0 : 0,
     hinge: 'start',
     into: kind === 'porta' ? roomId : null,
+    ...(andarDe(room) ? { andar: 1 } : {}),
   });
   return next;
 }

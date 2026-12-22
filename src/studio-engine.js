@@ -5,7 +5,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildDemoRoom } from './demo-room.js?v=0.10.1';
 import { buildPlan } from './plan-builder.js?v=0.10.1';
-import { snapRect } from './floorplan.js?v=0.10.1';
+import { andarDe, floorY, snapRect } from './floorplan.js?v=0.10.1';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.10.1';
 import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.10.1';
 import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.10.1';
 import {
@@ -145,6 +146,7 @@ export class StudioEngine {
     this.wallGroups = [];
     this.demoController = null;
     this.planData = null;
+    this.planView = { ...VISTA_PADRAO }; // andar e cenário mostrados (a planta guardada continua a base)
     this.planRooms = [];
     this.siteController = null;
     this.rayTargets = [];
@@ -725,14 +727,33 @@ export class StudioEngine {
       }
     }
     const keepSel = this.planSelectedId;
-    const built = buildPlan(plan);
+    if (opts.view) this.planView = { ...this.planView, ...opts.view };
+    const shown = planParaVista(plan, this.planView);
+    const built = buildPlan(shown);
+    // Cores trocadas na tela valem para a planta base (é ela que salva e sobe para a nuvem).
+    const base = new Map(plan.rooms.map((r) => [r.id, r]));
+    const applyShown = built.applyFinishes;
+    const setShown = built.setRoomFinish;
+    built.applyFinishes = (wallId, floorId) => {
+      applyShown(wallId, floorId);
+      for (const r of plan.rooms) {
+        if (wallId) r.wall = wallId;
+        if (floorId) r.floor = floorId;
+      }
+    };
+    built.setRoomFinish = (roomId, finish = {}) => {
+      setShown(roomId, finish);
+      const r = base.get(roomId);
+      if (r && finish.wall) r.wall = finish.wall;
+      if (r && finish.floor) r.floor = finish.floor;
+    };
     this.demoController = built;
     this.planData = plan;
     this.planSelectedId = plan.rooms.some((r) => r.id === keepSel) ? keepSel : null;
     this.planRooms = built.rooms;
     this.roomGroup.add(built.root);
-    this.planLights = buildPlanLights(plan);
-    this.ceilings = buildCeilings(plan);
+    this.planLights = buildPlanLights(shown);
+    this.ceilings = buildCeilings(shown);
     built.root.add(this.planLights.group, this.ceilings);
     this.roomBounds = built.bounds;
     this.roomMeta = built.meta;
@@ -749,6 +770,12 @@ export class StudioEngine {
     this.setLightingMode(this.lightMode);
     if (opts.clearAll) this._notifyStateChange();
     return built.meta;
+  }
+
+  /** Troca o andar/cenário mostrado ({ andar, cenario, diferenca }) sem mexer na planta. */
+  setPlanView(view = {}) {
+    this.planView = { ...this.planView, ...view };
+    if (this.planData) this.loadPlan(this.planData, { keepCamera: true });
   }
 
   // ---------- EDIÇÃO DA PLANTA NA TELA ----------
@@ -790,6 +817,7 @@ export class StudioEngine {
     }
     const room = this._planRoom(this.planSelectedId);
     if (!room) return;
+    this.planSelGroup.position.y = floorY(this.planData, andarDe(room));
     const r = rect || room;
     const y = 0.03;
     const accent = 0x3f7fb0;
@@ -1721,7 +1749,7 @@ export class StudioEngine {
     if (this.cameraMode === 'top' && this.planRooms.length > 0) {
       for (const r of this.planRooms) {
         items.push({
-          pos: new THREE.Vector3(r.center.x, 0.1, r.center.z),
+          pos: new THREE.Vector3(r.center.x, (r.y || 0) + 0.1, r.center.z),
           text: `${r.name} · ${r.area.toFixed(1).replace('.', ',')} m²`,
         });
       }

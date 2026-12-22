@@ -603,3 +603,13 @@ input[type="range"] {
     display: inline;
   }
 }
+
+/* Andares e cenários de ampliação (aba Planta) */
+.cenarios-painel { padding: 0 var(--s3); }
+.cenarios-painel:empty { display: none; }
+.cen-dif { display: flex; align-items: center; gap: var(--s2); }
+.cen-cartao { padding: var(--s3); display: grid; gap: var(--s2); }
+.cen-tabela { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.cen-tabela th, .cen-tabela td { padding: 2px 4px; text-align: right; }
+.cen-tabela th[scope="row"], .cen-tabela thead th:first-child { text-align: left; font-weight: 500; }
+.cen-custo { font-weight: 600; margin: 0; }
