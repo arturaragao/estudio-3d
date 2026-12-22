@@ -1,0 +1,10 @@
+name = "estudio-api"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+
+# npx wrangler kv namespace create ESTUDIO_KV   -> colar o id abaixo
+[[kv_namespaces]]
+binding = "ESTUDIO_KV"
+id = "cafb9f8226894e0fb2d88ed529186bad"
+
+# Segredo (nunca neste arquivo): npx wrangler secret put CHAVE_ESTUDIO
