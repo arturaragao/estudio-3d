@@ -112,3 +112,9 @@ Scan 3D da casa aberto da conta.
 - Spark 2.4.0 pede Three 0.180 e com o 0.175 nenhum scan aparecia (nem por arquivo); passou para o Spark 0.1.10.
 - Vistas de cima (Órbita e Planta) do scan da nuvem: corte do teto e do entorno, como maquete; o Passeio mostra o scan inteiro.
 - Recorte sobre scan: o Spark usa a escala do SplatEditSdf como meia medida da caixa (a opção sizes era ignorada).
+
+## v0.13.0 (22/12/2026)
+Scan da conta também nas plantas prontas.
+- Projeto de tipo `planta`, com id igual ao da planta pronta (ex.: `apto-2q`), `scan.json` e o `.spz`: abre sozinho com a planta no modo Casa; sem internet, da cópia do aparelho.
+- Esse projeto nunca é aberto como sítio nem recebe subidas; tocar nele em "Projetos na nuvem" abre a planta.
+- O ajuste de encaixe feito na tela é guardado por planta, neste aparelho.

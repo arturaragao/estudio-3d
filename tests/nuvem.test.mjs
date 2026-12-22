@@ -202,3 +202,10 @@ test('decidirScan baixa, mantém, troca ou apaga pelo sha', () => {
   assert.equal(decidirScan([{ nome: 'casa.json', sha: 'x' }], guardado), 'apagar');
   assert.equal(decidirScan([], null), 'nada');
 });
+
+test('projeto de planta nunca é escolhido como sítio', () => {
+  const ape = { id: 'apto-2q', tipo: 'planta' };
+  const sitio = { id: 'sitio', tipo: 'sitio' };
+  assert.equal(escolherProjeto([ape, sitio], 'apto-2q'), sitio);
+  assert.equal(escolherProjeto([ape], 'apto-2q'), null);
+});

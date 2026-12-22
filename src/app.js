@@ -8,17 +8,17 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.12.0';
-import { StudioEngine } from './studio-engine.js?v=0.12.0';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.12.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.12.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.12.0';
-import { buildPlan } from './plan-builder.js?v=0.12.0';
-import { planParaVista } from './scenarios.js?v=0.12.0';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.12.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.12.0';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.12.0';
-import { criarEditorSitio } from './site-editor.js?v=0.12.0';
+} from './geometry.js?v=0.13.0';
+import { StudioEngine } from './studio-engine.js?v=0.13.0';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.13.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.13.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.13.0';
+import { buildPlan } from './plan-builder.js?v=0.13.0';
+import { planParaVista } from './scenarios.js?v=0.13.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.13.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.13.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.13.0';
+import { criarEditorSitio } from './site-editor.js?v=0.13.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -559,6 +559,7 @@ for (const [k, id] of Object.entries(SP_FIELDS)) {
     const v = Number(String(e.target.value).replace(',', '.'));
     if (!Number.isFinite(v)) return;
     engine.setSplatTransform({ [k]: v });
+    guardarAjuste();
     refreshSplatPanel();
     pushHistorySnapshot();
     saveToLocal();
@@ -574,11 +575,31 @@ document.getElementById('btn-sp-scale').addEventListener('click', () => {
   }
   const cur = engine.splatTransform?.scale || 1;
   engine.setSplatTransform({ scale: Number((cur * (real / meas)).toFixed(4)) });
+  guardarAjuste();
   refreshSplatPanel();
   pushHistorySnapshot();
   saveToLocal();
   window.kitui?.toast(`Escala corrigida em ${((real / meas - 1) * 100).toFixed(1).replace('.', ',')}%`);
 });
+
+// O estado guarda um encaixe só; o ajuste de cada scan da nuvem fica também por planta.
+const chaveAjuste = (planId) => `estudio3d_encaixe:${planId}`;
+function guardarAjuste() {
+  const t = engine.splatTransform;
+  const id = engine.splatPlanId;
+  if (!id || t?.planta !== id) return;
+  try {
+    if (t.auto) localStorage.removeItem(chaveAjuste(id));
+    else localStorage.setItem(chaveAjuste(id), JSON.stringify(t));
+  } catch { /* cota cheia ou modo privado */ }
+}
+function lerAjuste(planId) {
+  try {
+    return JSON.parse(localStorage.getItem(chaveAjuste(planId)) || 'null');
+  } catch {
+    return null;
+  }
+}
 
 // ---------- PLANTA DE VÁRIOS CÔMODOS ----------
 const fmt = (n, d = 2) => Number(n).toFixed(d).replace('.', ',');
@@ -1906,19 +1927,26 @@ async function subirPendentes() {
     nuvemOcupada = false;
     renderNuvemLista();
     renderSitePanel(...painelSitioArgs);
+    atualizarScan();
   }
 }
 
-// ---------- SCAN DA CASA NA NUVEM (scan.json + .spz) ----------
-// Só com a planta do sítio aberta no modo Casa. A cópia fica no IndexedDB (uma por projeto), conferida por sha.
+// ---------- SCAN NA NUVEM (scan.json + .spz) ----------
+// Com a planta do sítio, ou uma planta pronta com projeto de mesmo id, aberta no modo Casa. A cópia fica no IndexedDB (uma por projeto), conferida por sha.
 const scanFalhou = new Set(); // versões que falharam: não insiste até mudar o sha ou o usuário reabrir
 let scanRodando = false;
 let scanDeNovo = false;
 
+/** Projeto da nuvem que guarda o scan de uma planta: o do sítio, ou o de mesmo id da planta pronta. */
+function projetoDoScan(planId) {
+  if (planId && planId === sitePlanId) return siteFiles?.nuvem?.projeto || null;
+  return PLAN_PRESETS[planId] && planId !== siteFiles?.nuvem?.projeto ? planId : null;
+}
+
 function alvoScan() {
-  const projeto = siteFiles?.nuvem?.projeto;
-  if (!projeto || !sitePlanId || envMode !== 'house' || currentPlan?.id !== sitePlanId) return null;
-  return { projeto, planId: sitePlanId };
+  const planId = currentPlan?.id;
+  const projeto = envMode === 'house' ? projetoDoScan(planId) : null;
+  return projeto ? { projeto, planId } : null;
 }
 
 async function atualizarScan() {
@@ -1944,7 +1972,7 @@ async function atualizarScan() {
 /** Tira o scan que não é mais da planta ou do projeto abertos. */
 function soltarScanAlheio() {
   const id = engine.splatPlanId;
-  if (id && (id !== sitePlanId || id !== engine.planData?.id || !engine.splatChave.startsWith(`${siteFiles?.nuvem?.projeto}:`))) {
+  if (id && (id !== engine.planData?.id || !engine.splatChave.startsWith(`${projetoDoScan(id)}:`))) {
     engine.clearPlanSplat();
   }
   refreshSplatPanel();
@@ -1977,7 +2005,7 @@ async function conferirScan() {
         scanFalhou.add(versao);
         registrarErro('scan da casa', err);
         if (err?.codigo === 'auth') mostrarReconectar(true);
-        window.kitui?.toast('Não deu para abrir o scan 3D da casa agora');
+        window.kitui?.toast('Não deu para abrir o scan 3D agora');
       }
     }
   }
@@ -1997,7 +2025,7 @@ async function baixarScan(alvo, remotos, guardado, valendo) {
   let blob = guardado?.arquivo === meta.arquivo && guardado.sha === remoto.sha ? guardado.blob : null;
   if (!blob) {
     if (!valendo()) return;
-    window.kitui?.toast('Baixando o scan 3D da casa…');
+    window.kitui?.toast('Baixando o scan 3D…');
     blob = (await nuvem.baixar(alvo.projeto, meta.arquivo)).blob;
     if (blob.size > LIMITE_SCAN) throw new Error('O scan passa de 24 MB');
   }
@@ -2012,7 +2040,9 @@ async function mostrarScan({ projeto, planId }, { shaJson, sha, meta, blob }, va
   // Lê o arquivo mesmo se a planta mudou no meio: assim só entra no aparelho o que abre.
   if (!(await engine.loadPlanSplat(blob, planId, chave, valendo))) return;
   const t = engine.splatTransform;
-  if (!t || t.auto || t.planta !== planId) engine.setSplatTransform({ ...meta.encaixe, auto: true, planta: planId });
+  if (!t || t.auto || t.planta !== planId) {
+    engine.setSplatTransform(lerAjuste(planId) || { ...meta.encaixe, auto: true, planta: planId });
+  }
   refreshSplatPanel();
   window.kitui?.toast(`Scan 3D aberto: ${meta.nome}`);
 }
@@ -2097,7 +2127,14 @@ document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
   if (!btn || nuvemOcupada) return;
   const p = nuvemProjetos.find((x) => x.id === btn.dataset.projeto);
   if (!p) return;
-  if (!p.arquivos.some((a) => a.nome === 'terreno.json')) {
+  if (p.tipo === 'planta' && PLAN_PRESETS[p.id]) {
+    scanFalhou.clear();
+    document.querySelector('[data-env="house"]')?.click();
+    if (currentPlan?.id !== p.id) selectPlan(p.id);
+    atualizarScan();
+    return;
+  }
+  if (p.tipo === 'planta' || !p.arquivos.some((a) => a.nome === 'terreno.json')) {
     window.kitui?.toast('Este tipo de projeto ainda não abre aqui');
     return;
   }
@@ -2280,6 +2317,7 @@ function applyLoadedProject(parsed) {
   }
   updatePlanUI();
   engine.importState({ ...parsed, furniture: upgradeSavedFurniture(parsed.plan?.id, parsed.furniture) });
+  if (isRestoringHistory) guardarAjuste(); // desfazer também desfaz o ajuste guardado
   refreshSplatPanel();
   buildFinishesUI();
   refreshAllPanels();

@@ -72,9 +72,9 @@ export function arquivosMudados(locais, remotos, nomes = null) {
     .map((a) => a.nome);
 }
 
-/** Projeto a abrir sozinho: o último aberto (se ainda existe), senão o do tipo sítio, senão nenhum. */
+/** Projeto de sítio a abrir sozinho: o último aberto (se ainda existe), senão o do tipo sítio. Tipo planta não é sítio. */
 export function escolherProjeto(projetos, ultimoId = null) {
-  const lista = projetos || [];
+  const lista = (projetos || []).filter((p) => p.tipo !== 'planta');
   return lista.find((p) => p.id === ultimoId) || lista.find((p) => p.tipo === 'sitio') || null;
 }
 
