@@ -73,3 +73,6 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Logado: o projeto do sítio (ou o último aberto) abre sozinho com `terreno.json`, `orto.jpg` e `casa.json`, pela mesma `applySiteFiles`, e fica copiado no IndexedDB para abrir sem internet. Seção "Projetos na nuvem" no Platô.
 - Atualização na hora: com a aba visível, confere `/versao` a cada 20 s e ao voltar o foco; se mudou, baixa só os arquivos com sha diferente e avisa "Atualizado agora".
 - Salvar na nuvem: "Editar planta da casa" abre a planta do sítio no modo Casa e cada mudança sobe como `casa.json` (3 s depois da última); abrir o pacote do aparelho (agora opção secundária) sobe os três arquivos. Servidor fora do ar: "Nuvem indisponível agora", sem quebrar o app.
+
+## v0.10.1 (22/12/2026)
+- Leituras da nuvem tentam de novo (até 6 vezes, a cada 10 s) quando o servidor responde 503 "propagando" logo após uma gravação. Envios seguem um arquivo por vez.

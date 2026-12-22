@@ -8,13 +8,13 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.10.0';
-import { StudioEngine } from './studio-engine.js?v=0.10.0';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.10.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.10.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.10.0';
-import { buildPlan } from './plan-builder.js?v=0.10.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, prepararLogin, quandoFoi } from './nuvem.js?v=0.10.0';
+} from './geometry.js?v=0.10.1';
+import { StudioEngine } from './studio-engine.js?v=0.10.1';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.10.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.10.1';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.10.1';
+import { buildPlan } from './plan-builder.js?v=0.10.1';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, prepararLogin, quandoFoi } from './nuvem.js?v=0.10.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -1592,7 +1592,7 @@ const carregamentoLocal = (pacoteDir
 }).catch((err) => {
   registrarErro('pacote do sítio', err);
 });
-// ---------- NUVEM: projetos salvos na conta Google (v0.10.0) ----------
+// ---------- NUVEM: projetos salvos na conta Google (v0.10.1) ----------
 // Sem login o app funciona como antes. Logado: abre sozinho o sítio da conta, confere /versao a cada 20 s
 // com a aba visível e sobe as mudanças (planta do sítio, pacote aberto do aparelho) depois de 3 s parado.
 let nuvemProjetos = [];

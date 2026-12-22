@@ -243,10 +243,15 @@ export function criarNuvem({
     }
     if (tipo) headers['Content-Type'] = tipo;
     let r;
-    try {
-      r = await f(montarUrl(base, ...caminho), { method: metodo, headers, body: corpo });
-    } catch {
-      throw new ErroNuvem('rede', 'Nuvem indisponível agora');
+    // logo após uma gravação o servidor pode responder 503 "propagando" por ~1 min: leituras tentam de novo
+    for (let tentativa = 0; ; tentativa++) {
+      try {
+        r = await f(montarUrl(base, ...caminho), { method: metodo, headers, body: corpo });
+      } catch {
+        throw new ErroNuvem('rede', 'Nuvem indisponível agora');
+      }
+      if (r.status !== 503 || metodo !== 'GET' || tentativa >= 6) break;
+      await new Promise((ok) => setTimeout(ok, 10000));
     }
     if (r.status === 401 || r.status === 403) {
       gravar(CHAVE_TOKEN, null);

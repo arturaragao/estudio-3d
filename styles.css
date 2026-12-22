@@ -549,7 +549,7 @@ input[type="range"] {
 .pt-bar i { display: block; height: 100%; width: 0; background: var(--accent-mid, #3f7fb0); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { .pt-bar i { transition: none; } }
 
-/* v0.10.0: conta Google e projetos na nuvem */
+/* v0.10.1: conta Google e projetos na nuvem */
 .conta-wrap {
   position: relative;
 }
