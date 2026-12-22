@@ -470,7 +470,8 @@ export class StudioEngine {
     const span = b ? Math.max(b.maxX - b.minX, b.maxZ - b.minZ) : 60;
     const r = Math.max(30, span * 0.55);
     const top = b ? Math.max(3, (b.maxH || 0) * 0.5) : 3;
-    this.camera.position.set(r * 0.9, r * 0.75 + top, r);
+    if (this.cameraMode === 'top') this.camera.position.set(0, top + span * 1.25, 0.01);
+    else this.camera.position.set(r * 0.9, r * 0.75 + top, r);
     this.camera.far = Math.max(this.camera.far, span * 6);
     this.camera.updateProjectionMatrix();
     this.controls.target.set(0, top, 0);
@@ -602,7 +603,11 @@ export class StudioEngine {
   setCameraMode(mode) {
     this.cameraMode = mode;
     if (this.ceilings) this.ceilings.visible = mode === 'walk';
-    if (this.envMode === 'site') return;
+    if (this.envMode === 'site') {
+      this._frameSite();
+      this.controls.update();
+      return;
+    }
     const fit = this._sceneFit();
     if (mode === 'top') {
       this.camera.position.set(fit.cx, fit.topY, fit.cz + 0.01);

@@ -544,7 +544,7 @@ input[type="range"] {
   padding: var(--s3) var(--s4);
   border-radius: var(--r-lg);
 }
-.pt-panel[hidden] { display: none; }
+.pt-panel[hidden], .btn[hidden], .group[hidden], .metric-pair[hidden] { display: none; }
 .pt-bar { height: 6px; border-radius: 6px; background: var(--fill); overflow: hidden; }
 .pt-bar i { display: block; height: 100%; width: 0; background: var(--accent-mid, #3f7fb0); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { .pt-bar i { transition: none; } }

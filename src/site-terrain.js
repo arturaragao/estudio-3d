@@ -200,7 +200,16 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
     const o = planPointToLocal(pack, pack.plan.origin, pack.plan.rotationDeg, 0, 0);
     const holder = new THREE.Group();
     holder.name = 'casa-no-terreno';
-    holder.position.set(o.x, heightFn(o.x, o.z) + 0.05, o.z);
+    // Assenta no ponto mais alto do terreno sob a planta, para o piso não ficar enterrado.
+    const box = new THREE.Box3().setFromObject(extras.planObject);
+    let base = heightFn(o.x, o.z);
+    for (let px = box.min.x; px <= box.max.x; px += 1) {
+      for (let pz = box.min.z; pz <= box.max.z; pz += 1) {
+        const l = planPointToLocal(pack, pack.plan.origin, pack.plan.rotationDeg, px, pz);
+        base = Math.max(base, heightFn(l.x, l.z));
+      }
+    }
+    holder.position.set(o.x, base + 0.05, o.z);
     holder.rotation.y = -(pack.plan.rotationDeg * Math.PI) / 180;
     holder.add(extras.planObject);
     root.add(holder);

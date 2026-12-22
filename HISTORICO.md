@@ -65,3 +65,4 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Modo Sítio: "Abrir pacote do sítio" (vários arquivos de uma vez), números do lote (área, perímetro, cotas, declividade média/máxima), lista de construções, "Medir no terreno" (2 toques: no mapa, andando pelo terreno, desnível e %), platô e corte/aterro na altura real; pacote guardado no IndexedDB (`estudio3d_sitio`), "Esquecer pacote".
 - Aba Planta: "Abrir planta de arquivo" (JSON no formato de PLAN_PRESETS). Cômodo com `externo: true` (garagem, varanda) só leva mureta de 1 m.
 - Teste local: `?pacote=pasta/relativa&ambiente=sitio` carrega o pacote do mesmo servidor sem salvar. Dados reais nunca entram no repositório.
+- Conferência no PC (Edge por CDP): corrigido nome duplicado em app.js que impedia o site de abrir (agora há teste de sintaxe de todos os módulos), vista Planta no modo Sítio, casa assentada no ponto mais alto do terreno sob ela e botões ocultos do Kit UI.

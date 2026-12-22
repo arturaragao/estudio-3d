@@ -1279,7 +1279,7 @@ for (const [id, key] of [
 let siteMeasureOn = false;
 let siteMeasurePts = [];
 const SITE_DB = 'estudio3d_sitio';
-const fmt = (v, d = 1) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtSitio = (v, d = 1) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function siteDb() {
   return new Promise((resolve, reject) => {
@@ -1354,11 +1354,11 @@ function renderSitePanel(planInfo = null, hasOrtho = false) {
   label.textContent = `${sitePack.cols} × ${sitePack.rows} m de relevo${hasOrtho ? ', com foto aérea' : ''}${planInfo ? `, com a planta "${planInfo.name}"` : ''}.${sitePack.source ? ` ${sitePack.source}` : ''}`;
   stats.hidden = false;
   stats.innerHTML = `
-    <div class="metric-box"><strong>${st.area ? fmt(st.area, 0) : '—'} m²</strong><span>Área do lote</span></div>
-    <div class="metric-box"><strong>${st.perimeter ? fmt(st.perimeter, 0) : '—'} m</strong><span>Perímetro</span></div>
-    <div class="metric-box"><strong>${fmt(st.minH)} a ${fmt(st.maxH)} m</strong><span>Cotas (desnível ${fmt(st.maxH - st.minH)} m)</span></div>
-    <div class="metric-box"><strong>${st.slopeMean != null ? fmt(st.slopeMean, 0) : '—'}% / ${st.slopeMax != null ? fmt(st.slopeMax, 0) : '—'}%</strong><span>Declividade média / máxima</span></div>`;
-  const rows = sitePack.buildings.map((b) => `<div class="cell"><span class="cell-t">${b.name}</span><span class="cell-v num">${fmt(polygonArea(b.ring), 0)} m²${b.height ? ` · ${fmt(b.height)} m` : ''}</span></div>`);
+    <div class="metric-box"><strong>${st.area ? fmtSitio(st.area, 0) : '—'} m²</strong><span>Área do lote</span></div>
+    <div class="metric-box"><strong>${st.perimeter ? fmtSitio(st.perimeter, 0) : '—'} m</strong><span>Perímetro</span></div>
+    <div class="metric-box"><strong>${fmtSitio(st.minH)} a ${fmtSitio(st.maxH)} m</strong><span>Cotas (desnível ${fmtSitio(st.maxH - st.minH)} m)</span></div>
+    <div class="metric-box"><strong>${st.slopeMean != null ? fmtSitio(st.slopeMean, 0) : '—'}% / ${st.slopeMax != null ? fmtSitio(st.slopeMax, 0) : '—'}%</strong><span>Declividade média / máxima</span></div>`;
+  const rows = sitePack.buildings.map((b) => `<div class="cell"><span class="cell-t">${b.name}</span><span class="cell-v num">${fmtSitio(polygonArea(b.ring), 0)} m²${b.height ? ` · ${fmtSitio(b.height)} m` : ''}</span></div>`);
   blds.hidden = rows.length === 0;
   blds.innerHTML = rows.join('');
 }
@@ -1460,9 +1460,9 @@ canvas.addEventListener('pointerup', (e) => {
     }
     const dy = hf(b.x, b.z) - hf(a.x, a.z);
     document.getElementById('site-measure-out').innerHTML = `
-      <div class="cell"><span class="cell-t">Distância no mapa</span><span class="cell-v num">${fmt(horiz, 2)} m</span></div>
-      <div class="cell"><span class="cell-t">Andando pelo terreno</span><span class="cell-v num">${fmt(surf, 2)} m</span></div>
-      <div class="cell"><span class="cell-t">Diferença de altura</span><span class="cell-v num">${dy >= 0 ? '+' : ''}${fmt(dy, 2)} m (${horiz > 0 ? fmt((Math.abs(dy) / horiz) * 100, 0) : 0}%)</span></div>`;
+      <div class="cell"><span class="cell-t">Distância no mapa</span><span class="cell-v num">${fmtSitio(horiz, 2)} m</span></div>
+      <div class="cell"><span class="cell-t">Andando pelo terreno</span><span class="cell-v num">${fmtSitio(surf, 2)} m</span></div>
+      <div class="cell"><span class="cell-t">Diferença de altura</span><span class="cell-v num">${dy >= 0 ? '+' : ''}${fmtSitio(dy, 2)} m (${horiz > 0 ? fmtSitio((Math.abs(dy) / horiz) * 100, 0) : 0}%)</span></div>`;
   }
 });
 
