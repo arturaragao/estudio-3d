@@ -174,6 +174,7 @@ export function sanitizePlan(raw) {
         d: r3(Math.min(30, Math.max(0.6, num(r.d, 3)))),
         wall: String(r.wall || 'neve'),
         floor: String(r.floor || 'wood-light'),
+        ...(r.externo ? { externo: true } : {}),
       };
     }),
     openings: (Array.isArray(raw.openings) ? raw.openings : []).slice(0, 120)

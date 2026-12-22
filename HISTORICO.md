@@ -56,5 +56,12 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Mais três móveis fiéis do 3D Builds no apê: `rack-nicho`, `mesa-toalha` e `cadeira-concha` (medidas estimadas pelo vídeo). Cadeiras a 0,62 m do centro da mesa, como no modelo.
 - `isTuckedChair` (geometry.js): cadeira encaixada sob a mesa de jantar não conta como colisão.
 
-## v0.8.1 (21/12/2026)
+## v0.9.0 (21/12/2026)
 - O projeto salvo no navegador guardava os blocos genéricos e escondia os móveis fiéis. `upgradeSavedFurniture` (`src/plan-presets.js`) troca os antigos ao abrir, mantendo posição, giro, cor e status mudados pela pessoa. Ao criar móvel fiel novo, incluir o antigo em `APTO_OLD_FURNITURE`.
+
+## v0.9.0 (22/12/2026): terreno real do sítio
+- `src/site-pack.js` (funções puras, testadas): lê o "pacote do sítio" (`terreno.json`: grade UTM EPSG:31982, `mdt_cm`/`mds_cm` em base64 Int16 LE em cm, -32768 = sem dado, linhas de norte para sul; `orto` com extensão; `lote`; `construcoes`; `pontos`; `planta` com origem E/N e giro). Local: x = E − centro do lote, z = −(N − centro), y = cota − cota mínima do lote. Giro da planta: horário visto de cima; se `planta.convencao` disser "anti-horário", o valor é invertido.
+- `site-terrain.js`: sem pacote continua a encosta de exemplo; com pacote, malha real (até 250 × 250), foto aérea por UV da extensão (ImageBitmap com flipY), curvas de 1 m e 5 m (5 m pela cota absoluta), contorno do lote, construções extrudadas semitransparentes, pinos dos pontos e a planta assentada na cota da origem.
+- Modo Sítio: "Abrir pacote do sítio" (vários arquivos de uma vez), números do lote (área, perímetro, cotas, declividade média/máxima), lista de construções, "Medir no terreno" (2 toques: no mapa, andando pelo terreno, desnível e %), platô e corte/aterro na altura real; pacote guardado no IndexedDB (`estudio3d_sitio`), "Esquecer pacote".
+- Aba Planta: "Abrir planta de arquivo" (JSON no formato de PLAN_PRESETS). Cômodo com `externo: true` (garagem, varanda) só leva mureta de 1 m.
+- Teste local: `?pacote=pasta/relativa&ambiente=sitio` carrega o pacote do mesmo servidor sem salvar. Dados reais nunca entram no repositório.

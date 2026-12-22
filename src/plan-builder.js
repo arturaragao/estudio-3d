@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.8.1';
-import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.8.1';
-import { SIDE_KEYS, openingsOnSide, planBounds, roomEdges, wallPieces } from './floorplan.js?v=0.8.1';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.9.0';
+import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.9.0';
+import { SIDE_KEYS, openingsOnSide, planBounds, roomEdges, wallPieces } from './floorplan.js?v=0.9.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -78,7 +78,10 @@ export function buildPlan(plan) {
           : { x: edge.line + offX, z: mid, w: half, d: end - start };
       };
 
-      for (const p of wallPieces(plan, room, side)) {
+      for (const piece of wallPieces(plan, room, side)) {
+        // Área externa (garagem, varanda): só mureta de 1 m, sem parede cheia.
+        const p = room.externo ? { ...piece, y1: Math.min(piece.y1, 1.0) } : piece;
+        if (p.y1 <= p.y0) continue;
         const pos = place(p.start, p.end);
         box(group, pos.w, p.y1 - p.y0, pos.d, pos.x, (p.y0 + p.y1) / 2, pos.z, wallMat, {
           structural: true, isWall: true, roomId: room.id,

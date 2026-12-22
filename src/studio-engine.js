@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.8.1';
-import { buildPlan } from './plan-builder.js?v=0.8.1';
-import { snapRect } from './floorplan.js?v=0.8.1';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.8.1';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.8.1';
+import { buildDemoRoom } from './demo-room.js?v=0.9.0';
+import { buildPlan } from './plan-builder.js?v=0.9.0';
+import { snapRect } from './floorplan.js?v=0.9.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.9.0';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.9.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -20,9 +20,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.8.1';
-import { disposeCachedTextures } from './materials.js?v=0.8.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.8.1';
+} from './geometry.js?v=0.9.0';
+import { disposeCachedTextures } from './materials.js?v=0.9.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.9.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -425,19 +425,15 @@ export class StudioEngine {
     if (isSite) {
       this.transformControls.detach();
       if (!this.siteController) {
-        this.siteController = buildSiteTerrain(plateau);
-        this.siteGroup.add(this.siteController.root);
+        this._buildSite(plateau);
       } else if (plateau) {
         this.siteController.updatePlateau(plateau);
       }
-      this.camera.position.set(28, 22, 30);
-      this.controls.target.set(0, 3, 0);
-      this.sunLight.shadow.camera.left = -30;
-      this.sunLight.shadow.camera.right = 30;
-      this.sunLight.shadow.camera.top = 30;
-      this.sunLight.shadow.camera.bottom = -30;
-      this.sunLight.shadow.camera.updateProjectionMatrix();
+      this._frameSite();
     } else {
+      this.camera.far = 160;
+      this.camera.updateProjectionMatrix();
+      this.controls.maxDistance = 85;
       this.sunLight.shadow.camera.left = -8;
       this.sunLight.shadow.camera.right = 8;
       this.sunLight.shadow.camera.top = 8;
@@ -446,6 +442,86 @@ export class StudioEngine {
       this.setCameraMode(this.cameraMode);
     }
     this.controls.update();
+  }
+
+  /** Troca o terreno de exemplo pelo pacote do sítio (ou volta ao exemplo com pack = null). */
+  setSitePack(pack, extras = {}, plateau = null) {
+    this.sitePack = pack;
+    this.siteExtras = extras;
+    if (this.siteController) {
+      this.siteGroup.remove(this.siteController.root);
+      this.siteController.dispose?.();
+      this.siteController = null;
+    }
+    if (this.envMode === 'site') {
+      this._buildSite(plateau || { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 });
+      this._frameSite();
+      this.controls.update();
+    }
+  }
+
+  _buildSite(plateau) {
+    this.siteController = buildSiteTerrain(plateau, this.sitePack || null, this.siteExtras || {});
+    this.siteGroup.add(this.siteController.root);
+  }
+
+  _frameSite() {
+    const b = this.siteController?.bounds;
+    const span = b ? Math.max(b.maxX - b.minX, b.maxZ - b.minZ) : 60;
+    const r = Math.max(30, span * 0.55);
+    const top = b ? Math.max(3, (b.maxH || 0) * 0.5) : 3;
+    this.camera.position.set(r * 0.9, r * 0.75 + top, r);
+    this.camera.far = Math.max(this.camera.far, span * 6);
+    this.camera.updateProjectionMatrix();
+    this.controls.target.set(0, top, 0);
+    this.controls.maxDistance = Math.max(85, span * 2.2);
+    const half = Math.max(30, span / 2);
+    this.sunLight.shadow.camera.left = -half;
+    this.sunLight.shadow.camera.right = half;
+    this.sunLight.shadow.camera.top = half;
+    this.sunLight.shadow.camera.bottom = -half;
+    this.sunLight.shadow.camera.updateProjectionMatrix();
+  }
+
+  /** Ponto do terreno sob o ponteiro (coordenadas locais), ou null. */
+  terrainPointFromEvent(e) {
+    if (!this.siteController) return null;
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hit = this.raycaster.intersectObject(this.siteController.terrainMesh, false)[0];
+    return hit ? hit.point.clone() : null;
+  }
+
+  /** Marca pontos e a linha da medição no terreno; pts vazio limpa. */
+  setSiteMeasure(pts) {
+    if (!this._siteMeasure) {
+      this._siteMeasure = new THREE.Group();
+      this.siteGroup.add(this._siteMeasure);
+    }
+    const g = this._siteMeasure;
+    while (g.children.length) {
+      const c = g.children.pop();
+      c.geometry?.dispose?.();
+      c.material?.dispose?.();
+    }
+    if (!pts?.length || !this.siteController) return;
+    const hf = this.siteController.heightFn;
+    for (const p of pts) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd9534f }));
+      m.position.set(p.x, hf(p.x, p.z) + 0.35, p.z);
+      g.add(m);
+    }
+    if (pts.length === 2) {
+      const [a, b] = pts;
+      const line = [];
+      const n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5));
+      for (let i = 0; i <= n; i++) {
+        const x = a.x + ((b.x - a.x) * i) / n;
+        const z = a.z + ((b.z - a.z) * i) / n;
+        line.push(new THREE.Vector3(x, hf(x, z) + 0.3, z));
+      }
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({ color: 0xd9534f })));
+    }
   }
 
   updateSitePlateau(plateau) {

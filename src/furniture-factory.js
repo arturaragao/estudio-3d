@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { REAL_MODELS } from './geometry.js?v=0.8.1';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.8.1';
+import { REAL_MODELS } from './geometry.js?v=0.9.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.9.0';
 
 const realCache = new Map();
 /** Modelo fiel (.glb do 3D Builds) no lugar do bloco genérico, que fica só até carregar ou se falhar. */

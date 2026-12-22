@@ -8,8 +8,8 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.8.1">
-  <link rel="stylesheet" href="styles.css?v=0.8.1">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.9.0">
+  <link rel="stylesheet" href="styles.css?v=0.9.0">
   <script type="importmap">
   {
     "imports": {
@@ -25,7 +25,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.8.1')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.9.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -238,6 +238,10 @@
           </div>
         </div>
         <p id="plan-empty" class="t-foot plan-note">Escolha "Apto 2 quartos" para editar cômodos, portas e janelas.</p>
+        <div class="stack" style="gap:var(--s2)">
+          <button id="btn-open-plan" class="btn sm plain" type="button">Abrir planta de arquivo (.json, fica só neste aparelho)</button>
+          <input id="plan-file-input" type="file" accept=".json,application/json" hidden>
+        </div>
         <div id="plan-editor" hidden>
           <p id="plan-note" class="t-foot plan-note"></p>
           <div id="room-card" class="group" hidden>
@@ -393,6 +397,24 @@
         </div>
 
         <div id="site-plateau-view" class="stack" style="display:none">
+          <div class="group-h">Terreno real</div>
+          <div class="group">
+            <div class="cell">
+              <div class="cell-t">
+                <div>Pacote do sítio</div>
+                <small id="site-pack-label">Terreno de exemplo. Abra a pasta do pacote (terreno.json, orto.jpg e casa.json); os arquivos ficam só neste aparelho.</small>
+              </div>
+            </div>
+            <div class="stack" style="padding:0 var(--s3) var(--s3);gap:var(--s2)">
+              <button id="btn-site-pack" class="btn sm wide" type="button">Abrir pacote do sítio</button>
+              <input id="site-pack-input" type="file" multiple accept=".json,.jpg,.jpeg,.png,application/json,image/*" hidden>
+              <button id="btn-site-measure" class="btn sm wide" type="button" aria-pressed="false" disabled>Medir no terreno</button>
+              <button id="btn-site-forget" class="btn sm plain" type="button" hidden>Esquecer pacote</button>
+            </div>
+          </div>
+          <div id="site-measure-out" class="group" hidden></div>
+          <div id="site-stats" class="metric-pair" hidden></div>
+          <div id="site-buildings" class="group" hidden></div>
           <div class="group-h">Platô e Terraplanagem</div>
           <div class="metric-pair" id="cutfill-cards"></div>
           <div class="group">
@@ -504,7 +526,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.8.1"></script>
-  <script type="module" src="src/app.js?v=0.8.1"></script>
+  <script src="vendor/kit-ui.js?v=0.9.0"></script>
+  <script type="module" src="src/app.js?v=0.9.0"></script>
 </body>
 </html>

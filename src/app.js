@@ -8,10 +8,12 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.8.1';
-import { StudioEngine } from './studio-engine.js?v=0.8.1';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.8.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.8.1';
+} from './geometry.js?v=0.9.0';
+import { StudioEngine } from './studio-engine.js?v=0.9.0';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.9.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.9.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.9.0';
+import { buildPlan } from './plan-builder.js?v=0.9.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -50,6 +52,7 @@ let currentTab = 'explore';
 let measureMode = 'line';
 let sunOpen = false;
 let envMode = 'house';
+let sitePack = null; // pacote do sítio (terreno real), só no aparelho
 let cityKey = 'blumenau';
 let sunMonth = 6;
 let sunHour = 10;
@@ -188,6 +191,9 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
       switchTab('explore');
     }
     engine.setEnvironmentMode(envMode, plateau);
+    document.getElementById('btn-site-measure').disabled = !isSite;
+    if (isSite) fitPlateauRanges();
+    else setSiteMeasure(false);
     refreshCutFill();
   });
 });
@@ -1220,7 +1226,9 @@ function renderReformPanel() {
 
 // ---------- SÍTIO & PLATÔ ----------
 function refreshCutFill() {
-  const res = computeCutFillVolume(plateau);
+  const res = sitePack
+    ? computeCutFillVolume(plateau, (x, z) => heightAtLocal(sitePack, x, z))
+    : computeCutFillVolume(plateau);
   document.getElementById('plat-elev-val').textContent = `${plateau.elevation.toFixed(1)} m`;
   document.getElementById('plat-w-val').textContent = `${plateau.w} m`;
   document.getElementById('plat-d-val').textContent = `${plateau.d} m`;
@@ -1266,6 +1274,252 @@ for (const [id, key] of [
     pushHistorySnapshot();
   });
 }
+
+// ---------- PACOTE DO SÍTIO (terreno real, só no aparelho) ----------
+let siteMeasureOn = false;
+let siteMeasurePts = [];
+const SITE_DB = 'estudio3d_sitio';
+const fmt = (v, d = 1) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function siteDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(SITE_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('arquivos');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function siteDbPut(value) {
+  const db = await siteDb();
+  await new Promise((res, rej) => {
+    const tx = db.transaction('arquivos', 'readwrite');
+    if (value) tx.objectStore('arquivos').put(value, 'pacote');
+    else tx.objectStore('arquivos').delete('pacote');
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+  db.close();
+}
+async function siteDbGet() {
+  const db = await siteDb();
+  const v = await new Promise((res, rej) => {
+    const r = db.transaction('arquivos').objectStore('arquivos').get('pacote');
+    r.onsuccess = () => res(r.result || null);
+    r.onerror = () => rej(r.error);
+  });
+  db.close();
+  return v;
+}
+
+/** files: { terreno: texto, orto: Blob|null, planta: texto|null } */
+async function applySiteFiles(files, { save = true } = {}) {
+  const pack = parsePack(files.terreno);
+  let orthoImage = null;
+  if (files.orto && pack.ortho) {
+    try {
+      orthoImage = await createImageBitmap(files.orto, { imageOrientation: 'flipY' });
+    } catch {
+      orthoImage = null;
+    }
+  }
+  let planObject = null;
+  let planInfo = null;
+  const planRaw = files.planta ? JSON.parse(files.planta) : pack.plan?.inline;
+  if (planRaw && pack.plan) {
+    const plan = sanitizePlan(planRaw);
+    planObject = buildPlan(plan).root;
+    planInfo = plan;
+  }
+  sitePack = pack;
+  engine.setSitePack(pack, { orthoImage, planObject }, plateau);
+  if (save) await siteDbPut(files);
+  renderSitePanel(planInfo, Boolean(orthoImage));
+  fitPlateauRanges();
+  refreshCutFill();
+}
+
+function renderSitePanel(planInfo = null, hasOrtho = false) {
+  const label = document.getElementById('site-pack-label');
+  const stats = document.getElementById('site-stats');
+  const blds = document.getElementById('site-buildings');
+  document.getElementById('btn-site-forget').hidden = !sitePack;
+  document.getElementById('btn-site-measure').disabled = !engine.siteController && !sitePack;
+  if (!sitePack) {
+    label.textContent = 'Terreno de exemplo. Abra a pasta do pacote (terreno.json, orto.jpg e casa.json); os arquivos ficam só neste aparelho.';
+    stats.hidden = true;
+    blds.hidden = true;
+    return;
+  }
+  const st = lotStats(sitePack);
+  label.textContent = `${sitePack.cols} × ${sitePack.rows} m de relevo${hasOrtho ? ', com foto aérea' : ''}${planInfo ? `, com a planta "${planInfo.name}"` : ''}.${sitePack.source ? ` ${sitePack.source}` : ''}`;
+  stats.hidden = false;
+  stats.innerHTML = `
+    <div class="metric-box"><strong>${st.area ? fmt(st.area, 0) : '—'} m²</strong><span>Área do lote</span></div>
+    <div class="metric-box"><strong>${st.perimeter ? fmt(st.perimeter, 0) : '—'} m</strong><span>Perímetro</span></div>
+    <div class="metric-box"><strong>${fmt(st.minH)} a ${fmt(st.maxH)} m</strong><span>Cotas (desnível ${fmt(st.maxH - st.minH)} m)</span></div>
+    <div class="metric-box"><strong>${st.slopeMean != null ? fmt(st.slopeMean, 0) : '—'}% / ${st.slopeMax != null ? fmt(st.slopeMax, 0) : '—'}%</strong><span>Declividade média / máxima</span></div>`;
+  const rows = sitePack.buildings.map((b) => `<div class="cell"><span class="cell-t">${b.name}</span><span class="cell-v num">${fmt(polygonArea(b.ring), 0)} m²${b.height ? ` · ${fmt(b.height)} m` : ''}</span></div>`);
+  blds.hidden = rows.length === 0;
+  blds.innerHTML = rows.join('');
+}
+
+function fitPlateauRanges() {
+  const b = engine.siteController?.bounds;
+  if (!b) return;
+  const lim = (id, min, max, step) => {
+    const el = document.getElementById(id);
+    el.min = String(min);
+    el.max = String(max);
+    if (step) el.step = String(step);
+  };
+  const hx = Math.floor(Math.min(-b.minX, b.maxX));
+  const hz = Math.floor(Math.min(-b.minZ, b.maxZ));
+  lim('plat-x', -hx, hx);
+  lim('plat-z', -hz, hz);
+  lim('plat-w', 4, sitePack ? 60 : 28);
+  lim('plat-d', 4, sitePack ? 60 : 28);
+  lim('plat-elev', Math.floor(b.minH), Math.ceil(b.maxH), 0.1);
+  plateau.x = Math.max(-hx, Math.min(hx, plateau.x));
+  plateau.z = Math.max(-hz, Math.min(hz, plateau.z));
+  plateau.elevation = Math.max(Math.floor(b.minH), Math.min(Math.ceil(b.maxH), plateau.elevation));
+  for (const [id, key] of [['plat-x', 'x'], ['plat-z', 'z'], ['plat-elev', 'elevation'], ['plat-w', 'w'], ['plat-d', 'd']]) {
+    document.getElementById(id).value = String(plateau[key]);
+  }
+}
+
+async function readSiteFiles(fileList) {
+  const files = [...fileList];
+  const texts = await Promise.all(files.filter((f) => /\.json$/i.test(f.name)).map(async (f) => ({ f, t: await f.text() })));
+  const terreno = texts.find((x) => /"mdt_cm"/.test(x.t));
+  if (!terreno) throw new Error('Não achei o terreno.json entre os arquivos.');
+  const meta = JSON.parse(terreno.t);
+  const want = (name) => (name ? files.find((f) => f.name === name) : null);
+  const orto = want(meta.orto?.arquivo) || files.find((f) => /^image\//.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)) || null;
+  const plantaTxt = texts.find((x) => x !== terreno && (x.f.name === meta.planta?.arquivo || /"rooms"/.test(x.t)));
+  return { terreno: terreno.t, orto, planta: plantaTxt ? plantaTxt.t : null };
+}
+
+document.getElementById('btn-site-pack').addEventListener('click', () => document.getElementById('site-pack-input').click());
+document.getElementById('site-pack-input').addEventListener('change', async (e) => {
+  try {
+    await applySiteFiles(await readSiteFiles(e.target.files));
+    window.kitui?.toast('Terreno real carregado (só neste aparelho)');
+  } catch (err) {
+    window.kitui?.toast(err.message || 'Não deu para abrir o pacote');
+    registrarErro('pacote do sítio', err);
+  }
+  e.target.value = '';
+});
+document.getElementById('btn-site-forget').addEventListener('click', async () => {
+  sitePack = null;
+  engine.setSitePack(null, {}, plateau);
+  await siteDbPut(null).catch(() => {});
+  setSiteMeasure(false);
+  renderSitePanel();
+  fitPlateauRanges();
+  refreshCutFill();
+  window.kitui?.toast('Pacote esquecido; voltou o terreno de exemplo');
+});
+
+function setSiteMeasure(on) {
+  siteMeasureOn = on;
+  siteMeasurePts = [];
+  engine.setSiteMeasure([]);
+  const btn = document.getElementById('btn-site-measure');
+  btn.setAttribute('aria-pressed', String(on));
+  btn.textContent = on ? 'Parar de medir' : 'Medir no terreno';
+  const out = document.getElementById('site-measure-out');
+  out.hidden = !on;
+  out.innerHTML = on ? '<div class="cell"><span class="cell-t">Toque em dois pontos do terreno.</span></div>' : '';
+}
+document.getElementById('btn-site-measure').addEventListener('click', () => setSiteMeasure(!siteMeasureOn));
+
+let siteDown = null;
+canvas.addEventListener('pointerdown', (e) => { siteDown = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!siteMeasureOn || envMode !== 'site' || !siteDown) return;
+  if (Math.hypot(e.clientX - siteDown.x, e.clientY - siteDown.y) > 6) return; // foi arraste da câmera
+  const p = engine.terrainPointFromEvent(e);
+  if (!p) return;
+  if (siteMeasurePts.length >= 2) siteMeasurePts = [];
+  siteMeasurePts.push({ x: p.x, z: p.z });
+  engine.setSiteMeasure(siteMeasurePts);
+  if (siteMeasurePts.length === 2) {
+    const hf = engine.siteController.heightFn;
+    const [a, b] = siteMeasurePts;
+    const horiz = Math.hypot(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.ceil(horiz / 0.5));
+    let surf = 0;
+    let prev = [a.x, hf(a.x, a.z), a.z];
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n;
+      const z = a.z + ((b.z - a.z) * i) / n;
+      const cur = [x, hf(x, z), z];
+      surf += Math.hypot(cur[0] - prev[0], cur[1] - prev[1], cur[2] - prev[2]);
+      prev = cur;
+    }
+    const dy = hf(b.x, b.z) - hf(a.x, a.z);
+    document.getElementById('site-measure-out').innerHTML = `
+      <div class="cell"><span class="cell-t">Distância no mapa</span><span class="cell-v num">${fmt(horiz, 2)} m</span></div>
+      <div class="cell"><span class="cell-t">Andando pelo terreno</span><span class="cell-v num">${fmt(surf, 2)} m</span></div>
+      <div class="cell"><span class="cell-t">Diferença de altura</span><span class="cell-v num">${dy >= 0 ? '+' : ''}${fmt(dy, 2)} m (${horiz > 0 ? fmt((Math.abs(dy) / horiz) * 100, 0) : 0}%)</span></div>`;
+  }
+});
+
+// ---------- ABRIR PLANTA DE ARQUIVO (casa) ----------
+document.getElementById('btn-open-plan').addEventListener('click', () => document.getElementById('plan-file-input').click());
+document.getElementById('plan-file-input').addEventListener('change', async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const plan = sanitizePlan(JSON.parse(await f.text()));
+    currentPlan = plan;
+    selectedRoomId = null;
+    engine.suppressStateChange = true;
+    try {
+      engine.loadPlan(currentPlan, { clearAll: true });
+    } finally {
+      engine.suppressStateChange = false;
+    }
+    sceneName = currentPlan.name;
+    sceneTitleEl.textContent = sceneName;
+    updatePlanUI();
+    refreshAllPanels();
+    pushHistorySnapshot();
+    saveToLocal();
+    window.kitui?.toast(`Planta aberta: ${currentPlan.name}`);
+  } catch (err) {
+    window.kitui?.toast(err.message || 'Arquivo de planta inválido');
+  }
+});
+
+// Teste local: ?pacote=pasta/relativa carrega o pacote do mesmo servidor (sem salvar). No GitHub Pages não há pacote.
+const pacoteParam = new URLSearchParams(location.search).get('pacote');
+const pacoteDir = pacoteParam && /^[\w./-]+$/.test(pacoteParam) && !pacoteParam.includes('..') ? pacoteParam.replace(/\/?$/, '/') : null;
+(pacoteDir
+  ? (async () => {
+    const terreno = await (await fetch(`${pacoteDir}terreno.json`)).text();
+    const meta = JSON.parse(terreno);
+    const get = async (name) => {
+      if (!name) return null;
+      const r = await fetch(`${pacoteDir}${name}`);
+      return r.ok ? r : null;
+    };
+    const orto = await get(meta.orto?.arquivo);
+    const planta = await get(meta.planta?.arquivo);
+    await applySiteFiles({ terreno, orto: orto ? await orto.blob() : null, planta: planta ? await planta.text() : null }, { save: false });
+    return 'url';
+  })()
+  : siteDbGet()
+).then((saved) => {
+  if (saved === 'url') return null;
+  if (saved?.terreno) return applySiteFiles(saved, { save: false });
+  renderSitePanel();
+  return null;
+}).catch((err) => {
+  registrarErro('pacote do sítio', err);
+});
 
 // ---------- SIMULADOR SOLAR ----------
 function refreshSun() {
@@ -1503,6 +1757,9 @@ const passo = (onde, fn) => {
 passo('planta', () => {
   const planParam = params.get('planta');
   if (planParam && PLAN_PRESETS[planParam] && (!currentPlan || currentPlan.id !== planParam)) selectPlan(planParam);
+});
+passo('ambiente', () => {
+  if (params.get('ambiente') === 'sitio') document.querySelector('[data-env="site"]')?.click();
 });
 passo('aba', () => {
   const tabParam = params.get('aba');
