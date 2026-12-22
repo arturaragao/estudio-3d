@@ -8,10 +8,10 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.8.0';
-import { StudioEngine } from './studio-engine.js?v=0.8.0';
-import { PLAN_PENDING, PLAN_PRESETS } from './plan-presets.js?v=0.8.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.8.0';
+} from './geometry.js?v=0.8.1';
+import { StudioEngine } from './studio-engine.js?v=0.8.1';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.8.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.8.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -1418,7 +1418,7 @@ function applyLoadedProject(parsed) {
     engine.loadDemoRoom({ wallFinish, floorFinish });
   }
   updatePlanUI();
-  engine.importState(parsed);
+  engine.importState({ ...parsed, furniture: upgradeSavedFurniture(parsed.plan?.id, parsed.furniture) });
   refreshSplatPanel();
   buildFinishesUI();
   refreshAllPanels();

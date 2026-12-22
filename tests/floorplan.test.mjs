@@ -4,7 +4,7 @@ import {
   addOpening, adjacentRooms, findOverlaps, openingsOfRoom, openingsOnSide, planArea, planBounds,
   removeOpening, resizeRoom, roomArea, sanitizePlan, setRoomRect, snapRect, suggestNewRoom, wallPieces, wallSpans,
 } from '../src/floorplan.js';
-import { PLAN_PENDING, PLAN_PRESETS } from '../src/plan-presets.js';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from '../src/plan-presets.js';
 
 const apto = () => sanitizePlan(structuredClone(PLAN_PRESETS['apto-2q']));
 const interior = (p, id) => {
@@ -112,4 +112,20 @@ test('luminárias do apê passam pela limpeza e acompanham o cômodo movido', ()
   const next = setRoomRect(p, 'sacada', { ...s, x: s.x + 1 });
   assert.equal(next.lights.find((l) => l.room === 'sacada').x, 9.0);
   assert.equal(sanitizePlan({ rooms: [{ id: 'a' }], lights: [{ kind: 'lustre' }] }).lights.length, 0);
+});
+
+test('projeto salvo antigo recebe os móveis fiéis sem perder o que foi mudado', () => {
+  const antigo = [
+    { id: 'a', name: 'Sofá retrátil', kind: 'sofa-3', width: 2.2, depth: 0.95, height: 0.9, x: 9.125, z: 4.85, rotY: -1.571, color: '#b9c9d8', status: 'keep' },
+    { id: 'b', name: 'Rack branco', kind: 'rack', width: 2, depth: 0.4, height: 0.4, x: 7.5, z: 4.5, rotY: 1.571, color: '#123456', status: 'remove' },
+    { id: 'c', name: 'Cadeira de jantar', kind: 'cadeira', width: 0.54, depth: 0.54, height: 0.8, x: 8.25, z: 3.68, rotY: 3.142, color: '#e8dfcf', status: 'keep' },
+    { id: 'd', name: 'Cadeira', kind: 'cadeira', width: 0.46, depth: 0.5, height: 0.84, x: 1, z: 5, rotY: 0, color: '#9ab0bf', status: 'build' },
+  ];
+  const novo = upgradeSavedFurniture('apto-2q', antigo);
+  assert.deepEqual(novo.map((f) => f.kind), ['sofa-capa', 'rack-nicho', 'cadeira-concha', 'cadeira']);
+  assert.deepEqual([novo[1].x, novo[1].z, novo[1].color, novo[1].status, novo[1].id], [7.5, 4.5, '#123456', 'remove', 'b']);
+  assert.deepEqual([novo[2].x, novo[2].z], [8.25, 3.62]);
+  assert.deepEqual(novo[3], antigo[3]);
+  assert.deepEqual(upgradeSavedFurniture('apto-2q', novo), novo);
+  assert.equal(upgradeSavedFurniture(undefined, antigo), antigo);
 });

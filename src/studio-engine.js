@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.8.0';
-import { buildPlan } from './plan-builder.js?v=0.8.0';
-import { snapRect } from './floorplan.js?v=0.8.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.8.0';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.8.0';
+import { buildDemoRoom } from './demo-room.js?v=0.8.1';
+import { buildPlan } from './plan-builder.js?v=0.8.1';
+import { snapRect } from './floorplan.js?v=0.8.1';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.8.1';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.8.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -20,9 +20,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.8.0';
-import { disposeCachedTextures } from './materials.js?v=0.8.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.8.0';
+} from './geometry.js?v=0.8.1';
+import { disposeCachedTextures } from './materials.js?v=0.8.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.8.1';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -540,7 +540,9 @@ export class StudioEngine {
         wg.group.visible = true;
       });
     } else {
-      this.camera.position.set(fit.cx + fit.size * 0.885, fit.size * 0.73, fit.cz + fit.size);
+      // Planta de vários cômodos: vista mais alta e de lado, para as paredes não esconderem os móveis.
+      if (this.planData) this.camera.position.set(fit.cx + fit.size * 0.85, fit.size * 1.05, fit.cz + fit.size * 0.3);
+      else this.camera.position.set(fit.cx + fit.size * 0.885, fit.size * 0.73, fit.cz + fit.size);
       this.controls.target.set(fit.cx, 0.85, fit.cz);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     }

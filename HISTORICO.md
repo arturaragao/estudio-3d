@@ -55,3 +55,6 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 ## v0.8.0 (21/12/2026)
 - Mais três móveis fiéis do 3D Builds no apê: `rack-nicho`, `mesa-toalha` e `cadeira-concha` (medidas estimadas pelo vídeo). Cadeiras a 0,62 m do centro da mesa, como no modelo.
 - `isTuckedChair` (geometry.js): cadeira encaixada sob a mesa de jantar não conta como colisão.
+
+## v0.8.1 (21/12/2026)
+- O projeto salvo no navegador guardava os blocos genéricos e escondia os móveis fiéis. `upgradeSavedFurniture` (`src/plan-presets.js`) troca os antigos ao abrir, mantendo posição, giro, cor e status mudados pela pessoa. Ao criar móvel fiel novo, incluir o antigo em `APTO_OLD_FURNITURE`.

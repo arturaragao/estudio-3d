@@ -119,6 +119,52 @@ export const PLAN_PRESETS = {
   },
 };
 
+/** Móveis de fábrica das versões anteriores à 0.8.0 que ganharam modelo fiel ou mudaram de lugar no apê. */
+const APTO_OLD_FURNITURE = [
+  { name: 'Mesa de jantar', kind: 'mesa-6', color: '#d8c7ad', at: [[7.9, 3.0]] },
+  { name: 'Cadeira de jantar', kind: 'cadeira', color: '#e8dfcf', at: [[7.55, 2.32], [8.25, 2.32], [7.55, 3.68], [8.25, 3.68]] },
+  { name: 'Sofá retrátil', kind: 'sofa-3', color: '#b9c9d8', at: [[9.125, 4.92], [9.125, 4.85]], to: 'Sofá com capa e manta' },
+  { name: 'Rack branco', kind: 'rack', color: '#f1f0ec', at: [[6.72, 5.0]] },
+  { name: 'Rack branco', kind: 'escrivaninha', color: '#f1f0ec', at: [[6.72, 5.05]] },
+  { name: 'Mesa lateral', kind: 'mesa-centro', color: '#a07c5b', at: [[9.38, 3.6]] },
+  { name: 'Árvore de Natal', kind: 'arvore-natal', color: '#ecd174', at: [[9.38, 3.6]] },
+  { name: 'Arranhador dos gatos', kind: 'box', color: '#7d7f82', at: [[9.35, 2.33]] },
+];
+
+/** Esboço das versões até a 0.5.2: se ninguém mexeu nele, o apê mobiliado inteiro entra no lugar. */
+const APTO_SKETCH = {
+  'Sofá retrátil': [9.1, 4.95], 'Rack branco': [6.72, 5.05], 'Mesa de jantar': [7.9, 3.0],
+  'Cama casal': [1.9, 5.3], 'Guarda-roupa': [1.5, 3.45], Escrivaninha: [5.0, 6.9],
+};
+
+/**
+ * Projeto salvo antes dos móveis fiéis: troca os blocos genéricos do apê pelos modelos novos.
+ * Mantém posição, giro, cor e status que a pessoa tenha mudado; o resto da lista não é tocado.
+ */
+export function upgradeSavedFurniture(planId, furniture) {
+  const preset = planId === 'apto-2q' ? PLAN_PRESETS[planId].furniture : null;
+  if (!preset) return furniture;
+  const untouchedSketch = furniture.length === 6 && furniture.every((f) => {
+    const at = APTO_SKETCH[f.name];
+    return at && Math.abs(f.x - at[0]) < 0.02 && Math.abs(f.z - at[1]) < 0.02;
+  });
+  if (untouchedSketch) return preset.map((f) => ({ ...f }));
+  return furniture.map((f) => {
+    const old = APTO_OLD_FURNITURE.find((o) => o.name === f.name && o.kind === f.kind);
+    if (!old || f.isCustomGlb) return f;
+    const targets = preset.filter((p) => p.name === (old.to || old.name));
+    if (targets.length === 0) return f;
+    const slot = old.at.findIndex(([x, z]) => Math.abs(f.x - x) < 0.02 && Math.abs(f.z - z) < 0.02);
+    const target = targets[Math.min(Math.max(slot, 0), targets.length - 1)];
+    const { name, kind, width, depth, height } = target;
+    return {
+      ...f, name, kind, width, depth, height,
+      ...(slot >= 0 ? { x: target.x, z: target.z } : {}),
+      color: String(f.color).toLowerCase() === old.color ? target.color : f.color,
+    };
+  });
+}
+
 /** Medidas que a foto da planta não deixou fechar; conferir com trena. */
 export const PLAN_PENDING = {
   'apto-2q': [
