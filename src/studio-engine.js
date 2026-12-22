@@ -421,6 +421,7 @@ export class StudioEngine {
     this.measureGroup.visible = !isSite;
     this.grid.visible = !isSite && this.gridVisible;
     this.siteGroup.visible = isSite;
+    this.scene.fog = null;
 
     if (isSite) {
       this.transformControls.detach();
@@ -438,7 +439,10 @@ export class StudioEngine {
       this.sunLight.shadow.camera.right = 8;
       this.sunLight.shadow.camera.top = 8;
       this.sunLight.shadow.camera.bottom = -8;
+      this.sunLight.shadow.camera.far = 45;
+      this.sunLight.shadow.normalBias = 0;
       this.sunLight.shadow.camera.updateProjectionMatrix();
+      if (this._sunArgs) this.updateSun(...this._sunArgs);
       this.setCameraMode(this.cameraMode);
     }
     this.controls.update();
@@ -463,6 +467,7 @@ export class StudioEngine {
   _buildSite(plateau) {
     this.siteController = buildSiteTerrain(plateau, this.sitePack || null, this.siteExtras || {});
     this.siteGroup.add(this.siteController.root);
+    this.onSiteBuilt?.(this.siteController);
   }
 
   _frameSite() {
@@ -481,7 +486,18 @@ export class StudioEngine {
     this.sunLight.shadow.camera.right = half;
     this.sunLight.shadow.camera.top = half;
     this.sunLight.shadow.camera.bottom = -half;
+    // Sol longe o bastante para a sombra cobrir o terreno todo; mapa maior para as árvores não virarem borrão.
+    this._siteSunDist = Math.max(36, span * 0.8);
+    this.sunLight.shadow.camera.far = this._siteSunDist * 2.5 + (b ? b.maxH - b.minH : 0);
+    this.sunLight.shadow.normalBias = 0.04;
+    if (this.sunLight.shadow.mapSize.x !== 2048) {
+      this.sunLight.shadow.mapSize.set(2048, 2048);
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+    }
     this.sunLight.shadow.camera.updateProjectionMatrix();
+    this.scene.fog = this.siteController?.fog || null;
+    if (this._sunArgs) this.updateSun(...this._sunArgs);
   }
 
   /** Ponto do terreno sob o ponteiro (coordenadas locais), ou null. */
@@ -1567,7 +1583,8 @@ export class StudioEngine {
   updateSun(cityKey, month, hour) {
     const city = CITIES[cityKey] || CITIES.blumenau;
     const sun = computeSunPosition(city.lat, city.lon, month, hour);
-    const dist = this.envMode === 'site' ? 36 : 14;
+    this._sunArgs = [cityKey, month, hour];
+    const dist = this.envMode === 'site' ? this._siteSunDist || 36 : 14;
     const c = this.envMode === 'site' ? new THREE.Vector3() : this.sunCenter;
     this.sunLight.position.set(
       c.x + sun.direction.x * dist,

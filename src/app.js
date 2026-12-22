@@ -15,6 +15,8 @@ import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, 
 import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.10.1';
 import { buildPlan } from './plan-builder.js?v=0.10.1';
 import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, prepararLogin, quandoFoi } from './nuvem.js?v=0.10.1';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.10.1';
+import { criarEditorSitio } from './site-editor.js?v=0.10.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -1321,7 +1323,40 @@ async function siteDbGet() {
   return v;
 }
 
-/** files: { terreno: texto, orto: Blob|null, planta: texto|null } */
+// ---------- PAISAGISMO: camadas do sítio (src/site-layers.js, site-paisagem.js, site-editor.js) ----------
+// Ficam no projeto da nuvem como camadas.json (sobem 3 s depois da última edição); o IndexedDB guarda a cópia offline.
+let camadasTimer = null;
+let chaveCamadas; // camadas.json aplicado por último; o mesmo texto não zera o desfazer
+const editorSitio = criarEditorSitio({
+  engine,
+  canvas,
+  avisar: (m) => window.kitui?.toast(m),
+  registrarErro,
+  aoAtivar: () => setSiteMeasure(false),
+  aoMudar: (_camadas, texto) => {
+    if (!siteFiles) return;
+    siteFiles.camadas = texto;
+    chaveCamadas = texto;
+    editorSitio.setOrigem(NOME_CAMADAS);
+    clearTimeout(camadasTimer);
+    camadasTimer = setTimeout(() => siteDbPut(siteFiles).catch((err) => registrarErro('camadas do sítio', err)), 1000);
+    agendarSubida({ [NOME_CAMADAS]: texto });
+  },
+});
+engine.onSiteBuilt = () => editorSitio.terrenoRefeito();
+
+function aplicarCamadas(files, pack) {
+  const chave = files.camadas ?? null;
+  const { camadas, origem, erro } = camadasIniciais({ camadasTexto: files.camadas, terrenoMeta: files.terreno });
+  if (erro) {
+    registrarErro('camadas do sítio', erro);
+    window.kitui?.toast('O camadas.json está com defeito; mostrei as camadas do terreno');
+  }
+  editorSitio.definir(camadas, pack, { origem, reiniciar: chave !== chaveCamadas });
+  chaveCamadas = chave;
+}
+
+/** files: { terreno: texto, orto: Blob|null, planta: texto|null, camadas: texto|null } */
 async function applySiteFiles(files, { save = true } = {}) {
   const pack = parsePack(files.terreno);
   let orthoImage = null;
@@ -1346,6 +1381,7 @@ async function applySiteFiles(files, { save = true } = {}) {
   plantaSitioSuja = false;
   plantaSitioUltimo = null;
   engine.setSitePack(pack, { orthoImage, planObject }, plateau);
+  aplicarCamadas(files, pack);
   if (save) await siteDbPut(files);
   renderSitePanel(planInfo, Boolean(orthoImage));
   fitPlateauRanges();
@@ -1417,7 +1453,8 @@ async function readSiteFiles(fileList) {
   const want = (name) => (name ? files.find((f) => f.name === name) : null);
   const orto = want(meta.orto?.arquivo) || files.find((f) => /^image\//.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)) || null;
   const plantaTxt = texts.find((x) => x !== terreno && (x.f.name === meta.planta?.arquivo || /"rooms"/.test(x.t)));
-  return { terreno: terreno.t, orto, planta: plantaTxt ? plantaTxt.t : null };
+  const camadasTxt = texts.find((x) => x.f.name === NOME_CAMADAS);
+  return { terreno: terreno.t, orto, planta: plantaTxt ? plantaTxt.t : null, camadas: camadasTxt ? camadasTxt.t : null };
 }
 
 document.getElementById('btn-site-pack').addEventListener('click', () => document.getElementById('site-pack-input').click());
@@ -1426,7 +1463,7 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
     const files = await readSiteFiles(e.target.files);
     await applySiteFiles(files);
     if (nuvem.sessao()) {
-      agendarSubida({ 'terreno.json': files.terreno, 'orto.jpg': files.orto, 'casa.json': files.planta });
+      agendarSubida({ 'terreno.json': files.terreno, 'orto.jpg': files.orto, 'casa.json': files.planta, [NOME_CAMADAS]: files.camadas });
       window.kitui?.toast('Terreno real carregado; salvando na sua conta');
     } else {
       window.kitui?.toast('Terreno real carregado (só neste aparelho; entre com o Google para salvar na conta)');
@@ -1442,6 +1479,8 @@ document.getElementById('btn-site-forget').addEventListener('click', async () =>
   siteFiles = null;
   sitePlanId = null;
   engine.setSitePack(null, {}, plateau);
+  editorSitio.definir(null, null);
+  chaveCamadas = undefined;
   await siteDbPut(null).catch(() => {});
   setSiteMeasure(false);
   renderSitePanel();
@@ -1451,6 +1490,7 @@ document.getElementById('btn-site-forget').addEventListener('click', async () =>
 });
 
 function setSiteMeasure(on) {
+  if (on && editorSitio.editando()) editorSitio.desativar();
   siteMeasureOn = on;
   siteMeasurePts = [];
   engine.setSiteMeasure([]);
@@ -1580,7 +1620,8 @@ const carregamentoLocal = (pacoteDir
     };
     const orto = await get(meta.orto?.arquivo);
     const planta = await get(meta.planta?.arquivo);
-    await applySiteFiles({ terreno, orto: orto ? await orto.blob() : null, planta: planta ? await planta.text() : null }, { save: false });
+    const camadas = await get(NOME_CAMADAS).catch(() => null);
+    await applySiteFiles({ terreno, orto: orto ? await orto.blob() : null, planta: planta ? await planta.text() : null, camadas: camadas ? await camadas.text() : null }, { save: false });
     return 'url';
   })()
   : siteDbGet()
@@ -1680,7 +1721,9 @@ async function abrirProjetoNuvem(p) {
   const atual = siteFiles?.nuvem?.projeto === p.id ? siteFiles : null;
   const shas = { ...(atual?.nuvem?.shas || {}) };
   const shaRemoto = (nome) => p.arquivos.find((a) => a.nome === nome)?.sha || '';
-  const files = { terreno: atual?.terreno ?? null, orto: atual?.orto ?? null, planta: atual?.planta ?? null };
+  // Camadas feitas num pacote só do aparelho (nunca subiu) vão junto para o projeto da conta.
+  const camadasLocais = atual ? atual.camadas ?? null : (siteFiles && !siteFiles.nuvem ? siteFiles.camadas ?? null : null);
+  const files = { terreno: atual?.terreno ?? null, orto: atual?.orto ?? null, planta: atual?.planta ?? null, camadas: camadasLocais };
   let nomes = arquivosDoSitio(p.arquivos);
   if (!nomes.terreno) throw new Error('Este projeto não tem terreno.json');
   let mudou = !atual;
@@ -1703,10 +1746,34 @@ async function abrirProjetoNuvem(p) {
   }
   if (!nomes.orto && files.orto) { files.orto = null; mudou = true; }
   if (!nomes.planta && files.planta) { files.planta = null; mudou = true; }
+  let camadasNovas = false;
+  const shaCamadas = shaRemoto(NOME_CAMADAS);
+  const acaoCamadas = decidirCamadasNuvem({
+    temLocal: Boolean(files.camadas), shaLocal: shas[NOME_CAMADAS] || '', shaRemoto: shaCamadas, pendente: subidaPendente.has(NOME_CAMADAS),
+  });
+  if (acaoCamadas === 'baixar') {
+    files.camadas = await (await nuvem.baixar(p.id, NOME_CAMADAS)).blob.text();
+    shas[NOME_CAMADAS] = shaCamadas;
+    camadasNovas = true;
+  } else if (acaoCamadas === 'apagar') {
+    files.camadas = null;
+    delete shas[NOME_CAMADAS];
+    camadasNovas = true;
+  } else if (acaoCamadas === 'subir') {
+    agendarSubida({ [NOME_CAMADAS]: files.camadas });
+  }
   nuvemProjeto = p.id;
   nuvem.lembrarProjeto(p.id);
-  if (!mudou) return false;
+  if (!mudou && !camadasNovas) return false;
   files.nuvem = { projeto: p.id, shas };
+  if (!mudou && sitePack && siteFiles === atual) {
+    // Só as camadas mudaram (outro aparelho editou o paisagismo): troca sem refazer o terreno.
+    siteFiles = files;
+    aplicarCamadas(files, sitePack);
+    await siteDbPut(files);
+    renderSitePanel(...painelSitioArgs);
+    return true;
+  }
   await applySiteFiles(files); // também guarda no IndexedDB para abrir sem internet
   // A planta do sítio aberta no modo Casa veio mais nova de outro aparelho: troca para não sobrescrever.
   if (plantaNova && sitePlanId && currentPlan?.id === sitePlanId && envMode === 'house') {

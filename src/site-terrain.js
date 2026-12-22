@@ -7,7 +7,12 @@ import { heightAtLocal, planPointToLocal, toLocal } from './site-pack.js?v=0.10.
  * Sem pacote: encosta de exemplo de 60 × 60 m. Com o "pacote do sítio" (ver site-pack.js): a grade real,
  * a foto aérea por cima, o contorno do lote, as construções em volume, os pontos e a planta da casa.
  * extras: { orthoImage (HTMLImageElement/ImageBitmap), planObject (THREE.Object3D da planta) }
+ * Visual (v0.11): céu em cúpula, névoa (o motor aplica `fog` à cena no Modo Sítio), borda da grade em degradê,
+ * foto com leve ajuste de saturação/contraste e contorno do lote fino e tracejado (setLotVisible).
  */
+const SKY_TOP = '#9cc1e2';
+const SKY_HORIZON = '#e3ebf0';
+
 export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 }, pack = null, extras = {}) {
   const root = new THREE.Group();
   root.name = 'SitioTerreno';
@@ -82,6 +87,41 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
     terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide });
   }
   disposables.push(terrainMat);
+
+  // Céu, névoa e borda: a grade some em degradê na cor do horizonte, sem corte seco.
+  const span = Math.max(sizeX, sizeZ);
+  const horizonte = new THREE.Color(SKY_HORIZON);
+  const fog = new THREE.Fog(horizonte.clone(), span * 0.9, span * 3.2);
+  const uniforms = {
+    uFadeBox: { value: new THREE.Vector4(cx - sizeX / 2, cz - sizeZ / 2, cx + sizeX / 2, cz + sizeZ / 2) },
+    uFadeW: { value: Math.max(6, Math.min(sizeX, sizeZ) * 0.1) },
+    uHorizon: { value: (() => { const c = horizonte.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b); })() },
+    uSat: { value: pack?.ortho && extras.orthoImage ? 1.12 : 1 },
+    uContrast: { value: pack?.ortho && extras.orthoImage ? 1.06 : 1 },
+  };
+  terrainMat.customProgramCacheKey = () => 'terreno-sitio';
+  terrainMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform vec4 uFadeBox;\nuniform float uFadeW;\nuniform vec3 uHorizon;\nuniform float uSat;\nuniform float uContrast;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(l), c, uSat);
+          c = max(vec3(0.0), mix(vec3(0.18), c, uContrast));
+          diffuseColor.rgb = c;
+        }`)
+      .replace('#include <fog_fragment>', `{
+          float dB = min(min(vWPos.x - uFadeBox.x, uFadeBox.z - vWPos.x), min(vWPos.z - uFadeBox.y, uFadeBox.w - vWPos.z));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHorizon, 1.0 - smoothstep(0.0, uFadeW, dB));
+        }
+        #include <fog_fragment>`);
+  };
+
   const terrainMesh = new THREE.Mesh(geo, terrainMat);
   terrainMesh.receiveShadow = true;
   terrainMesh.castShadow = !pack; // terreno grande: sem sombra própria, fica leve
@@ -126,7 +166,8 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
       }
     }
   }
-  for (const [pts, color, opacity] of [[fine, 0x4e5d6c, 0.3], [bold, 0x2f3b47, 0.6]]) {
+  const comFoto = Boolean(pack?.ortho && extras.orthoImage);
+  for (const [pts, color, opacity] of [[fine, 0x4e5d6c, comFoto ? 0.14 : 0.3], [bold, 0x2f3b47, comFoto ? 0.32 : 0.6]]) {
     if (!pts.length) continue;
     const cGeo = new THREE.BufferGeometry();
     cGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -137,7 +178,7 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
   root.add(contourGroup);
 
   // Linha sobre o terreno (contorno do lote, construções).
-  const drapedLine = (ring, color, lift = 0.25) => {
+  const drapedLine = (ring, color, lift = 0.25, dashed = false) => {
     const pts = [];
     for (let i = 0; i < ring.length; i++) {
       const a = toLocal(pack, ring[i][0], ring[i][1]);
@@ -152,13 +193,24 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
     }
     pts.push(pts[0].clone());
     const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const m = new THREE.LineBasicMaterial({ color });
+    const m = dashed
+      ? new THREE.LineDashedMaterial({ color, dashSize: 1.4, gapSize: 0.9, transparent: true, opacity: 0.8 })
+      : new THREE.LineBasicMaterial({ color });
     disposables.push(g, m);
-    return new THREE.Line(g, m);
+    const line = new THREE.Line(g, m);
+    if (dashed) line.computeLineDistances();
+    return line;
   };
 
   const labels = [];
-  if (pack?.lot) root.add(drapedLine(pack.lot, 0xf2b84b, 0.35));
+  // Contorno do lote: linha fina, tracejada e clara (dá para esconder pelo painel).
+  let lotLine = null;
+  if (pack?.lot) {
+    lotLine = drapedLine(pack.lot, 0xf7f4ec, 0.3, true);
+    lotLine.name = 'contorno-lote';
+    lotLine.renderOrder = 50;
+    root.add(lotLine);
+  }
 
   if (pack) {
     for (const b of pack.buildings) {
@@ -184,14 +236,14 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
     for (const p of pack.points) {
       const l = toLocal(pack, p.E, p.N);
       const y = heightFn(l.x, l.z);
-      const g = new THREE.CylinderGeometry(0.18, 0.18, 2.2, 10);
-      const m = new THREE.MeshStandardMaterial({ color: 0x3d7fbf, roughness: 0.5 });
+      const g = new THREE.CylinderGeometry(0.08, 0.08, 1.6, 8);
+      const m = new THREE.MeshStandardMaterial({ color: 0x6f8fa8, roughness: 0.6 });
       disposables.push(g, m);
       const pin = new THREE.Mesh(g, m);
-      pin.position.set(l.x, y + 1.1, l.z);
+      pin.position.set(l.x, y + 0.8, l.z);
       pin.userData.label = p.name;
       root.add(pin);
-      labels.push({ name: p.name, x: l.x, y: y + 2.4, z: l.z });
+      labels.push({ name: p.name, x: l.x, y: y + 1.9, z: l.z });
     }
   }
 
@@ -214,6 +266,27 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
     holder.add(extras.planObject);
     root.add(holder);
   }
+
+  // Cúpula do céu (degradê azul claro -> horizonte). Sem névoa e sem tone mapping, para casar com a cor da névoa.
+  const skyR = span * 2.6;
+  const skyGeo = new THREE.SphereGeometry(skyR, 32, 16);
+  const skyCol = new Float32Array(skyGeo.attributes.position.count * 3);
+  const cTopo = new THREE.Color(SKY_TOP);
+  const tmpC = new THREE.Color();
+  for (let i = 0; i < skyGeo.attributes.position.count; i++) {
+    const t = Math.max(0, skyGeo.attributes.position.getY(i) / skyR);
+    tmpC.lerpColors(horizonte, cTopo, Math.pow(t, 0.6));
+    skyCol.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+  }
+  skyGeo.setAttribute('color', new THREE.BufferAttribute(skyCol, 3));
+  const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
+  disposables.push(skyGeo, skyMat);
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.name = 'ceu';
+  sky.position.set(cx, minH - 2, cz);
+  sky.renderOrder = -10;
+  sky.raycast = () => {};
+  root.add(sky);
 
   // Platô visual
   const plateauGroup = new THREE.Group();
@@ -246,6 +319,10 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
     labels,
     bounds: { minX: cx - sizeX / 2, maxX: cx + sizeX / 2, minZ: cz - sizeZ / 2, maxZ: cz + sizeZ / 2, minH, maxH },
     updatePlateau,
+    fog,
+    setLotVisible(v) {
+      if (lotLine) lotLine.visible = Boolean(v);
+    },
     dispose() {
       for (const d of disposables) d.dispose?.();
       plateauGroup.children.forEach((c) => { c.geometry?.dispose?.(); c.material?.dispose?.(); });
