@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ErroNuvem, HASH_AUTORIZADO, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, hashEmail,
-  montarUrl, parseProjetos, quandoFoi, tipoArquivo, tokenValido,
+  montarUrl, parseProjetos, quandoFoi, tipoArquivo, tokenValido, decidirScan, validarScan,
 } from '../src/nuvem.js';
 
 // Armazenamento falso no lugar do localStorage.
@@ -180,4 +180,25 @@ test('sair limpa sessão e token; lembrar projeto persiste', () => {
   nuvem.sair();
   assert.equal(nuvem.sessao(), null);
   assert.equal(nuvem.token(), null);
+});
+
+test('validarScan aceita o contrato e recusa o resto', () => {
+  const ok = validarScan(JSON.stringify({ versao: 1, nome: 'Casa', arquivo: 'scan-casa.spz', encaixe: { x: 1, rot: 90, scale: 2 } }));
+  assert.deepEqual(ok, { nome: 'Casa', arquivo: 'scan-casa.spz', encaixe: { x: 1, y: 0, z: 0, rot: 90, scale: 2 } });
+  assert.deepEqual(validarScan('{"versao":1,"arquivo":"a.ply","encaixe":{"scale":-1,"x":"3"}}').encaixe, { x: 0, y: 0, z: 0, rot: 0, scale: 1 });
+  for (const ruim of ['{', 'null', '{"versao":2,"arquivo":"a.spz"}', '{"versao":1}', '{"versao":1,"arquivo":"pasta/a.spz"}', '{"versao":1,"arquivo":"a.exe"}']) {
+    assert.equal(validarScan(ruim), null, ruim);
+  }
+});
+
+test('decidirScan baixa, mantém, troca ou apaga pelo sha', () => {
+  const remotos = [{ nome: 'scan.json', sha: 'j1' }, { nome: 'c.spz', sha: 's1' }];
+  const guardado = { shaJson: 'j1', arquivo: 'c.spz', sha: 's1' };
+  assert.equal(decidirScan(remotos, null), 'baixar');
+  assert.equal(decidirScan(remotos, guardado), 'manter');
+  assert.equal(decidirScan(remotos, { ...guardado, shaJson: 'j0' }), 'baixar');
+  assert.equal(decidirScan(remotos, { ...guardado, sha: 's0' }), 'baixar');
+  assert.equal(decidirScan([remotos[0]], guardado), 'baixar');
+  assert.equal(decidirScan([{ nome: 'casa.json', sha: 'x' }], guardado), 'apagar');
+  assert.equal(decidirScan([], null), 'nada');
 });

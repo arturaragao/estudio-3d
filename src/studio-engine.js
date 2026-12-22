@@ -3,12 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.11.1';
-import { buildPlan } from './plan-builder.js?v=0.11.1';
-import { andarDe, floorY, snapRect } from './floorplan.js?v=0.11.1';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.11.1';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.11.1';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.11.1';
+import { buildDemoRoom } from './demo-room.js?v=0.12.0';
+import { buildPlan } from './plan-builder.js?v=0.12.0';
+import { andarDe, floorY, snapRect } from './floorplan.js?v=0.12.0';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.12.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.12.0';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.12.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -21,9 +21,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.11.1';
-import { disposeCachedTextures } from './materials.js?v=0.11.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.11.1';
+} from './geometry.js?v=0.12.0';
+import { disposeCachedTextures } from './materials.js?v=0.12.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.12.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -418,7 +418,7 @@ export class StudioEngine {
 
     this.roomGroup.visible = !isSite && this.meshMode !== 'hidden';
     this.splatGroup.visible = !isSite && this.splatVisible;
-    this.furnitureGroup.visible = !isSite;
+    this._verMoveis();
     this.clipGroup.visible = !isSite;
     this.measureGroup.visible = !isSite;
     this.grid.visible = !isSite && this.gridVisible;
@@ -572,11 +572,20 @@ export class StudioEngine {
   setSplatVisible(visible) {
     this.splatVisible = Boolean(visible);
     if (this.envMode === 'house') this.splatGroup.visible = this.splatVisible;
+    this._verMoveis();
+  }
+
+  /** Com o scan da planta à mostra (paredes ocultas ou transparentes), os móveis da planta saem da frente. */
+  _verMoveis() {
+    const tapariam = Boolean(this.splatPlanId) && this.splatVisible && (this.meshMode === 'hidden' || this.meshMode === 'ghost');
+    this.furnitureGroup.visible = this.envMode !== 'site' && !tapariam;
+    if (tapariam) this.transformControls.detach();
   }
 
   setMeshMode(mode) {
     this.meshMode = mode;
     if (this.envMode === 'house') this.roomGroup.visible = mode !== 'hidden';
+    this._verMoveis();
     const ghost = mode === 'ghost';
     this.roomGroup.traverse((obj) => {
       if (!obj.isMesh || !obj.material) return;
@@ -596,6 +605,10 @@ export class StudioEngine {
     });
   }
 
+  clearPlanSplat() {
+    if (this.splatPlanId) this._clearSplat();
+  }
+
   /** Encaixe do scan na planta: deslocamento (m), giro (graus) e escala. */
   setSplatTransform(t = {}) {
     const cur = this.splatTransform || { x: 0, y: 0, z: 0, rot: 0, scale: 1 };
@@ -606,6 +619,9 @@ export class StudioEngine {
       z: n(t.z, cur.z),
       rot: n(t.rot, cur.rot),
       scale: Math.min(100, Math.max(0.01, n(t.scale, cur.scale))),
+      // auto: veio do scan.json; sem ele é ajuste do usuário e vale para a planta anotada.
+      auto: Boolean(t.auto),
+      planta: t.planta !== undefined ? t.planta : this.splatPlanId || null,
     };
     const st = this.splatTransform;
     this.splatGroup.position.set(st.x, st.y, st.z);
@@ -646,6 +662,7 @@ export class StudioEngine {
       this.controls.maxPolarAngle = Math.PI * 0.495;
     }
     this.controls.update();
+    if (this.splatPlanId) this._applyClipEffectsOnly();
   }
 
   getCameraPose() {
@@ -736,7 +753,8 @@ export class StudioEngine {
   /** Carrega uma planta de vários cômodos (ver floorplan.js). */
   loadPlan(plan, opts = {}) {
     this._clearRoomMeshes();
-    this._clearSplat();
+    // O scan da planta (nuvem) sobrevive à reconstrução da mesma planta.
+    if (!this.splatPlanId || this.splatPlanId !== plan.id) this._clearSplat();
     if (opts.clearAll) {
       this.measurements = [];
       this.cancelPendingMeasure();
@@ -952,20 +970,54 @@ export class StudioEngine {
   }
 
   async _loadSplatFile(file) {
-    const spark = await this._ensureSpark();
+    await this._ensureSpark();
     this._clearSplat();
+    this.splatMesh = await this._readSplat(file);
+    this.splatGroup.add(this.splatMesh);
+    this._applyClipEffectsOnly();
+  }
 
+  async _readSplat(file) {
+    const { SplatMesh } = await this._ensureSpark();
     const url = URL.createObjectURL(file);
     try {
-      const { SplatMesh } = spark;
       const splat = new SplatMesh({ url });
       if (splat.initialized) await splat.initialized;
-      this.splatMesh = splat;
-      this.splatGroup.add(splat);
-      this._applyClipEffectsOnly();
+      return splat;
     } finally {
       URL.revokeObjectURL(url);
     }
+  }
+
+  /**
+   * Scan da planta vindo da nuvem. Só entra se a planta ainda for a mesma quando terminar de ler;
+   * na primeira vez mostra só o scan, na troca de versão mantém a escolha do usuário.
+   */
+  async loadPlanSplat(file, planId, chave, valendo) {
+    const splat = await this._readSplat(file);
+    if (this.planData?.id !== planId || !valendo()) {
+      this._disposeObject(splat);
+      return false;
+    }
+    const troca = Boolean(this.splatPlanId);
+    if (troca) {
+      this._clearSparkEdits();
+      this.splatGroup.remove(this.splatMesh);
+      this._disposeObject(this.splatMesh);
+    } else {
+      this._clearSplat();
+      this.antesDoScan = { malha: this.meshMode, visivel: this.splatVisible };
+    }
+    this.splatMesh = splat;
+    this.splatGroup.add(splat);
+    this.splatPlanId = planId;
+    this.splatChave = chave;
+    if (!troca) {
+      this.setSplatVisible(true);
+      this.setMeshMode('hidden');
+    }
+    this._applyClipEffectsOnly();
+    return true;
   }
 
   async _loadRoomGlb(file) {
@@ -1071,6 +1123,19 @@ export class StudioEngine {
       this.splatGroup.remove(this.splatMesh);
       this._disposeObject(this.splatMesh);
       this.splatMesh = null;
+    }
+    if (this.splatPlanId) {
+      this.splatPlanId = null;
+      this.splatChave = null;
+      this.setSplatVisible(this.antesDoScan.visivel);
+      this.setMeshMode(this.antesDoScan.malha);
+    }
+    // O encaixe do scan.json não passa para o próximo scan.
+    if (this.splatTransform?.auto) {
+      this.splatTransform = null;
+      this.splatGroup.position.set(0, 0, 0);
+      this.splatGroup.rotation.set(0, 0, 0);
+      this.splatGroup.scale.setScalar(1);
     }
   }
 
@@ -1344,6 +1409,15 @@ export class StudioEngine {
     }
   }
 
+  /** Vistas de cima do scan da planta: só o que está dentro da casa e abaixo do teto, como uma maquete. */
+  _caixaMaquete() {
+    const b = this.roomBounds;
+    const { cx, cz, y } = this._sceneFit();
+    const piso = y - 0.4;
+    const topo = y + 2.1;
+    return { x: cx, y: (piso + topo) / 2, z: cz, w: b.maxX - b.minX + 0.6, h: topo - piso, d: b.maxZ - b.minZ + 0.6, fora: true };
+  }
+
   _applyClipEffectsOnly() {
     const activeBoxes =
       this.comparisonMode === 'before' ? [] : this.clipBoxes.filter((b) => b.active);
@@ -1362,19 +1436,13 @@ export class StudioEngine {
 
     this._clearSparkEdits();
     if (this.splatMesh && this.sparkModule?.SplatEdit && this.sparkModule?.SplatEditSdf) {
-      const { SplatEdit, SplatEditSdf, SplatEditSdfType } = this.sparkModule;
-      for (const b of activeBoxes) {
-        const edit = new SplatEdit({
-          rgbaBlendMode: this.sparkModule.SplatEditRgbaBlendMode?.MULTIPLY ?? 0,
-          sdfSmooth: 0.02,
-        });
-        const sdf = new SplatEditSdf({
-          type: SplatEditSdfType?.BOX ?? 0,
-          sizes: new THREE.Vector3(b.w, b.h, b.d),
-          radius: 0.02,
-          opacity: 0,
-        });
+      const { SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } = this.sparkModule;
+      const caixas = this.splatPlanId && this.cameraMode !== 'walk' ? [...activeBoxes, this._caixaMaquete()] : activeBoxes;
+      for (const b of caixas) {
+        const edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY });
+        const sdf = new SplatEditSdf({ type: SplatEditSdfType.BOX, invert: Boolean(b.fora), radius: 0.02, opacity: 0 });
         sdf.position.set(b.x, b.y, b.z);
+        sdf.scale.set(b.w / 2, b.h / 2, b.d / 2); // no Spark o tamanho da caixa é a escala (meia medida)
         edit.add(sdf);
         this.splatGroup.add(edit);
         this.sparkEdits.push(edit);

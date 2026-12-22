@@ -103,3 +103,12 @@ Primeira conferência na tela da v0.11.0 (Edge sem janela, PC e 390x844).
 - Andar "Superior": a câmera sobe junto com o piso (o Passeio ficava embaixo da laje e a vista de cima cortava o andar).
 - Sombra por estação: rótulo não quebra mais em quatro linhas.
 - Celular: barra de cima em duas linhas (o botão Desfazer cobria o "Entrar") e barra de abas inteira (a última aba ficava fora).
+
+## v0.12.0 (22/12/2026)
+Scan 3D da casa aberto da conta.
+- O projeto pode ter `scan.json` (`{ "versao": 1, "nome", "arquivo", "encaixe": { x, y, z, rot, scale } }`) e o `.spz` citado (até 24 MB), nas coordenadas da planta.
+- Baixa só com a planta do sítio aberta no modo Casa, guarda no IndexedDB por sha (abre sem internet) e troca sozinho quando o sha muda. Falha não insiste até o sha mudar ou a planta ser reaberta.
+- Na seção do scan: "Só o scan" (padrão), "Com paredes" ou "Só a planta". Ajuste de encaixe feito na tela vale mais que o do `scan.json`.
+- Spark 2.4.0 pede Three 0.180 e com o 0.175 nenhum scan aparecia (nem por arquivo); passou para o Spark 0.1.10.
+- Vistas de cima (Órbita e Planta) do scan da nuvem: corte do teto e do entorno, como maquete; o Passeio mostra o scan inteiro.
+- Recorte sobre scan: o Spark usa a escala do SplatEditSdf como meia medida da caixa (a opção sizes era ignorada).

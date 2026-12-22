@@ -10,6 +10,8 @@ export const SAL_AUTH = 'dieta-auth-v1:';
 export const HASH_AUTORIZADO = '8da5de73979aaf963331499e86f5f2d6bac40cd119791c38e0a59302a42ad676';
 export const INTERVALO_VERSAO_MS = 20000;
 export const ESPERA_SUBIDA_MS = 3000;
+export const NOME_SCAN = 'scan.json';
+export const LIMITE_SCAN = 24 * 1024 * 1024;
 
 const CHAVE_SESSAO = 'estudio3d_nuvem_sessao';
 const CHAVE_TOKEN = 'estudio3d_nuvem_token';
@@ -85,6 +87,31 @@ export function arquivosDoSitio(arquivos, meta = null) {
     orto: tem(meta?.orto?.arquivo) || tem('orto.jpg') || nomes.find((n) => /\.(jpe?g|png)$/i.test(n)) || null,
     planta: tem(meta?.planta?.arquivo) || tem('casa.json'),
   };
+}
+
+/** Lê o scan.json ({ versao: 1, nome, arquivo, encaixe }); devolve null se não servir. */
+export function validarScan(texto) {
+  let d;
+  try { d = JSON.parse(texto); } catch { return null; }
+  if (d?.versao !== 1 || !/^[^/\\]+\.(spz|ply|splat|ksplat|sog)$/i.test(d.arquivo || '')) return null;
+  const n = (v, padrao) => (Number.isFinite(v) ? v : padrao);
+  const e = d.encaixe || {};
+  return {
+    nome: String(d.nome || 'Casa'),
+    arquivo: d.arquivo,
+    encaixe: { x: n(e.x, 0), y: n(e.y, 0), z: n(e.z, 0), rot: n(e.rot, 0), scale: e.scale > 0 ? n(e.scale, 1) : 1 },
+  };
+}
+
+/**
+ * O que fazer com o scan do projeto. remotos: [{ nome, sha }]; guardado: { shaJson, arquivo, sha } | null.
+ * 'baixar' (novo ou mudou), 'manter' (o guardado serve), 'apagar' (saiu do projeto) ou 'nada'.
+ */
+export function decidirScan(remotos, guardado) {
+  const sha = (nome) => (remotos || []).find((a) => a.nome === nome)?.sha;
+  if (sha(NOME_SCAN) === undefined) return guardado ? 'apagar' : 'nada';
+  const igual = guardado && guardado.shaJson && guardado.shaJson === sha(NOME_SCAN) && guardado.sha === sha(guardado.arquivo);
+  return igual ? 'manter' : 'baixar';
 }
 
 /** Token guardado ainda serve (com 1 min de folga)? */

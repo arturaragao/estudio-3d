@@ -8,17 +8,17 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.11.1';
-import { StudioEngine } from './studio-engine.js?v=0.11.1';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.11.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.11.1';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.11.1';
-import { buildPlan } from './plan-builder.js?v=0.11.1';
-import { planParaVista } from './scenarios.js?v=0.11.1';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.11.1';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, arquivosDoSitio, arquivosMudados, criarNuvem, escolherProjeto, prepararLogin, quandoFoi } from './nuvem.js?v=0.11.1';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.11.1';
-import { criarEditorSitio } from './site-editor.js?v=0.11.1';
+} from './geometry.js?v=0.12.0';
+import { StudioEngine } from './studio-engine.js?v=0.12.0';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.12.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.12.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.12.0';
+import { buildPlan } from './plan-builder.js?v=0.12.0';
+import { planParaVista } from './scenarios.js?v=0.12.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.12.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.12.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.12.0';
+import { criarEditorSitio } from './site-editor.js?v=0.12.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -204,6 +204,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
     document.getElementById('btn-site-measure').disabled = !isSite;
     if (isSite) fitPlateauRanges();
     else setSiteMeasure(false);
+    if (!isSite) atualizarScan();
     if (isSite && plantaSitioSuja && siteFiles) {
       plantaSitioSuja = false;
       applySiteFiles(siteFiles, { save: false }).catch((err) => registrarErro('planta do sítio', err));
@@ -347,15 +348,25 @@ document.getElementById('chk-cutaway').addEventListener('change', (e) => {
 
 document.getElementById('chk-splat').addEventListener('change', (e) => {
   engine.setSplatVisible(e.target.checked);
+  refreshSplatPanel();
 });
 
 document.querySelectorAll('[data-mesh]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.mesh;
     engine.setMeshMode(mode);
-    document.querySelectorAll('[data-mesh]').forEach((b) => {
-      b.setAttribute('aria-pressed', String(b.dataset.mesh === mode));
-    });
+    refreshSplatPanel();
+  });
+});
+
+// Com o scan da planta aberto: escolha de um toque entre scan e planta.
+const VISTAS_SCAN = { scan: ['hidden', true], paredes: ['ghost', true], planta: ['solid', false] };
+document.querySelectorAll('[data-scan-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const [malha, visivel] = VISTAS_SCAN[btn.dataset.scanView];
+    engine.setSplatVisible(visivel);
+    engine.setMeshMode(malha);
+    refreshSplatPanel();
   });
 });
 
@@ -529,6 +540,15 @@ const SP_FIELDS = { x: 'sp-x', y: 'sp-y', z: 'sp-z', rot: 'sp-rot', scale: 'sp-s
 function refreshSplatPanel() {
   const has = Boolean(engine.splatMesh);
   document.getElementById('splat-group').hidden = !has;
+  document.getElementById('scan-view').hidden = !engine.splatPlanId;
+  document.getElementById('chk-splat').checked = engine.splatVisible;
+  document.querySelectorAll('[data-mesh]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.mesh === engine.meshMode));
+  });
+  document.querySelectorAll('[data-scan-view]').forEach((b) => {
+    const [malha, visivel] = VISTAS_SCAN[b.dataset.scanView];
+    b.setAttribute('aria-pressed', String(malha === engine.meshMode && visivel === engine.splatVisible));
+  });
   if (!has) return;
   const t = engine.splatTransform || { x: 0, y: 0, z: 0, rot: 0, scale: 1 };
   for (const [k, id] of Object.entries(SP_FIELDS)) document.getElementById(id).value = String(t[k]);
@@ -575,6 +595,7 @@ const painelCenarios = criarPainelCenarios(document.getElementById('cenarios-pai
 });
 
 function updatePlanUI() {
+  queueMicrotask(atualizarScan); // trocou a planta: confere o scan da casa (nuvem)
   const active = currentPlan ? currentPlan.id : 'demo';
   document.querySelectorAll('[data-plan]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.plan === active));
@@ -1309,21 +1330,21 @@ function siteDb() {
     req.onerror = () => reject(req.error);
   });
 }
-async function siteDbPut(value) {
+async function siteDbPut(value, chave = 'pacote') {
   const db = await siteDb();
   await new Promise((res, rej) => {
     const tx = db.transaction('arquivos', 'readwrite');
-    if (value) tx.objectStore('arquivos').put(value, 'pacote');
-    else tx.objectStore('arquivos').delete('pacote');
+    if (value) tx.objectStore('arquivos').put(value, chave);
+    else tx.objectStore('arquivos').delete(chave);
     tx.oncomplete = res;
     tx.onerror = () => rej(tx.error);
   });
   db.close();
 }
-async function siteDbGet() {
+async function siteDbGet(chave = 'pacote') {
   const db = await siteDb();
   const v = await new Promise((res, rej) => {
-    const r = db.transaction('arquivos').objectStore('arquivos').get('pacote');
+    const r = db.transaction('arquivos').objectStore('arquivos').get(chave);
     r.onsuccess = () => res(r.result || null);
     r.onerror = () => rej(r.error);
   });
@@ -1394,6 +1415,7 @@ async function applySiteFiles(files, { save = true } = {}) {
   renderSitePanel(planInfo, Boolean(orthoImage));
   fitPlateauRanges();
   refreshCutFill();
+  atualizarScan();
 }
 
 let painelSitioArgs = [null, false];
@@ -1483,6 +1505,8 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
   e.target.value = '';
 });
 document.getElementById('btn-site-forget').addEventListener('click', async () => {
+  const projetoScan = siteFiles?.nuvem?.projeto;
+  if (projetoScan) siteDbPut(null, `scan:${projetoScan}`).catch(() => {});
   sitePack = null;
   siteFiles = null;
   sitePlanId = null;
@@ -1494,6 +1518,7 @@ document.getElementById('btn-site-forget').addEventListener('click', async () =>
   renderSitePanel();
   fitPlateauRanges();
   refreshCutFill();
+  atualizarScan();
   window.kitui?.toast(nuvem.sessao() ? 'Cópia deste aparelho esquecida (a da conta continua)' : 'Pacote esquecido; voltou o terreno de exemplo');
 });
 
@@ -1581,6 +1606,7 @@ function abrirPlantaObjeto(raw) {
 // Planta do sítio: abre no modo Casa para editar; cada mudança vai para casa.json (aparelho e conta).
 document.getElementById('btn-site-edit-plan').addEventListener('click', () => {
   if (!siteFiles?.planta) return;
+  scanFalhou.clear(); // reabrir a planta tenta de novo um scan que falhou
   try {
     const raw = JSON.parse(siteFiles.planta);
     plantaSitioUltimo = null;
@@ -1810,6 +1836,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
   } finally {
     nuvemOcupada = false;
     renderNuvemLista();
+    atualizarScan();
   }
 }
 
@@ -1882,6 +1909,118 @@ async function subirPendentes() {
   }
 }
 
+// ---------- SCAN DA CASA NA NUVEM (scan.json + .spz) ----------
+// Só com a planta do sítio aberta no modo Casa. A cópia fica no IndexedDB (uma por projeto), conferida por sha.
+const scanFalhou = new Set(); // versões que falharam: não insiste até mudar o sha ou o usuário reabrir
+let scanRodando = false;
+let scanDeNovo = false;
+
+function alvoScan() {
+  const projeto = siteFiles?.nuvem?.projeto;
+  if (!projeto || !sitePlanId || envMode !== 'house' || currentPlan?.id !== sitePlanId) return null;
+  return { projeto, planId: sitePlanId };
+}
+
+async function atualizarScan() {
+  if (scanRodando) {
+    scanDeNovo = true;
+    soltarScanAlheio();
+    return;
+  }
+  scanRodando = true;
+  try {
+    do {
+      scanDeNovo = false;
+      await conferirScan();
+    } while (scanDeNovo);
+  } catch (err) {
+    registrarErro('scan da casa', err);
+  } finally {
+    scanRodando = false;
+    refreshSplatPanel();
+  }
+}
+
+/** Tira o scan que não é mais da planta ou do projeto abertos. */
+function soltarScanAlheio() {
+  const id = engine.splatPlanId;
+  if (id && (id !== sitePlanId || id !== engine.planData?.id || !engine.splatChave.startsWith(`${siteFiles?.nuvem?.projeto}:`))) {
+    engine.clearPlanSplat();
+  }
+  refreshSplatPanel();
+}
+
+async function conferirScan() {
+  soltarScanAlheio();
+  const alvo = alvoScan();
+  if (!alvo || (engine.splatMesh && !engine.splatPlanId)) return; // scan aberto por arquivo tem a vez
+  const valendo = () => {
+    const agora = alvoScan();
+    return agora?.projeto === alvo.projeto && agora.planId === alvo.planId && !(engine.splatMesh && !engine.splatPlanId);
+  };
+  const chaveDb = `scan:${alvo.projeto}`;
+  const guardado = await siteDbGet(chaveDb).catch(() => null);
+  const remotos = nuvemProjetos.find((p) => p.id === alvo.projeto)?.arquivos;
+  const acao = remotos ? decidirScan(remotos, guardado) : 'manter'; // sem internet: vale a cópia
+  if (acao === 'apagar') {
+    await siteDbPut(null, chaveDb);
+    if (valendo()) engine.clearPlanSplat();
+    return;
+  }
+  if (acao === 'baixar' && nuvem.token()) {
+    const versao = [alvo.projeto, ...remotos.filter((a) => /(^scan\.json|\.(spz|ply|splat|ksplat|sog))$/i.test(a.nome)).map((a) => a.sha)].join(':');
+    if (!scanFalhou.has(versao)) {
+      try {
+        await baixarScan(alvo, remotos, guardado, valendo);
+        return;
+      } catch (err) {
+        scanFalhou.add(versao);
+        registrarErro('scan da casa', err);
+        if (err?.codigo === 'auth') mostrarReconectar(true);
+        window.kitui?.toast('Não deu para abrir o scan 3D da casa agora');
+      }
+    }
+  }
+  if (guardado && valendo()) await mostrarScan(alvo, guardado, valendo);
+}
+
+async function baixarScan(alvo, remotos, guardado, valendo) {
+  const de = (nome) => remotos.find((a) => a.nome === nome);
+  const shaJson = de(NOME_SCAN).sha;
+  const meta = guardado && guardado.shaJson === shaJson
+    ? guardado.meta
+    : validarScan(await (await nuvem.baixar(alvo.projeto, NOME_SCAN)).blob.text());
+  if (!meta) throw new Error('scan.json inválido');
+  const remoto = de(meta.arquivo);
+  if (!remoto) throw new Error('O arquivo do scan não está no projeto');
+  if (remoto.tamanho > LIMITE_SCAN) throw new Error('O scan passa de 24 MB');
+  let blob = guardado?.arquivo === meta.arquivo && guardado.sha === remoto.sha ? guardado.blob : null;
+  if (!blob) {
+    if (!valendo()) return;
+    window.kitui?.toast('Baixando o scan 3D da casa…');
+    blob = (await nuvem.baixar(alvo.projeto, meta.arquivo)).blob;
+    if (blob.size > LIMITE_SCAN) throw new Error('O scan passa de 24 MB');
+  }
+  const registro = { shaJson, arquivo: meta.arquivo, sha: remoto.sha, meta, blob };
+  await mostrarScan(alvo, registro, valendo); // arquivo que não abre não substitui a cópia boa
+  await siteDbPut(registro, `scan:${alvo.projeto}`).catch((err) => registrarErro('scan da casa', err));
+}
+
+async function mostrarScan({ projeto, planId }, { shaJson, sha, meta, blob }, valendo) {
+  const chave = `${projeto}:${shaJson}:${sha}`;
+  if (engine.splatChave === chave) return;
+  // Lê o arquivo mesmo se a planta mudou no meio: assim só entra no aparelho o que abre.
+  if (!(await engine.loadPlanSplat(blob, planId, chave, valendo))) return;
+  const t = engine.splatTransform;
+  if (!t || t.auto || t.planta !== planId) engine.setSplatTransform({ ...meta.encaixe, auto: true, planta: planId });
+  refreshSplatPanel();
+  window.kitui?.toast(`Scan 3D aberto: ${meta.nome}`);
+}
+window.addEventListener('online', () => {
+  scanFalhou.clear();
+  atualizarScan();
+});
+
 async function reconectar({ interativo = false } = {}) {
   try {
     await nuvem.renovar();
@@ -1898,6 +2037,7 @@ async function reconectar({ interativo = false } = {}) {
   }
   mostrarReconectar(false);
   renderConta();
+  scanFalhou.clear();
   await sincronizarNuvem({ avisar: true });
   subirPendentes();
   return true;
@@ -1970,6 +2110,7 @@ document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
   } finally {
     nuvemOcupada = false;
     renderNuvemLista();
+    atualizarScan();
   }
 });
 
