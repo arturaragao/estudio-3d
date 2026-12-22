@@ -241,6 +241,8 @@ html, body {
   transform: translateX(-50%);
   bottom: max(var(--s3), env(safe-area-inset-bottom));
   width: min(500px, calc(100vw - var(--s4)));
+  max-width: none; /* o kit reserva 64 px para um botão lateral que não existe aqui: cortava as abas no celular */
+  grid-auto-columns: minmax(0, 1fr);
   border-radius: var(--r-pill);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--sh-2);
@@ -327,6 +329,11 @@ input[type="range"] {
   .mobile-only-compare {
     display: flex;
   }
+}
+
+/* Nenhuma opção ativa (ex.: planta aberta de arquivo ou do sítio): sem trilho marcando a primeira. */
+.seg:not(:has([aria-pressed="true"])) .seg-thumb {
+  display: none;
 }
 
 .cell:has(.seg) {
@@ -544,7 +551,7 @@ input[type="range"] {
   padding: var(--s3) var(--s4);
   border-radius: var(--r-lg);
 }
-.pt-panel[hidden], .btn[hidden], .group[hidden], .metric-pair[hidden] { display: none; }
+.pt-panel[hidden], .btn[hidden], .group[hidden], .metric-pair[hidden], .stack[hidden], .conta-foto[hidden] { display: none; }
 .pt-bar { height: 6px; border-radius: 6px; background: var(--fill); overflow: hidden; }
 .pt-bar i { display: block; height: 100%; width: 0; background: var(--accent-mid, #3f7fb0); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { .pt-bar i { transition: none; } }
@@ -552,6 +559,22 @@ input[type="range"] {
 /* v0.11.0: conta Google e projetos na nuvem */
 .conta-wrap {
   position: relative;
+  flex: none;
+}
+/* Celular estreito: os botões vão para uma segunda linha em vez de um cobrir o outro. */
+@media (max-width: 499px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-actions {
+    margin-left: auto;
+  }
+  .tool-hint {
+    top: calc(max(var(--s3), env(safe-area-inset-top)) + 2 * var(--tap) + 2 * var(--s2));
+  }
+  .tabbar.flutua .tab {
+    padding: 4px 2px;
+  }
 }
 .conta-btn {
   display: inline-flex;
@@ -613,3 +636,6 @@ input[type="range"] {
 .cen-tabela th, .cen-tabela td { padding: 2px 4px; text-align: right; }
 .cen-tabela th[scope="row"], .cen-tabela thead th:first-child { text-align: left; font-weight: 500; }
 .cen-custo { font-weight: 600; margin: 0; }
+/* Sombra por estação: o rótulo não quebra; o texto longo da direita é que quebra. */
+#pais-sombras .cell-t { flex: none; }
+#pais-sombras .cell-v { flex: 1; white-space: normal; text-align: right; }

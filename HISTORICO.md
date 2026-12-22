@@ -95,3 +95,11 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Sombra por estação: com uma planta escolhida, sombras de 21/12 (laranja) e 21/06 (azul) às 9h, 12h e 15h, calculadas com `computeSunPosition` para Itajaí e projetadas no relevo (marcha do raio até o chão); diz se cada sombra chega na casa (construções do pacote e caixa da planta assentada).
 - Nuvem: as camadas ficam no projeto da conta como `camadas.json` (sobe 3 s depois da última edição, pela mesma fila da planta); abrir o projeto carrega sozinho; versão nova no servidor reaplica só as camadas, sem refazer o terreno; camadas feitas num pacote só do aparelho sobem ao entrar; IndexedDB guarda a cópia offline. Sem `camadas.json`, usa o campo `camadas` do terreno.json, senão nenhuma. "Exportar camadas.json" fica como cópia extra; o pacote do aparelho também aceita um `camadas.json`.
 - Testes: `tests/site-layers.test.mjs` (14 casos). Não conferido na tela (sem navegador com WebGL); fumaça em Node com Three.js 0.175 real e DOM falso montou terreno, camadas, sombras e o editor (pôr, arrastar, desfazer, área, linha, apagar, espécie) sem erro.
+
+## v0.11.1 (22/12/2026)
+Primeira conferência na tela da v0.11.0 (Edge sem janela, PC e 390x844).
+- `[hidden]` em `.stack` e `.conta-foto` não escondia (o `display` da classe ganhava): o editor do sítio aparecia sem "Editar sítio", com as opções de todos os modos juntas; idem "Projetos na nuvem" sem login e a foto de conta vazia.
+- Seletor de andar sem marca da opção ativa (o kit só monta o trilho nos `.seg` que existem na abertura); `.seg` sem nenhuma opção ativa não marca mais a primeira.
+- Andar "Superior": a câmera sobe junto com o piso (o Passeio ficava embaixo da laje e a vista de cima cortava o andar).
+- Sombra por estação: rótulo não quebra mais em quatro linhas.
+- Celular: barra de cima em duas linhas (o botão Desfazer cobria o "Entrar") e barra de abas inteira (a última aba ficava fora).

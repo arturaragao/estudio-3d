@@ -4,8 +4,8 @@
  * "mostrar diferença" e o cartão de comparação (áreas, cômodos e custo estimado).
  * A lógica fica em scenarios.js; aqui é só tela.
  */
-import { andarDe } from './floorplan.js?v=0.11.0';
-import { CUSTO_M2_PADRAO, VISTA_PADRAO, compararCenario, findScenario } from './scenarios.js?v=0.11.0';
+import { andarDe } from './floorplan.js?v=0.11.1';
+import { CUSTO_M2_PADRAO, VISTA_PADRAO, compararCenario, findScenario } from './scenarios.js?v=0.11.1';
 
 const CHAVE_CUSTO = 'estudio3d-custo-m2';
 const ANDARES = [['terreo', 'Térreo'], ['superior', 'Superior'], ['ambos', 'Os dois']];
@@ -104,8 +104,9 @@ export function criarPainelCenarios(root, onVista) {
     if (superior) {
       root.append(el('div', { class: 'seg', role: 'group', 'aria-label': 'Andar mostrado' },
         ...ANDARES.map(([id, nome]) => el('button', {
-          type: 'button', 'aria-pressed': String(vista.andar === id), text: nome, onclick: () => mudar({ andar: id }),
+          type: 'button', 'aria-pressed': String(vista.andar === id), 'aria-selected': String(vista.andar === id), text: nome, onclick: () => mudar({ andar: id }),
         }))));
+      window.kitui?.init(root); // o kit só monta o trilho nos .seg que já existiam na abertura
     }
     if (cens.length) {
       const sel = el('select', { 'aria-label': 'Cenário', onchange: (e) => mudar({ cenario: e.target.value }) },

@@ -3,12 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.11.0';
-import { buildPlan } from './plan-builder.js?v=0.11.0';
-import { andarDe, floorY, snapRect } from './floorplan.js?v=0.11.0';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.11.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.11.0';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.11.0';
+import { buildDemoRoom } from './demo-room.js?v=0.11.1';
+import { buildPlan } from './plan-builder.js?v=0.11.1';
+import { andarDe, floorY, snapRect } from './floorplan.js?v=0.11.1';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.11.1';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.11.1';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.11.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -21,9 +21,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.11.0';
-import { disposeCachedTextures } from './materials.js?v=0.11.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.11.0';
+} from './geometry.js?v=0.11.1';
+import { disposeCachedTextures } from './materials.js?v=0.11.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.11.1';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -629,20 +629,20 @@ export class StudioEngine {
     const fit = this._sceneFit();
     if (mode === 'top') {
       this.camera.position.set(fit.cx, fit.topY, fit.cz + 0.01);
-      this.controls.target.set(fit.cx, 0, fit.cz);
+      this.controls.target.set(fit.cx, fit.y, fit.cz);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     } else if (mode === 'walk') {
-      this.camera.position.set(fit.walk.x, 1.65, fit.walk.z + 1.3);
-      this.controls.target.set(fit.walk.x, 1.55, fit.walk.z);
+      this.camera.position.set(fit.walk.x, fit.y + 1.65, fit.walk.z + 1.3);
+      this.controls.target.set(fit.walk.x, fit.y + 1.55, fit.walk.z);
       this.controls.maxPolarAngle = Math.PI * 0.85;
       this.wallGroups.forEach((wg) => {
         wg.group.visible = true;
       });
     } else {
       // Planta de vários cômodos: vista mais alta e de lado, para as paredes não esconderem os móveis.
-      if (this.planData) this.camera.position.set(fit.cx + fit.size * 0.85, fit.size * 1.05, fit.cz + fit.size * 0.3);
+      if (this.planData) this.camera.position.set(fit.cx + fit.size * 0.85, fit.y + fit.size * 1.05, fit.cz + fit.size * 0.3);
       else this.camera.position.set(fit.cx + fit.size * 0.885, fit.size * 0.73, fit.cz + fit.size);
-      this.controls.target.set(fit.cx, 0.85, fit.cz);
+      this.controls.target.set(fit.cx, fit.y + 0.85, fit.cz);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     }
     this.controls.update();
@@ -719,12 +719,16 @@ export class StudioEngine {
     const cx = (b.minX + b.maxX) / 2;
     const cz = (b.minZ + b.maxZ) / 2;
     const size = Math.max(5.2, b.maxX - b.minX, b.maxZ - b.minZ);
-    const spawn = this.roomMeta?.spawn;
+    // Só o andar de cima na tela: a câmera sobe junto e o passeio começa no maior cômodo de lá.
+    const y = this.planRooms.length ? Math.min(...this.planRooms.map((r) => r.y || 0)) : 0;
+    const maior = y > 0 ? this.planRooms.reduce((a, r) => (r.area > a.area ? r : a)) : null;
+    const spawn = maior ? maior.center : this.roomMeta?.spawn;
     return {
       cx,
       cz,
+      y,
       size,
-      topY: Math.max(7.8, size * 1.5),
+      topY: y + Math.max(7.8, size * 1.5),
       walk: spawn ? { x: spawn.x, z: spawn.z - 1.3 } : { x: cx, z: cz + 0.2 },
     };
   }
@@ -791,7 +795,11 @@ export class StudioEngine {
   /** Troca o andar/cenário mostrado ({ andar, cenario, diferenca }) sem mexer na planta. */
   setPlanView(view = {}) {
     this.planView = { ...this.planView, ...view };
-    if (this.planData) this.loadPlan(this.planData, { keepCamera: true });
+    if (!this.planData) return;
+    const antes = this._sceneFit().y;
+    this.loadPlan(this.planData, { keepCamera: true });
+    // Trocar entre o térreo e o andar de cima muda a altura do piso: sem isso o passeio fica embaixo da laje.
+    if (this.envMode !== 'site' && this._sceneFit().y !== antes) this.setCameraMode(this.cameraMode);
   }
 
   // ---------- EDIÇÃO DA PLANTA NA TELA ----------
