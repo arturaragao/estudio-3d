@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { REAL_MODELS } from './geometry.js?v=0.7.0';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.7.0';
+import { REAL_MODELS } from './geometry.js?v=0.8.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.8.0';
 
 const realCache = new Map();
 /** Modelo fiel (.glb do 3D Builds) no lugar do bloco genérico, que fica só até carregar ou se falhar. */
@@ -10,7 +10,8 @@ function buildRealModel(spec, real, w, d, h) {
   const url = new URL(`../${real.file}`, import.meta.url).href;
   if (!realCache.has(url)) realCache.set(url, new GLTFLoader().loadAsync(url).catch((e) => { realCache.delete(url); throw e; }));
   realCache.get(url).then((gltf) => {
-    const ref = group.children.find((c) => c.userData.isPrimaryTint)?.material;
+    const tinted = group.children.find((c) => c.userData.isPrimaryTint)?.material;
+    const ref = tinted || group.children.find((c) => c.isMesh)?.material;
     const model = gltf.scene.clone(true);
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     model.scale.set(w / size.x, h / size.y, d / size.z);
@@ -24,7 +25,7 @@ function buildRealModel(spec, real, w, d, h) {
       if (ref) {
         n.material.transparent = ref.transparent;
         n.material.opacity = ref.opacity;
-        if (n.userData.isPrimaryTint) n.material.color.copy(ref.color);
+        if (n.userData.isPrimaryTint) n.material.color.copy(tinted ? tinted.color : new THREE.Color(spec.color || `#${real.tint}`));
       }
     });
     group.clear();

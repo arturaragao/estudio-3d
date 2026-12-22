@@ -38,10 +38,16 @@ export const FLOOR_FINISHES = [
 /** Móveis fiéis feitos no Claude 3D Builds; `tint` é a cor (sem #) da parte que muda com a cor do móvel. */
 export const REAL_MODELS = {
   'sofa-capa': { file: 'assets/moveis/sofa-capa.glb', fallback: 'sofa-3', tint: 'aebccd' },
+  'rack-nicho': { file: 'assets/moveis/rack-sala.glb', fallback: 'rack', tint: 'efeeeb' },
+  'mesa-toalha': { file: 'assets/moveis/mesa-toalha.glb', fallback: 'mesa-centro', tint: 'ece6da' },
+  'cadeira-concha': { file: 'assets/moveis/cadeira-concha.glb', fallback: 'cadeira', tint: 'e4decf' },
 };
 
 export const FURNITURE_CATALOG = [
   { id: 'sofa-capa', kind: 'sofa-capa', name: 'Sofá com capa e manta', width: 2.2, depth: 0.95, height: 0.9, color: '#aebccd' },
+  { id: 'rack-nicho', kind: 'rack-nicho', name: 'Rack branco com nicho', width: 2.0, depth: 0.4, height: 0.4, color: '#efeeeb' },
+  { id: 'mesa-toalha', kind: 'mesa-toalha', name: 'Mesa com toalha', width: 1.47, depth: 0.87, height: 0.76, color: '#ece6da' },
+  { id: 'cadeira-concha', kind: 'cadeira-concha', name: 'Cadeira concha', width: 0.55, depth: 0.56, height: 0.79, color: '#e4decf' },
   { id: 'sofa-3', kind: 'sofa-3', name: 'Sofá 3 lugares', width: 2.1, depth: 0.9, height: 0.85, color: '#8fa6bc' },
   { id: 'poltrona', kind: 'poltrona', name: 'Poltrona', width: 0.85, depth: 0.85, height: 0.82, color: '#9ab4a0' },
   { id: 'mesa-6', kind: 'mesa-6', name: 'Mesa 6 lugares', width: 1.8, depth: 1.6, height: 0.76, color: '#c4aa8c' },
@@ -152,6 +158,15 @@ export function clampFurnitureToRoom(item, roomBounds) {
   return { ...item, x: clampedX, z: clampedZ };
 }
 
+/** Cadeira encaixada sob a mesa de jantar é uso normal, não batida (vale só com o centro dela fora do tampo). */
+export function isTuckedChair(a, b) {
+  const chair = [a, b].find((f) => /^cadeira/.test(f.kind || ''));
+  const table = [a, b].find((f) => /^mesa-(6|toalha)$/.test(f.kind || ''));
+  if (!chair || !table) return false;
+  const t = getOrientedFootprintBox(table);
+  return chair.x < t.minX || chair.x > t.maxX || chair.z < t.minZ || chair.z > t.maxZ;
+}
+
 export function checkCollision(boxA, boxB, margin = 0.005) {
   if (!boxA || !boxB) return false;
   return (
@@ -189,6 +204,7 @@ export function runErgonomicsChecks(furnitureItems = [], roomBounds = null, door
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i];
       const b = boxes[j];
+      if (isTuckedChair(a.item, b.item)) continue;
       if (checkCollision(a.box, b.box)) {
         findings.push({
           severity: 'bad',
@@ -380,7 +396,7 @@ export function computeSunPosition(lat, lon, month, hour) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.7.0',
+    version: '0.8.0',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',

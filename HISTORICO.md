@@ -51,3 +51,7 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Primeiro móvel fiel: `sofa-capa`, modelado no Claude 3D Builds a partir das vistas do vídeo (2,20 × 0,95 × 0,90 m; dois módulos, capa, mantas com franja, quatro almofadas) e convertido sem IA para `assets/moveis/sofa-capa.glb`.
 - `REAL_MODELS` (geometry.js) liga um tipo de móvel ao `.glb`; o bloco genérico aparece até carregar e fica se o arquivo falhar. A cor do móvel pinta só a parte `tint`.
 - Só modelos desenhados entram em `assets/moveis`; scans continuam fora do repositório.
+
+## v0.8.0 (21/12/2026)
+- Mais três móveis fiéis do 3D Builds no apê: `rack-nicho`, `mesa-toalha` e `cadeira-concha` (medidas estimadas pelo vídeo). Cadeiras a 0,62 m do centro da mesa, como no modelo.
+- `isTuckedChair` (geometry.js): cadeira encaixada sob a mesa de jantar não conta como colisão.

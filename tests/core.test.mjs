@@ -135,3 +135,13 @@ test('todo modelo real tem arquivo .glb e item no catálogo', async () => {
     assert.ok(FURNITURE_CATALOG.some((f) => f.kind === kind));
   }
 });
+
+test('cadeira encaixada sob a mesa não é colisão; em cima dela é', async () => {
+  const { isTuckedChair } = await import('../src/geometry.js');
+  const mesa = { id: 'm', name: 'Mesa', kind: 'mesa-toalha', width: 1.47, depth: 0.87, height: 0.76, x: 0, y: 0, z: 0, rotY: 0, status: 'keep' };
+  const cad = (z) => ({ id: 'c', name: 'Cadeira', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 0, y: 0, z, rotY: 0, status: 'keep' });
+  assert.equal(isTuckedChair(mesa, cad(0.62)), true);
+  assert.equal(isTuckedChair(cad(0.1), mesa), false);
+  assert.equal(runErgonomicsChecks([mesa, cad(0.62)]).length, 0);
+  assert.ok(runErgonomicsChecks([mesa, cad(0.1)]).some((f) => f.severity === 'bad'));
+});

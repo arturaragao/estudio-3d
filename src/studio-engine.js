@@ -3,15 +3,16 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.7.0';
-import { buildPlan } from './plan-builder.js?v=0.7.0';
-import { snapRect } from './floorplan.js?v=0.7.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.7.0';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.7.0';
+import { buildDemoRoom } from './demo-room.js?v=0.8.0';
+import { buildPlan } from './plan-builder.js?v=0.8.0';
+import { snapRect } from './floorplan.js?v=0.8.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.8.0';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.8.0';
 import {
   CITIES,
   REFORM_STATUS,
   checkCollision,
+  isTuckedChair,
   clampFurnitureToRoom,
   computeSunPosition,
   distance3D,
@@ -19,9 +20,9 @@ import {
   polygonArea3D,
   snapAngleRad,
   snapValue,
-} from './geometry.js?v=0.7.0';
-import { disposeCachedTextures } from './materials.js?v=0.7.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.7.0';
+} from './geometry.js?v=0.8.0';
+import { disposeCachedTextures } from './materials.js?v=0.8.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.8.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -1465,6 +1466,7 @@ export class StudioEngine {
       for (let j = 0; j < this.furnitureItems.length; j++) {
         if (i === j || plano(this.furnitureItems[i]) || plano(this.furnitureItems[j])) continue;
         if (faixa[i][0] >= faixa[j][1] - 0.01 || faixa[j][0] >= faixa[i][1] - 0.01) continue;
+        if (isTuckedChair(this.furnitureItems[i], this.furnitureItems[j])) continue;
         if (checkCollision(boxes[i], boxes[j])) {
           hit = true;
           break;
