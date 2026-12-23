@@ -167,3 +167,14 @@ Edição de móveis, acabamento por face e planta 2D.
 - `src/distancias.js` (conta pura testada): folgas ao arrastar, em SVG por cima da cena, sem tocar na renderização.
 - Fora desta fatia: Dividir 2D/3D, andares no topo, conversa com IA, barras próprias de plantar e chão.
 - Ajuste de fidelidade: fita do sol em uma linha; catálogo com categorias, busca e miniaturas (`miniaturas.js`, cache no aparelho); ações da peça em ícones; piso métrico só ao editar planta; enquadramento no celular (`enquadrar.js`).
+
+## v0.17.0 (23/12/2026)
+- Modelo fiel do terreno: `modelo.json` (índice) + `modelo-*.bin` (gzip) no projeto da conta. Só dados: formas em inteiros com diferenças, imagens WebP, instâncias das plantas, colisão, fichas e volume de luz do céu já medido. Formato e validação em `src/modelo-pacote.js`; shaders genéricos em `src/modelo-luz.js`; cena, níveis de detalhe, caminhada e luz em `src/modelo-fiel.js`; carga, cópia no aparelho, camadas e ficha em `src/modelo-ui.js`.
+- O modelo tem cena própria e usa a câmera do Estúdio; `siteGroup` (medida, platô, paisagismo) muda de cena junto. Medidas continuam pelo relevo oficial (`site-pack.js`).
+- Materiais preparados com `compileAsync` já com a curva de tom e o alvo certos; sem isso o primeiro quadro travava por segundos. Reflexo e acabamento só ligam depois da carga.
+- A luz é a do modelo até a pessoa mexer na hora ou no mês.
+- `sw.js`: abre sem internet. Com internet tudo vem da rede, conferido (`no-cache`); cada versão tem a própria cópia, que só vale completa. Emergência: publicar `version.json` com `"sw": "desligar"` apaga as cópias e desinstala.
+- A cópia do modelo no aparelho só abre com a conta que a baixou; sair fecha o modelo e a ficha; Esquecer apaga tudo.
+- Tetos do pacote em `TETOS` (`src/modelo-pacote.js`).
+- Envio: `worker/enviar-modelo.mjs` (conferir, enviar, voltar). O índice troca por último e a versão anterior fica guardada.
+- `tests/privado.test.mjs` falha se arquivo ou coordenada de terreno real entrar no repositório.

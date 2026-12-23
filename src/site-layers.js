@@ -3,8 +3,8 @@
  * Funções puras, sem Three.js: validar, editar (com desfazer), decidir a sincronia com a nuvem e calcular sombras.
  * Coordenadas sempre em UTM (E, N), as mesmas do terreno.json; a conversão para a cena fica em site-pack.js.
  */
-import { computeSunPosition } from './geometry.js?v=0.16.1';
-import { pointInPolygon } from './site-pack.js?v=0.16.1';
+import { computeSunPosition } from './geometry.js?v=0.17.0';
+import { pointInPolygon } from './site-pack.js?v=0.17.0';
 
 export const NOME_CAMADAS = 'camadas.json';
 export const TIPOS_AREA = ['grama', 'brita', 'terra', 'agua', 'horta', 'calcada'];

@@ -1,6 +1,28 @@
 {
   "versoes": [
     {
+      "v": "0.17.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "O sítio em modelo fiel",
+          "como": "Entre na sua conta e abra Sítio. Na primeira vez baixa; depois abre do aparelho, até sem internet. Ao sair da conta, ele fecha."
+        },
+        {
+          "t": "Caminhar pelo sítio",
+          "como": "Toque em Passeio. No PC, W A S D e arraste para olhar; no celular, segure as setas. Você não atravessa os obstáculos."
+        },
+        {
+          "t": "Ficha das plantas",
+          "como": "Dois cliques (ou toques) numa planta ou canteiro mostram código, nome, porte e se a espécie está confirmada."
+        },
+        {
+          "t": "Camadas",
+          "como": "Aba Terreno: ligue e desligue cada camada do modelo. A hora do sol também vale no sítio."
+        }
+      ]
+    },
+    {
       "v": "0.16.1",
       "data": "23/12/2026",
       "itens": [
