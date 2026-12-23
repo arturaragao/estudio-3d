@@ -63,7 +63,7 @@
   <header class="topbar">
     <div class="topbar-left grupo grafite">
       <details id="menu-projeto" class="menu projeto">
-        <summary aria-label="Projeto: trocar ambiente, abrir e exportar" title="Projeto: trocar ambiente, abrir e exportar"><span id="scene-title" class="scene-title">Sala Exemplo</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <summary aria-label="Projeto: trocar ambiente, abrir e exportar" title="Projeto: trocar ambiente, abrir e exportar"><span id="scene-title" class="scene-title">Sala Exemplo</span><span id="scene-sitio" class="scene-title">Sítio</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="menu-flut grafite">
           <div class="seg larga" role="group" aria-label="Ambiente">
             <button type="button" data-env="house" aria-pressed="true">Casa</button>
@@ -183,7 +183,11 @@
   <aside id="studio-panel" class="studio-panel grafite" aria-label="Controles do Estúdio">
     <div class="panel-head">
       <strong id="panel-title" class="t-head">Explorar</strong>
-      <button id="btn-collapse-panel" class="btn sm plain" type="button">Ocultar</button>
+      <div id="sel-head">
+        <div id="sel-name" class="t-head">Selecionado</div>
+        <small id="sel-dims" class="num"></small>
+      </div>
+      <button id="btn-collapse-panel" class="btn-x" type="button" aria-label="Ocultar painel" title="Ocultar painel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
 
     <div class="panel-body">
@@ -311,41 +315,32 @@
 
       <!-- ABA 4: MOBILIAR -->
       <section id="sec-furnish" class="panel-section">
-        <div id="selected-furniture-card" class="group" style="display:none">
-          <div class="cell">
-            <div class="cell-t">
-              <div id="sel-name">Selecionado</div>
-              <small id="sel-dims" class="num"></small>
-            </div>
-            <span id="sel-collision" class="badge bad" style="display:none">Encostando</span>
-          </div>
-          <div class="cell">
-            <span class="cell-t">Controle 3D</span>
-            <div class="seg" role="group" aria-label="Modo do gizmo">
-              <button type="button" data-gizmo="translate" aria-pressed="true">Mover</button>
-              <button type="button" data-gizmo="rotate" aria-pressed="false">Girar</button>
-            </div>
-          </div>
-          <label class="cell" for="chk-snap">
-            <span class="cell-t">Encaixe (parede, vizinhos, 15°)</span>
-            <input id="chk-snap" class="switch" type="checkbox" checked>
-          </label>
-          <div class="cell">
-            <span class="cell-t">Reforma</span>
+        <div id="selected-furniture-card" class="peca" style="display:none">
+          <span id="sel-collision" class="badge bad" style="display:none">Encostando</span>
+          <div class="peca-linha">
+            <span class="t-foot">Reforma</span>
             <div class="seg" role="group" aria-label="Status de reforma">
               <button type="button" data-status="keep" aria-pressed="false">Manter</button>
               <button type="button" data-status="demolish" aria-pressed="false">Demolir</button>
               <button type="button" data-status="build" aria-pressed="true">Novo</button>
             </div>
           </div>
-          <label class="cell" for="sel-swap">
-            <span class="cell-t">Trocar por</span>
-            <select id="sel-swap"><option value="">Escolher…</option></select>
-          </label>
-          <div class="hrow" style="padding:var(--s2) var(--s3)">
-            <button id="btn-rot-90" class="btn sm wide" type="button">Girar 90°</button>
-            <button id="btn-dup-furniture" class="btn sm wide" type="button">Duplicar</button>
-            <button id="btn-del-furniture" class="btn danger sm" type="button">Apagar</button>
+          <div class="peca-linha">
+            <span class="t-foot">Trocar por</span>
+            <button id="btn-trocar-todos" class="btn-texto" type="button" aria-expanded="false">Ver todos</button>
+          </div>
+          <div id="trocar-minis" class="trocar-minis"></div>
+          <select id="sel-swap" class="so-leitor" aria-label="Trocar por" tabindex="-1"><option value="">Escolher…</option></select>
+          <div class="barrinha" role="toolbar" aria-label="Ações do móvel">
+            <button data-gizmo="translate" aria-pressed="true" type="button" aria-label="Mover" title="Mover"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg><span class="so-leitor">Mover</span></button>
+            <button data-gizmo="rotate" aria-pressed="false" type="button" aria-label="Girar" title="Girar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="so-leitor">Girar</span></button>
+            <button id="btn-rot-90" type="button" aria-label="Girar 90°" title="Girar 90°"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9a5 5 0 0 1 5-5h9"/><path d="m15 1 3 3-3 3"/><rect x="10" y="11" width="10" height="9" rx="1"/></svg><span class="so-leitor">Girar 90°</span></button>
+            <label class="ic-chave" for="chk-snap" title="Encaixe na parede e nos vizinhos, 15°">
+              <input id="chk-snap" type="checkbox" checked aria-label="Encaixe (parede, vizinhos, 15°)">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v9a6 6 0 0 0 12 0V3M6 8h4M14 8h4M10 3v9a2 2 0 0 0 4 0V3M6 3h4M14 3h4"/></svg>
+            </label>
+            <button id="btn-dup-furniture" type="button" aria-label="Duplicar" title="Duplicar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="so-leitor">Duplicar</span></button>
+            <button id="btn-del-furniture" class="perigo" type="button" aria-label="Apagar" title="Apagar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></svg><span class="so-leitor">Apagar</span></button>
           </div>
         </div>
 
@@ -383,7 +378,11 @@
             <div class="stack" style="padding:0 var(--s3) var(--s3);gap:var(--s2)">
               <button id="btn-site-measure" class="btn sm wide" type="button" aria-pressed="false" disabled>Medir no terreno</button>
               <button id="btn-site-edit-plan" class="btn sm wide" type="button" hidden>Editar planta da casa</button>
-              <button id="btn-site-pack" class="btn sm plain" type="button">Abrir pacote do aparelho (terreno.json, orto.jpg, casa.json e camadas.json)</button>
+              <button id="btn-site-pack" class="btn sm plain" type="button">Abrir um sítio salvo neste aparelho</button>
+              <details class="detalhe">
+                <summary>Quais arquivos escolher</summary>
+                <p class="t-foot">Escolha juntos: terreno.json, orto.jpg, casa.json e camadas.json.</p>
+              </details>
               <input id="site-pack-input" type="file" multiple accept=".json,.jpg,.jpeg,.png,application/json,image/*" hidden>
               <button id="btn-site-forget" class="btn sm plain" type="button" hidden>Esquecer cópia deste aparelho</button>
             </div>
@@ -442,8 +441,8 @@
             <input id="chk-cutaway" class="switch" type="checkbox" checked>
           </label>
           <label class="cell" for="chk-grid">
-            <span class="cell-t">Piso métrico (1 m)</span>
-            <input id="chk-grid" class="switch" type="checkbox" checked>
+            <span class="cell-t">Piso métrico (1 m)<small>Aparece sozinho ao editar a planta</small></span>
+            <input id="chk-grid" class="switch" type="checkbox">
           </label>
           <label class="cell" id="cel-splat" for="chk-splat" hidden>
             <span class="cell-t">Splat (.spz / .ply)</span>
@@ -479,7 +478,18 @@
       </section>
 
       <section id="sec-sun" class="panel-section">
-        <div class="group">
+        <div class="fita">
+          <button id="btn-sol-agora" class="fita-btn" type="button">Agora</button>
+          <div class="fita-trilho">
+            <strong id="sun-hour-val" class="num">10:00</strong>
+            <input id="sun-hour" type="range" min="0" max="23.5" step="0.5" value="10" aria-label="Hora do dia">
+            <div class="fita-horas" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+          </div>
+          <button id="btn-sol-tocar" class="fita-btn" type="button" aria-pressed="false" aria-label="Animar o dia" title="Animar o dia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8Z"/></svg></button>
+          <details id="menu-sol" class="menu acima">
+            <summary aria-label="Mês, cidade e luz" title="Mês, cidade e luz"><span id="sol-data-mes">Junho</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="menu-flut grafite">
+              <div class="group">
           <div class="cell">
             <div class="cell-t">
               <div>Luz</div>
@@ -493,32 +503,29 @@
           </div>
           
         </div>
-        <div class="group">
-          <div class="cell">
+              <div class="group">
+                <div class="cell">
             <span class="cell-t">Cidade (SC)</span>
             <div class="seg" role="group" aria-label="Cidade">
               <button type="button" data-city="blumenau" aria-pressed="true">Blumenau</button>
               <button type="button" data-city="itajai" aria-pressed="false">Itajaí</button>
             </div>
           </div>
-          <div class="range-row">
+                <div class="range-row">
             <div class="range-head">
               <label for="sun-month">Mês do ano</label>
               <strong id="sun-month-val" class="num">Junho</strong>
             </div>
             <input id="sun-month" type="range" min="1" max="12" step="1" value="6">
           </div>
-          <div class="range-row">
-            <div class="range-head">
-              <label for="sun-hour">Hora do dia</label>
-              <strong id="sun-hour-val" class="num">10:00</strong>
-            </div>
-            <input id="sun-hour" type="range" min="6" max="18" step="0.5" value="10">
-          </div>
-          <div class="cell">
+                <div class="cell">
             <span class="cell-t">Posição solar</span>
             <span id="sun-info" class="cell-v num">—</span>
           </div>
+              </div>
+            </div>
+          </details>
+          <button id="btn-sol-fechar" class="fita-btn" type="button" aria-label="Fechar o sol" title="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
       </section>
     </div>
@@ -526,9 +533,10 @@
 
   <div id="barra-mobiliar" class="barra-mobiliar grafite" role="region" aria-label="Catálogo de móveis">
     <div class="barra-topo">
-      <strong class="t-foot barra-titulo">Catálogo <span class="so-pc">realista (metros)</span></strong>
+      <div id="cat-abas" class="cat-abas" role="group" aria-label="Categorias"></div>
+      <input id="cat-busca" type="search" placeholder="Buscar móvel" aria-label="Buscar móvel">
       <details id="menu-custom" class="menu acima">
-        <summary aria-label="Bloco com suas medidas ou arquivo .glb" title="Bloco com suas medidas ou arquivo .glb"><span>Medidas e .glb</span></summary>
+        <summary aria-label="Bloco com suas medidas ou arquivo .glb" title="Bloco com suas medidas ou arquivo .glb"><span>Medidas<span class="so-pc"> e .glb</span></span></summary>
         <div class="menu-flut grafite">
           <div class="group">
           <div class="panel-head" style="padding:var(--s2) var(--s3)">
@@ -563,7 +571,7 @@
         </div>
       </details>
       <details id="menu-lista" class="menu acima">
-        <summary aria-label="Móveis já colocados" title="Móveis já colocados"><span>Já colocados</span></summary>
+        <summary aria-label="Móveis já colocados" title="Móveis já colocados"><span><span class="so-pc">Já colocados</span><span class="so-cel">Lista</span></span></summary>
         <div class="menu-flut grafite">
           <div id="furniture-list" class="group"></div>
         </div>
@@ -571,6 +579,7 @@
       <button id="btn-barra" class="btn sm plain" type="button" aria-expanded="true">Recolher</button>
     </div>
     <div class="catalogo" id="catalog-grid"></div>
+    <p id="cat-vazio" class="t-foot" hidden>Nenhum móvel com esse nome.</p>
   </div>
 
   <button id="btn-voltar-paineis" class="btn pill grafite" type="button">Mostrar painéis</button>

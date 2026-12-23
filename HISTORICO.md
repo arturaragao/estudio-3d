@@ -146,4 +146,5 @@ Edição de móveis, acabamento por face e planta 2D.
 - `ui.css` por cima do kit (grafite; acento neutro na casa, verde no sítio, terracota em Paredes e Reforma por `:has()`); fontes Red Hat (OFL) em `assets/fonts`.
 - Os controles só mudaram de lugar no `index.html` (mesmos IDs e `data-*`, conferidos em `tests/tela.test.mjs`). Abas novas: Pintar e Camadas. `src/ui.js` cuida de menus, Mais, recolher e tecla H.
 - `src/distancias.js` (conta pura testada): folgas ao arrastar, em SVG por cima da cena, sem tocar na renderização.
-- Fora desta fatia: Dividir 2D/3D, andares no topo, barrinha junto da peça, conversa com IA, barras próprias de plantar e chão.
+- Fora desta fatia: Dividir 2D/3D, andares no topo, conversa com IA, barras próprias de plantar e chão.
+- Ajuste de fidelidade: fita do sol em uma linha; catálogo com categorias, busca e miniaturas (`miniaturas.js`, cache no aparelho); ações da peça em ícones; piso métrico só ao editar planta; enquadramento no celular (`enquadrar.js`).

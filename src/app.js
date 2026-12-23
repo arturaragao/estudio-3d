@@ -1,6 +1,9 @@
 import { iniciarNovidades } from './novidades.js?v=0.16.0';
 import { iniciarCasca } from './ui.js?v=0.16.0';
 import { iniciarDistancias } from './distancias.js?v=0.16.0';
+import { medidaCurta } from './catalogo.js?v=0.16.0';
+import { iniciarPaineis } from './paineis.js?v=0.16.0';
+import { iniciarEnquadramento } from './enquadrar.js?v=0.16.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -291,6 +294,7 @@ function switchTab(tab) {
 
   showPanelSection(tab);
   openPanel();
+  engine.setGridVisible(tab === 'plan' || document.getElementById('chk-grid').checked);
 
   if (tab === 'measure') {
     engine.setTool(measureMode === 'area' ? 'measure-area' : 'measure-line');
@@ -300,7 +304,7 @@ function switchTab(tab) {
         : 'Clique em 2 pontos na sala para medir';
   } else if (tab === 'furnish') {
     engine.setTool('furnish');
-    toolHintEl.textContent = 'Toque num móvel; arraste para mover (encaixa na parede e nos vizinhos)';
+    toolHintEl.textContent = matchMedia('(pointer: coarse)').matches ? 'Dois toques num móvel para selecionar' : 'Dois cliques num móvel para selecionar';
   } else if (tab === 'clip') {
     engine.setTool('clip');
     toolHintEl.textContent = 'Use as setas 3D para ajustar a caixa de recorte';
@@ -1303,9 +1307,12 @@ function buildCatalogGrid() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'catalog-btn';
+    btn.dataset.id = item.id;
+    btn.title = `${item.name}, ${item.height.toFixed(2)} m de altura`;
     btn.innerHTML = `
+      <img data-mini="${item.id}" alt="" width="96" height="67">
       <strong>${item.name}</strong>
-      <span>${item.width.toFixed(2)} × ${item.depth.toFixed(2)} × ${item.height.toFixed(2)} m</span>
+      <span>${medidaCurta(item)}</span>
     `;
     btn.addEventListener('click', () => {
       engine.addFurnitureBox({ ...item, id: undefined, status: 'build' });
@@ -2735,6 +2742,9 @@ passo('cmdk', () => {
 
 iniciarCasca();
 iniciarDistancias(engine, canvas);
+iniciarPaineis(engine);
+iniciarEnquadramento(engine, canvas, () => currentPlan);
+engine.setGridVisible(currentTab === 'plan' || document.getElementById('chk-grid').checked);
 
 window.__estudioReady = true;
 
