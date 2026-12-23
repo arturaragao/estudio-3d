@@ -8,17 +8,19 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.13.0';
-import { StudioEngine } from './studio-engine.js?v=0.13.0';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.13.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.13.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.13.0';
-import { buildPlan } from './plan-builder.js?v=0.13.0';
-import { planParaVista } from './scenarios.js?v=0.13.0';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.13.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.13.0';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.13.0';
-import { criarEditorSitio } from './site-editor.js?v=0.13.0';
+} from './geometry.js?v=0.14.0';
+import { StudioEngine } from './studio-engine.js?v=0.14.0';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.14.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.14.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.14.0';
+import { buildPlan } from './plan-builder.js?v=0.14.0';
+import { planParaVista } from './scenarios.js?v=0.14.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.14.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.14.0';
+import { planta2dSVG } from './planta2d.js?v=0.14.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.14.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.14.0';
+import { criarEditorSitio } from './site-editor.js?v=0.14.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -73,7 +75,9 @@ let bookmarks = [];
 let plateau = { x: 0, z: 0, w: 12, d: 10, elevation: 3.5 };
 let currentPlan = null; // planta de vários cômodos ativa (null = Sala Exemplo ou scan)
 
+const redoBtn = document.getElementById('btn-redo');
 const undoStack = [];
+const redoStack = [];
 let isRestoringHistory = false;
 
 let engine;
@@ -91,6 +95,11 @@ try {
     onSelectionChange: (item) => {
       updateSelectedCard(item);
     },
+    onFurniturePick: () => {
+      switchTab('furnish');
+      panelEl.querySelector('.panel-section.ativa')?.parentElement.scrollTo(0, 0);
+    },
+    onSurfacePick: (sel) => openSurface(sel),
     onPlanSelect: (id) => {
       if (!currentPlan) return;
       selectedRoomId = id;
@@ -131,30 +140,50 @@ function getCurrentSnapshot() {
   );
 }
 
+function atualizarHistorico() {
+  undoBtn.disabled = undoStack.length <= 1;
+  redoBtn.disabled = redoStack.length === 0;
+}
+
+/** O horário de gravação não conta: sem isso toda foto do projeto parece nova. */
+const semHora = (snap) => snap.replace(/"savedAt": "[^"]*",?/, '');
+
 function pushHistorySnapshot() {
   const snap = getCurrentSnapshot();
-  if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snap) return;
+  if (undoStack.length > 0 && semHora(undoStack[undoStack.length - 1]) === semHora(snap)) return;
   undoStack.push(snap);
+  redoStack.length = 0;
   if (undoStack.length > 25) undoStack.shift();
-  undoBtn.disabled = undoStack.length <= 1;
+  atualizarHistorico();
+}
+
+function restaurar(snap, aviso) {
+  isRestoringHistory = true;
+  try {
+    applyLoadedProject(parseProject(snap));
+    saveToLocal();
+    window.kitui?.toast(aviso);
+  } finally {
+    isRestoringHistory = false;
+    atualizarHistorico();
+  }
 }
 
 function performUndo() {
   if (undoStack.length <= 1) return;
-  undoStack.pop();
-  const prev = undoStack[undoStack.length - 1];
-  isRestoringHistory = true;
-  try {
-    applyLoadedProject(parseProject(prev));
-    saveToLocal();
-    window.kitui?.toast('Ação desfeita');
-  } finally {
-    isRestoringHistory = false;
-    undoBtn.disabled = undoStack.length <= 1;
-  }
+  redoStack.push(undoStack.pop());
+  restaurar(undoStack[undoStack.length - 1], 'Ação desfeita');
+}
+
+function performRedo() {
+  if (redoStack.length === 0) return;
+  const snap = redoStack.pop();
+  undoStack.push(snap);
+  restaurar(snap, 'Ação refeita');
 }
 
 undoBtn.addEventListener('click', performUndo);
+redoBtn.addEventListener('click', performRedo);
 
 // ---------- TEMA CLARO / ESCURO ----------
 function applyTheme(theme) {
@@ -264,7 +293,7 @@ function switchTab(tab) {
         : 'Clique em 2 pontos na sala para medir';
   } else if (tab === 'furnish') {
     engine.setTool('furnish');
-    toolHintEl.textContent = 'Toque num móvel e use as setas 3D para mover ou girar';
+    toolHintEl.textContent = 'Toque num móvel; arraste para mover (encaixa na parede e nos vizinhos)';
   } else if (tab === 'clip') {
     engine.setTool('clip');
     toolHintEl.textContent = 'Use as setas 3D para ajustar a caixa de recorte';
@@ -286,7 +315,8 @@ function switchTab(tab) {
 }
 
 function showPanelSection(key) {
-  const title = key === 'reform' && envMode === 'site' ? 'Platô & Terraplanagem' : TAB_TITLES[key];
+  if (key !== 'surface') engine.selectSurface(null);
+  const title = key === 'surface' ? 'Acabamento' : key === 'reform' && envMode === 'site' ? 'Platô & Terraplanagem' : TAB_TITLES[key];
   panelTitleEl.textContent = title || 'Estúdio';
   document.querySelectorAll('.panel-section').forEach((sec) => {
     sec.classList.toggle('ativa', sec.id === `sec-${key}`);
@@ -374,6 +404,146 @@ document.getElementById('chk-grid').addEventListener('change', (e) => {
   engine.setGridVisible(e.target.checked);
 });
 
+/** Cor ou piso em todos os cômodos; o que foi escolhido face a face sai, porque a última escolha vale. */
+function aplicarEmTudo({ wall, floor }) {
+  const campo = wall ? 'faces' : 'floorSkin';
+  if (currentPlan?.rooms.some((r) => r[campo])) {
+    const next = structuredClone(currentPlan);
+    for (const r of next.rooms) {
+      delete r[campo];
+      if (wall) r.wall = wall;
+      else r.floor = floor;
+    }
+    rebuildPlan(next);
+  } else {
+    engine.setRoomFinishes(wall, floor);
+  }
+}
+
+/** Uma mudança num cômodo da planta base (reconstrói e entra no desfazer). */
+function mudarComodo(roomId, fn) {
+  const next = structuredClone(currentPlan);
+  fn(next.rooms.find((r) => r.id === roomId));
+  rebuildPlan(next);
+}
+
+// ---------- ACABAMENTO DE UMA FACE DE PAREDE OU DE UM PISO ----------
+const SIDE_FACE = { n: 'parede de cima', s: 'parede de baixo', w: 'parede da esquerda', e: 'parede da direita', piso: 'piso' };
+
+function openSurface(sel) {
+  if (!sel) {
+    if (engine.surfaceSel) switchTab(currentTab);
+    return;
+  }
+  if (!currentPlan?.rooms.some((r) => r.id === sel.roomId)) {
+    window.kitui?.toast('Cômodo que só existe no cenário: troque para a planta atual para pintar.');
+    return;
+  }
+  sunOpen = false;
+  document.getElementById('btn-sun-panel').setAttribute('aria-pressed', 'false');
+  engine.selectSurface(sel);
+  showPanelSection('surface');
+  openPanel();
+  renderSurface();
+}
+
+function renderSurface() {
+  const sel = engine.surfaceSel;
+  const room = sel && currentPlan?.rooms.find((r) => r.id === sel.roomId);
+  if (!room) {
+    if (sel) switchTab(currentTab);
+    return;
+  }
+  const atual = sel.side === 'piso' ? room.floorSkin : room.faces?.[sel.side];
+  const aplicar = (surface) => rebuildPlan(setSurface(currentPlan, sel.roomId, sel.side, surface));
+  document.getElementById('surface-name').textContent = `${room.name}: ${SIDE_FACE[sel.side]}`;
+  document.getElementById('surface-materials').replaceChildren(...SURFACE_MATERIALS.map((mat) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = mat.name;
+    b.dataset.material = mat.id;
+    b.setAttribute('aria-pressed', String(mat.id === atual?.m));
+    b.addEventListener('click', () => aplicar({ m: mat.id, c: mat.colors.includes(atual?.c) ? atual.c : mat.colors[0] }));
+    return b;
+  }));
+  const material = surfaceMaterial(atual?.m) || SURFACE_MATERIALS[0];
+  document.getElementById('surface-colors').replaceChildren(...material.colors.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.background = c;
+    b.title = c;
+    b.dataset.color = c;
+    b.setAttribute('aria-label', `${material.name} ${c}`);
+    b.setAttribute('aria-pressed', String(c === atual?.c));
+    b.addEventListener('click', () => aplicar({ m: material.id, c }));
+    return b;
+  }));
+  const custom = document.getElementById('surface-color');
+  custom.value = atual?.c || material.colors[0];
+  custom.onchange = () => {
+    aplicar({ m: material.id, c: custom.value });
+    custom.blur(); // com o foco no campo o Ctrl+Z seria ignorado
+  };
+  const reset = document.getElementById('btn-surface-reset');
+  reset.disabled = !atual;
+  reset.onclick = () => aplicar(null);
+}
+
+document.getElementById('btn-surface-close').addEventListener('click', () => switchTab(currentTab));
+
+// ---------- PLANTA BAIXA 2D ----------
+let planta2d = null;
+
+function baixar(blob, ext) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${sceneName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'planta'}-2d.${ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// Também no painel Explorar: no computador a barra de abas fica escondida (só Ctrl+K leva à aba Planta).
+function abrirPlanta2d(e) {
+  if (!currentPlan) return;
+  const shown = planParaVista(currentPlan, { ...engine.planView, andar: 'ambos', diferenca: false });
+  planta2d = planta2dSVG(shown, engine.furnitureItems);
+  document.getElementById('planta2d-view').innerHTML = planta2d.svg;
+  window.kitui?.sheet('sheet-planta2d', true, e);
+}
+document.getElementById('btn-plan-2d').addEventListener('click', abrirPlanta2d);
+document.getElementById('btn-plan-2d-explorar').addEventListener('click', abrirPlanta2d);
+
+document.getElementById('btn-2d-svg').addEventListener('click', () => {
+  if (!planta2d) return;
+  baixar(new Blob([planta2d.svg], { type: 'image/svg+xml' }), 'svg');
+  window.kitui?.toast('Planta em SVG salva');
+});
+
+document.getElementById('btn-2d-png').addEventListener('click', () => {
+  if (!planta2d) return;
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([planta2d.svg], { type: 'image/svg+xml;charset=utf-8' }));
+  img.onload = () => {
+    const k = Math.min(2, 4096 / Math.max(planta2d.width, planta2d.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(planta2d.width * k);
+    c.height = Math.round(planta2d.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob((blob) => {
+      baixar(blob, 'png');
+      window.kitui?.toast('Planta em PNG salva');
+    }, 'image/png');
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    window.kitui?.toast('Não foi possível gerar o PNG');
+  };
+  img.src = url;
+});
+
 function buildFinishesUI() {
   const swWrap = document.getElementById('wall-swatches');
   swWrap.innerHTML = '';
@@ -387,7 +557,7 @@ function buildFinishesUI() {
     btn.setAttribute('aria-pressed', String(wf.id === wallFinish));
     btn.addEventListener('click', () => {
       wallFinish = wf.id;
-      engine.setRoomFinishes(wallFinish, floorFinish);
+      aplicarEmTudo({ wall: wallFinish });
       swWrap.querySelectorAll('.swatch').forEach((s) => {
         s.setAttribute('aria-pressed', String(s === btn));
       });
@@ -408,7 +578,7 @@ function buildFinishesUI() {
     btn.setAttribute('aria-pressed', String(ff.id === floorFinish));
     btn.addEventListener('click', () => {
       floorFinish = ff.id;
-      engine.setRoomFinishes(wallFinish, floorFinish);
+      aplicarEmTudo({ floor: floorFinish });
       flWrap.querySelectorAll('.chip').forEach((c) => {
         c.setAttribute('aria-pressed', String(c === btn));
       });
@@ -622,6 +792,7 @@ function updatePlanUI() {
     b.setAttribute('aria-pressed', String(b.dataset.plan === active));
   });
   document.getElementById('plan-editor').hidden = !currentPlan;
+  document.getElementById('btn-plan-2d-explorar').hidden = !currentPlan;
   document.getElementById('plan-empty').hidden = Boolean(currentPlan);
   const area = currentPlan ? currentPlan.rooms.reduce((a, r) => a + inner(r.w) * inner(r.d), 0) : 0;
   document.getElementById('plan-label').textContent = currentPlan
@@ -632,6 +803,9 @@ function updatePlanUI() {
     : 'Cor das paredes';
   if (currentPlan && !currentPlan.rooms.some((r) => r.id === selectedRoomId)) selectedRoomId = null;
   painelCenarios.render(currentPlan);
+  if (engine.surfaceSel) renderSurface();
+  // Desfazer até a Sala Exemplo apaga a seleção: o painel Acabamento não pode sobrar sem planta.
+  else if (document.getElementById('sec-surface').classList.contains('ativa')) switchTab(currentTab);
   if (currentPlan) {
     renderPlanNote();
     renderRoomList();
@@ -829,6 +1003,10 @@ function renderRoomCard() {
     b.setAttribute('aria-label', `Parede ${wf.name}`);
     b.setAttribute('aria-pressed', String(wf.id === room.wall));
     b.addEventListener('click', () => {
+      if (room.faces) {
+        mudarComodo(room.id, (r) => { r.wall = wf.id; delete r.faces; });
+        return;
+      }
       engine.setPlanRoomFinish(room.id, { wall: wf.id });
       swRow.querySelectorAll('.swatch').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       renderRoomList();
@@ -839,10 +1017,19 @@ function renderRoomCard() {
   }
   const floorF = selectField('Piso', FLOOR_FINISHES.map((f) => [f.id, f.name]), room.floor);
   floorF.sel.addEventListener('change', () => {
+    if (room.floorSkin) {
+      mudarComodo(room.id, (r) => { r.floor = floorF.sel.value; delete r.floorSkin; });
+      return;
+    }
     engine.setPlanRoomFinish(room.id, { floor: floorF.sel.value });
     pushHistorySnapshot();
     saveToLocal();
   });
+  const skinBtn = document.createElement('button');
+  skinBtn.type = 'button';
+  skinBtn.className = 'btn sm wide';
+  skinBtn.textContent = 'Material do piso (tijolo, ripado…)';
+  skinBtn.addEventListener('click', () => openSurface({ roomId: room.id, side: 'piso' }));
 
   const opsH = document.createElement('div');
   opsH.className = 't-foot room-sub';
@@ -908,7 +1095,7 @@ function renderRoomCard() {
     window.kitui?.toast(`${room.name} apagado`, 'Desfazer', () => rebuildPlan(prev));
   });
 
-  body.append(nameWrap, dims, area, colorsH, swRow, floorF.wrap, opsH, opsList, addRow, addBtn, del);
+  body.append(nameWrap, dims, area, colorsH, swRow, floorF.wrap, skinBtn, opsH, opsList, addRow, addBtn, del);
 }
 
 document.querySelectorAll('[data-plan]').forEach((btn) => {
@@ -1111,13 +1298,26 @@ function buildCatalogGrid() {
       <span>${item.width.toFixed(2)} × ${item.depth.toFixed(2)} × ${item.height.toFixed(2)} m</span>
     `;
     btn.addEventListener('click', () => {
-      engine.addFurnitureBox({ ...item, status: 'build' });
+      engine.addFurnitureBox({ ...item, id: undefined, status: 'build' });
       window.kitui?.toast(`${item.name} inserido`);
     });
     grid.appendChild(btn);
   }
 }
 buildCatalogGrid();
+
+const swapSel = document.getElementById('sel-swap');
+swapSel.append(...FURNITURE_CATALOG.map((item) => new Option(item.name, item.id)));
+swapSel.addEventListener('change', () => {
+  const spec = FURNITURE_CATALOG.find((i) => i.id === swapSel.value);
+  swapSel.value = '';
+  swapSel.blur(); // com o foco no campo o Ctrl+Z seria ignorado
+  const sel = engine.getSelectedFurniture();
+  if (!spec || !sel) return;
+  const antes = sel.name;
+  engine.replaceFurniture(sel.id, spec);
+  window.kitui?.toast(`${antes} trocado por ${spec.name}`, 'Desfazer', performUndo);
+});
 
 document.querySelectorAll('[data-gizmo]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2351,9 +2551,10 @@ try {
 // Atalhos de teclado
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+  if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
     e.preventDefault();
-    performUndo();
+    if (e.key.toLowerCase() === 'y' || e.shiftKey) performRedo();
+    else performUndo();
     return;
   }
   if (e.key === '1') setCamera('orbit');

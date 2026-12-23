@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.13.0';
-import { createFloorMaterial, getWoodTexture } from './materials.js?v=0.13.0';
-import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.13.0';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.14.0';
+import { createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.14.0';
+import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.14.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -49,6 +49,7 @@ export function buildPlan(plan) {
       clippable: false,
       label: opts.label || '',
       roomId: opts.roomId || null,
+      side: opts.side || null,
     };
     parent.add(mesh);
     if (opts.structural) structuralMeshes.push(mesh);
@@ -68,7 +69,7 @@ export function buildPlan(plan) {
     }
     for (const room of fp.rooms) {
       const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(findWall(room.wall).color), roughness: 0.9 });
-      let floorMat = createFloorMaterial(findFloor(room.floor));
+      let floorMat = room.floorSkin ? createSurfaceMaterial(room.floorSkin) : createFloorMaterial(findFloor(room.floor));
       const roomGroup = new THREE.Group();
       roomGroup.name = room.name;
       floorGroup.add(roomGroup);
@@ -77,6 +78,7 @@ export function buildPlan(plan) {
       const floorMesh = box(roomGroup, room.w, slab, room.d, room.x + room.w / 2, -slab / 2, room.z + room.d / 2, floorMat, {
         structural: true, isFloor: true, castShadow: false, label: room.name, roomId: room.id,
       });
+      if (room.floorSkin) uvEmMetros(floorMesh);
       if (room.status === 'construir' || room.status === 'alterado') {
         const mark = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), novoMat);
         mark.rotation.x = -Math.PI / 2;
@@ -109,14 +111,21 @@ export function buildPlan(plan) {
             : { x: edge.line + offX, z: mid, w: half, d: end - start };
         };
 
+        // Acabamento só nesta face: o material vai no lado de dentro do bloco (ordem do BoxGeometry: +x -x +y -y +z -z).
+        const skin = room.faces?.[side];
+        const skinMat = skin ? createSurfaceMaterial(skin) : null;
+        const inward = edge.normal.x > 0 ? 0 : edge.normal.x < 0 ? 1 : edge.normal.z > 0 ? 4 : 5;
+        const pieceMat = skinMat ? Array.from({ length: 6 }, (_, i) => (i === inward ? skinMat : wallMat)) : wallMat;
+
         for (const piece of wallPieces(fp, room, side)) {
           // Área externa (garagem, varanda): só mureta de 1 m, sem parede cheia.
           const p = room.externo ? { ...piece, y1: Math.min(piece.y1, 1.0) } : piece;
           if (p.y1 <= p.y0) continue;
           const pos = place(p.start, p.end);
-          box(group, pos.w, p.y1 - p.y0, pos.d, pos.x, (p.y0 + p.y1) / 2, pos.z, wallMat, {
-            structural: true, isWall: true, roomId: room.id,
+          const wall = box(group, pos.w, p.y1 - p.y0, pos.d, pos.x, (p.y0 + p.y1) / 2, pos.z, pieceMat, {
+            structural: true, isWall: true, roomId: room.id, side,
           });
+          if (skinMat) uvEmMetros(wall);
         }
 
         // Detalhes das aberturas (cada cômodo desenha a metade dele; vidro e porta só uma vez).
@@ -165,6 +174,7 @@ export function buildPlan(plan) {
         setFloor(id) {
           const next = createFloorMaterial(findFloor(id));
           floorMesh.material = next;
+          delete room.floorSkin;
           floorMat.dispose();
           floorMat = next;
           room.floor = id;
@@ -208,7 +218,7 @@ export function buildPlan(plan) {
 
   const bounds = planBounds(plan);
   const rooms = plan.rooms.filter((r) => r.status !== 'remover').map((r) => ({
-    id: r.id, name: r.name, andar: andarDe(r), y: andarDe(r) ? (plan.height + (plan.laje ?? 0.12)) : 0, area: Math.max(0, (r.w - plan.wallT) * (r.d - plan.wallT)),
+    id: r.id, name: r.name, x: r.x, z: r.z, w: r.w, d: r.d, externo: r.externo, escada: r.escada, andar: andarDe(r), y: andarDe(r) ? (plan.height + (plan.laje ?? 0.12)) : 0, area: Math.max(0, (r.w - plan.wallT) * (r.d - plan.wallT)),
     center: { x: r.x + r.w / 2, z: r.z + r.d / 2 },
   }));
 
@@ -242,6 +252,20 @@ export function buildPlan(plan) {
       isPlan: true,
     },
   };
+}
+
+/** Coordenadas de textura em metros, para tijolo, ripa e tábua terem o tamanho real em qualquer peça. */
+function uvEmMetros(mesh) {
+  const { position: p, normal: n, uv } = mesh.geometry.attributes;
+  const o = mesh.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) + o.x;
+    const y = p.getY(i) + o.y;
+    const z = p.getZ(i) + o.z;
+    if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, z, y);
+    else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, x, z);
+    else uv.setXY(i, x, y);
+  }
 }
 
 /** Parede sem cômodo do outro lado (fachada): desenha vidro e porta mesmo sendo lado sul/leste. */

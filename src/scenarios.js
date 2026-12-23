@@ -3,7 +3,7 @@
  * Um cenário descreve, sobre a planta atual, os cômodos que adiciona, remove e altera:
  * { id, nome, descricao, adiciona: [cômodos], remove: [ids], altera: [{ id, ...campos }] }.
  */
-import { andarDe, cleanRoom, roomArea } from './floorplan.js?v=0.13.0';
+import { andarDe, cleanRoom, roomArea } from './floorplan.js?v=0.14.0';
 
 export const CUSTO_M2_PADRAO = 3000;
 export const VISTA_PADRAO = Object.freeze({ andar: 'ambos', cenario: 'atual', diferenca: false });
@@ -35,6 +35,9 @@ export function applyScenario(plan, scenario, { diferenca = false } = {}) {
       return;
     }
     const merged = { ...room, ...a, id: room.id };
+    // Cor ou piso trocado pelo cenário vale sobre o que foi pintado face a face na planta atual.
+    if ('wall' in a) delete merged.faces;
+    if ('floor' in a) delete merged.floorSkin;
     if (!('andar' in a) && room.andar) merged.andar = room.andar;
     if ('andar' in a && !a.andar) delete merged.andar;
     rooms.push({ ...cleanRoom(merged, i, ids), status: 'alterado' });
