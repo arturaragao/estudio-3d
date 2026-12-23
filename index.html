@@ -8,9 +8,9 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.18.1">
-  <link rel="stylesheet" href="styles.css?v=0.18.1">
-  <link rel="stylesheet" href="ui.css?v=0.18.1">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.19.0">
+  <link rel="stylesheet" href="styles.css?v=0.19.0">
+  <link rel="stylesheet" href="ui.css?v=0.19.0">
   <script type="importmap">
   {
     "imports": {
@@ -26,7 +26,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.18.1')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.19.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -69,6 +69,8 @@
             <button type="button" data-env="house" aria-pressed="true">Casa</button>
             <button type="button" data-env="site" aria-pressed="false">Sítio</button>
           </div>
+          <button data-fecha id="btn-casa-menu" class="btn pill casa-menu" type="button" hidden>Entrar na casa do sítio</button>
+          <button data-fecha id="btn-casa-copia" class="btn pill casa-menu" type="button" hidden>Voltar à outra versão da casa</button>
           <div class="group">
             <button data-fecha id="btn-open-files" class="cell" type="button"><span class="cell-t">Abrir arquivo ou projeto</span></button>
             <button data-fecha id="btn-save-json" class="cell" type="button">
@@ -170,6 +172,8 @@
   <div id="tool-hint" class="tool-hint glass" role="status" aria-live="polite"></div>
   <div id="modelo-carga" class="modelo-carga glass" role="status" hidden></div>
   <div id="jardim-futuro" class="jardim-futuro glass" hidden><span id="jardim-futuro-txt" role="status"></span><button id="jardim-hoje" class="btn sm" type="button">Voltar para hoje</button></div>
+  <button id="btn-entrar-casa" class="botao-casa" type="button" hidden>Entrar na casa</button>
+  <button id="btn-sair-casa" class="botao-casa" type="button" hidden>Sair da casa</button>
   <div id="andar-botoes" class="andar-botoes" hidden>
     <button id="andar-frente" class="glass" type="button" aria-label="Andar para a frente">▲</button>
     <button id="andar-tras" class="glass" type="button" aria-label="Andar para trás">▼</button>
@@ -734,7 +738,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.18.1"></script>
-  <script type="module" src="src/app.js?v=0.18.1"></script>
+  <script src="vendor/kit-ui.js?v=0.19.0"></script>
+  <script type="module" src="src/app.js?v=0.19.0"></script>
 </body>
 </html>

@@ -1,6 +1,24 @@
 {
   "versoes": [
     {
+      "v": "0.19.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Mudança na casa não se perde",
+          "como": "Fechar logo depois de mexer não perde a mudança: ela sobe ao reabrir. Se outro aparelho também mudou a casa, o Estúdio pergunta qual fica e guarda a outra no menu do projeto."
+        },
+        {
+          "t": "Por dentro da casa de campo",
+          "como": "Abra o menu do projeto e toque em Entrar na casa do sítio, ou em Sítio e Entrar na casa. O projeto que estava aberto fica guardado; Sair da casa volta para ele."
+        },
+        {
+          "t": "Móveis rústicos, lambri e forro de madeira",
+          "como": "Banco de canto, lareira, camas, lustres e janelas com quadrinhos. Cada peça se move, troca e apaga como as outras."
+        }
+      ]
+    },
+    {
       "v": "0.18.1",
       "data": "23/12/2026",
       "itens": [

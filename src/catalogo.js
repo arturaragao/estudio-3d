@@ -5,9 +5,9 @@ export const CATEGORIAS = [
 ];
 
 const GRUPOS = {
-  sala: 'sofa-capa rack-nicho sofa-3 poltrona mesa-centro tv painel-tv rack painel-liso rack-sala tv-articulada estante mesa-redonda luminaria',
-  quarto: 'cama-casal cama-solteiro criado guarda-roupa guarda-roupa-4p guarda-roupa-correr prateleira-cabeceira frigobar-mesa comoda armario guarda-roupa-canto tv-prata cortina-dupla ar-janela',
-  cozinha: 'mesa-toalha cadeira-concha mesa-6 cadeira banqueta carrinho balcao-gavetoes bancada-granito torneira cooktop coifa aereo-vidro torre-fornos forno microondas utensilios escorredor geladeira armario-alto armario-vidro gabinete-pia aereo-branco garrafas carrinho-metal balcao-cozinha-cuba',
+  sala: 'sofa-capa rack-nicho sofa-3 poltrona mesa-centro tv painel-tv rack painel-liso rack-sala tv-articulada estante mesa-redonda luminaria poltrona-reclinavel poltrona-madeira mesa-manta mesa-vidro pufe aparador-rustico',
+  quarto: 'cama-casal cama-solteiro criado guarda-roupa guarda-roupa-4p guarda-roupa-correr prateleira-cabeceira frigobar-mesa comoda armario guarda-roupa-canto tv-prata cortina-dupla ar-janela cama-estofada cama-cabeceira-madeira cabideiro',
+  cozinha: 'mesa-toalha cadeira-concha mesa-6 cadeira banqueta carrinho balcao-gavetoes bancada-granito torneira cooktop coifa aereo-vidro torre-fornos forno microondas utensilios escorredor geladeira armario-alto armario-vidro gabinete-pia aereo-branco garrafas carrinho-metal balcao-cozinha-cuba mesa-renda mesa-xadrez banco-canto banco-ripa bancada-bar prateleira-potes adega-nichos',
   escritorio: 'escrivaninha prateleira cadeira-giratoria gabinete-impressora impressora',
   gatos: 'arranhador arranhador-parede alimentador fonte cacto toca caixa-areia', banho: 'maquina-lavar tanque-lavanderia gabinete-banheiro vaso-sanitario bancada-banheiro bancada-banheiro-e box-vidro chuveiro toalheiro-argola toalheiro-barra barra-toalha lixeira-inox porta-papel gabinete-tanque bancada-lavanderia varal-teto',
   externa: 'mesa-gourmet-bancos espreguicadeira-piscina pergolado-madeira churrasqueira-porta registro-exaustor condensadora arvore-ipe-florido arvore-citrica palmeira-imperial',
