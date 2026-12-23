@@ -1,4 +1,4 @@
-import { iniciarNovidades } from './novidades.js?v=0.15.0';
+import { iniciarNovidades } from './novidades.js?v=0.15.1';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -9,20 +9,20 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.15.0';
-import { StudioEngine } from './studio-engine.js?v=0.15.0';
-import { guardarCopia, listarCopias } from './copias.js?v=0.15.0';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.15.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.15.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.15.0';
-import { buildPlan } from './plan-builder.js?v=0.15.0';
-import { planParaVista } from './scenarios.js?v=0.15.0';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.15.0';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.15.0';
-import { planta2dSVG } from './planta2d.js?v=0.15.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.15.0';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.15.0';
-import { criarEditorSitio } from './site-editor.js?v=0.15.0';
+} from './geometry.js?v=0.15.1';
+import { StudioEngine } from './studio-engine.js?v=0.15.1';
+import { guardarCopia, listarCopias } from './copias.js?v=0.15.1';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.15.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.15.1';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.15.1';
+import { buildPlan } from './plan-builder.js?v=0.15.1';
+import { planParaVista } from './scenarios.js?v=0.15.1';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.15.1';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.15.1';
+import { planta2dSVG } from './planta2d.js?v=0.15.1';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.15.1';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.15.1';
+import { criarEditorSitio } from './site-editor.js?v=0.15.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -233,6 +233,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
       switchTab('explore');
     }
     engine.setEnvironmentMode(envMode, plateau);
+    if (engine.activeTool === 'explore') toolHintEl.textContent = dicaExplorar(); // a dica é só da casa
     document.getElementById('btn-site-measure').disabled = !isSite;
     if (isSite) fitPlateauRanges();
     else setSiteMeasure(false);
@@ -296,7 +297,7 @@ function switchTab(tab) {
         : 'Clique em 2 pontos na sala para medir';
   } else if (tab === 'furnish') {
     engine.setTool('furnish');
-    toolHintEl.textContent = 'Toque num móvel; arraste para mover (encaixa na parede e nos vizinhos)';
+    toolHintEl.textContent = 'Dois cliques num móvel para escolher; depois arraste para mover';
   } else if (tab === 'clip') {
     engine.setTool('clip');
     toolHintEl.textContent = 'Use as setas 3D para ajustar a caixa de recorte';
@@ -304,11 +305,11 @@ function switchTab(tab) {
     engine.setTool('plan');
     if (currentPlan && engine.cameraMode !== 'top') setCamera('top');
     toolHintEl.textContent = currentPlan
-      ? 'Toque num cômodo; arraste para mover ou puxe as bolinhas para mudar o tamanho'
+      ? 'Dois cliques num cômodo; depois arraste para mover ou puxe as bolinhas'
       : '';
   } else {
     engine.setTool('explore');
-    toolHintEl.textContent = '';
+    toolHintEl.textContent = dicaExplorar();
   }
 
   if (tab === 'reform') {
@@ -354,7 +355,7 @@ document.getElementById('btn-sun-panel').addEventListener('click', (e) => {
     showPanelSection('sun');
     openPanel();
     engine.setTool('explore');
-    toolHintEl.textContent = '';
+    toolHintEl.textContent = dicaExplorar();
   } else {
     switchTab(currentTab);
   }
@@ -2612,7 +2613,12 @@ document.getElementById('btn-sala-nova').addEventListener('click', () => {
   trocarProjeto({ ...atual, plan: structuredClone(preset), furniture: structuredClone(preset.furniture) }, 'Sala nova aberta. A sua está guardada em cópia.');
 });
 
+function dicaExplorar() {
+  return currentPlan && engine.envMode === 'house' ? 'Dois cliques num móvel, parede ou piso para escolher' : '';
+}
+
 function refreshAllPanels() {
+  if (engine.activeTool === 'explore') toolHintEl.textContent = dicaExplorar();
   refreshSalaNova();
   refreshSun();
   renderMeasures();

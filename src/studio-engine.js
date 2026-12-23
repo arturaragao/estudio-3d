@@ -3,15 +3,17 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.15.0';
-import { buildPlan } from './plan-builder.js?v=0.15.0';
-import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.15.0';
-import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.15.0';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.15.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.15.0';
-import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.15.0';
-import { ajustarContorno } from './malhas.js?v=0.15.0';
-import { Refino } from './refino.js?v=0.15.0';
+import { buildDemoRoom } from './demo-room.js?v=0.15.1';
+import { buildPlan } from './plan-builder.js?v=0.15.1';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.15.1';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.15.1';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.15.1';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.15.1';
+import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.15.1';
+import { ajustarContorno } from './malhas.js?v=0.15.1';
+import { Refino } from './refino.js?v=0.15.1';
+import { LuzSuave, solSuave } from './luz-suave.js?v=0.15.1';
+import { toqueDuplo } from './toque.js?v=0.15.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -23,9 +25,9 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.15.0';
-import { disposeCachedTextures } from './materials.js?v=0.15.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.15.0';
+} from './geometry.js?v=0.15.1';
+import { disposeCachedTextures } from './materials.js?v=0.15.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.15.1';
 
 /** Celular ou tela pequena: resolução, sombra e refinamento menores. */
 const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
@@ -52,7 +54,7 @@ export class StudioEngine {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVE ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // aceita borda macia (shadow.radius)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.autoUpdate = false; // a sombra só é refeita quando algo muda
@@ -85,16 +87,13 @@ export class StudioEngine {
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(LEVE ? 1024 : 2048, LEVE ? 1024 : 2048);
+    solSuave(this.sunLight, { mapa: LEVE ? 1024 : 2048, borda: LEVE ? 2 : 4 });
     this.sunLight.shadow.camera.near = 0.5;
     this.sunLight.shadow.camera.far = 45;
     this.sunLight.shadow.camera.left = -8;
     this.sunLight.shadow.camera.right = 8;
     this.sunLight.shadow.camera.top = 8;
     this.sunLight.shadow.camera.bottom = -8;
-    this.sunLight.shadow.bias = -0.0002;
-    this.sunLight.shadow.normalBias = 0.014;
     this.scene.add(this.sunLight);
     // Claridade de preenchimento, sem sombra, do lado da câmera inicial.
     this.enche = new THREE.DirectionalLight(0xfffdf9, 1);
@@ -192,6 +191,7 @@ export class StudioEngine {
     this.suppressStateChange = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.keysPressed = new Set();
+    this.luz = new LuzSuave(this.renderer, { nivel: LEVE ? 1 : 2 });
     this.refino = new Refino(this, { leve: LEVE });
     this.tracejados = new THREE.Group();
     this.scene.add(this.tracejados);
@@ -253,6 +253,7 @@ export class StudioEngine {
   _bindEvents() {
     // A placa reiniciou (driver, suspensão, memória): o que estava desenhado se perdeu.
     this._onContexto = () => {
+      this.luz.esquecer();
       this.refino.esquecer();
       this._criarAmbiente();
       this._ambientar(this.roomGroup);
@@ -379,7 +380,11 @@ export class StudioEngine {
         const hitClip = this._raycastClipBox(e);
         if (hitClip) this.selectClipBox(hitClip.userData.clipId);
       } else if (this.envMode === 'house') {
-        this._handleSceneClick(e);
+        const agora = { x: e.clientX, y: e.clientY, t: e.timeStamp }; // hora do gesto, não a do quadro: vale também em aparelho lento
+        const duplo = toqueDuplo(this._toque, agora, e.pointerType === 'touch');
+        this._toque = duplo ? null : agora;
+        if (duplo) this._handleSceneClick(e);
+        else this._soltarSelecao(e);
       }
     };
 
@@ -467,6 +472,19 @@ export class StudioEngine {
     return null;
   }
 
+  /** Um clique só: nunca seleciona; fora do que está selecionado, solta. */
+  _soltarSelecao(e) {
+    const plano = this.activeTool === 'plan';
+    if (plano && this._raycastPlan(e)) return;
+    const hit = this._pick(e);
+    if (this.activeTool === 'furnish' && this.selectedFurnitureId) {
+      if (hit?.id !== this.selectedFurnitureId) this.selectFurniture(null);
+    } else if (this.surfaceSel) {
+      if (hit?.roomId !== this.surfaceSel.roomId || hit.side !== this.surfaceSel.side) this.cb.onSurfacePick?.(null);
+    } else if (plano && hit?.type !== 'furniture') this.selectPlanRoom(null);
+  }
+
+  /** Dois cliques (ou toques) seguidos: seleciona móvel, parede, piso ou cômodo. */
   _handleSceneClick(e) {
     const plano = this.activeTool === 'plan';
     if (plano && this._raycastPlan(e)?.type === 'handle') return;
@@ -517,8 +535,8 @@ export class StudioEngine {
 
   _startFurnitureDrag(e) {
     const hit = this._pick(e);
-    // No toque só arrasta o móvel já selecionado: assim o dedo continua girando a câmera.
-    if (hit?.type !== 'furniture' || (e.pointerType === 'touch' && hit.id !== this.selectedFurnitureId)) return;
+    // Só arrasta o móvel já selecionado: nos outros, arrastar gira a vista.
+    if (hit?.type !== 'furniture' || hit.id !== this.selectedFurnitureId) return;
     const item = this.furnitureItems.find((f) => f.id === hit.id);
     if (!item) return;
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y);
@@ -768,7 +786,7 @@ export class StudioEngine {
       this.sunLight.shadow.camera.top = 8;
       this.sunLight.shadow.camera.bottom = -8;
       this.sunLight.shadow.camera.far = 45;
-      this.sunLight.shadow.normalBias = 0.014;
+      solSuave(this.sunLight, { mapa: LEVE ? 1024 : 2048, borda: LEVE ? 2 : 4 });
       this.sunLight.shadow.camera.updateProjectionMatrix();
       if (this._sunArgs) this.updateSun(...this._sunArgs);
       this.setCameraMode(this.cameraMode);
@@ -818,6 +836,7 @@ export class StudioEngine {
     this._siteSunDist = Math.max(36, span * 0.8);
     this.sunLight.shadow.camera.far = this._siteSunDist * 2.5 + (b ? b.maxH - b.minH : 0);
     this.sunLight.shadow.normalBias = 0.04;
+    this.sunLight.shadow.radius = 1.5;
     if (this.sunLight.shadow.mapSize.x !== 2048) {
       this.sunLight.shadow.mapSize.set(2048, 2048);
       this.sunLight.shadow.map?.dispose();
@@ -2072,7 +2091,7 @@ export class StudioEngine {
       this.sunLight.intensity = m.sun * (base.dia ? 1 : 0);
       this.sunLight.color.set(m.solCor);
       this.hemiLight.color.set(this.lightMode === 'noite' ? 0x9fb0d8 : 0xeef2f6);
-      this.hemiLight.groundColor.set(this.lightMode === 'noite' ? 0x5d5650 : 0xcfcabf);
+      this.hemiLight.groundColor.set(this.lightMode === 'noite' ? 0x5d5650 : 0xd8c6ad);
       this.hemiLight.intensity = m.hemi * (base.dia || this.lightMode === 'noite' ? 1 : 0.55);
       this.enche.intensity = m.enche * (dentro ? 0.35 : 1);
       this.renderer.toneMappingExposure = m.exposure * (dentro ? 1.2 : 1);
@@ -2369,6 +2388,8 @@ export class StudioEngine {
 
   _desenhar() {
     if (this.sombraSuja || this.envMode === 'site') { this.renderer.shadowMap.needsUpdate = true; this.sombraSuja = false; }
+    // Girando sem parar, o tempo entre quadros diz se a placa aguenta a luz suave.
+    if (this._podeRefinar() && this.luz.desenhar(this.scene, this.camera, { movendo: performance.now() - this.refino.desde < 60 })) return;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -2407,6 +2428,7 @@ export class StudioEngine {
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'change', 'input', 'keydown', 'keyup', 'wheel']) window.removeEventListener(t, this._onGesto, { capture: true });
     this.canvas.removeEventListener('webglcontextrestored', this._onContexto);
     this.refino.dispose();
+    this.luz.dispose();
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('pointerdown', this._onPlanPointerDown, { capture: true });
     this.canvas.removeEventListener('pointermove', this._onPlanPointerMove);

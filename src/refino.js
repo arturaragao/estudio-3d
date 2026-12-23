@@ -31,31 +31,11 @@ export class Refino {
     });
     this.orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.soma = new THREE.ShaderMaterial({
-      uniforms: { t: { value: null } },
+      uniforms: { t: { value: null }, canto: { value: null }, forca: { value: 0.6 } },
       vertexShader: VS,
-      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }',
+      fragmentShader: 'uniform sampler2D t, canto; uniform float forca; varying vec2 vUv; void main(){ vec4 c = texture2D(t, vUv); gl_FragColor = vec4(c.rgb * pow(vec3(mix(1., texture2D(canto, vUv).r, forca)), vec3(0.86, 1., 1.14)), c.a); }',
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
       depthTest: false, depthWrite: false, transparent: true,
-    });
-    this.revela = new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, n: { value: 1 }, fundo: { value: new THREE.Color() }, expo: { value: 1 }, brilho: { value: 0 }, res: { value: new THREE.Vector2() } },
-      vertexShader: VS,
-      // Mesma curva de tons do desenho normal (neutra), para a troca não mudar as cores.
-      fragmentShader: `uniform sampler2D t; uniform vec3 fundo; uniform vec2 res; uniform float expo, brilho, n; varying vec2 vUv;
-        vec3 neutro(vec3 c){ float x = min(c.r, min(c.g, c.b)); float off = x < 0.08 ? x - 6.25*x*x : 0.04; c -= off;
-          float p = max(c.r, max(c.g, c.b)); if (p < 0.76) return c; float d = 0.24; float np = 1. - d*d/(p + d - 0.76); c *= np/p;
-          float g = 1. - 1./(0.15*(p - np) + 1.); return mix(c, vec3(np), g); }
-        float acaso(vec2 v){ return fract(sin(dot(v, vec2(12.9898, 78.233)))*43758.5453); }
-        void main(){
-          vec4 s = texture2D(t, vUv) / n; vec3 halo = vec3(0.);
-          if (brilho > 0.) for (int i = 1; i <= 48; i++) { float a = float(i)*2.39996 + acaso(vUv)*6.2832, r = float(i)/48.*30.;
-            halo += max(texture2D(t, vUv + vec2(cos(a), sin(a))*r/res).rgb / n - 1.8, 0.) * exp(-float(i)/13.) * 0.67; }
-          vec3 c = neutro((s.rgb + halo*0.018*brilho) * expo / max(s.a, 1e-4));
-          c = mix(c*12.92, 1.055*pow(max(c, 0.), vec3(1./2.4)) - 0.055, step(0.0031308, c));
-          float a = clamp(s.a, 0., 1.);
-          gl_FragColor = vec4(mix(fundo, c, a) + halo*0.04*brilho*(1.-a) + (acaso(vUv + 0.37) - 0.5)/255., 1.);
-        }`,
-      depthTest: false, depthWrite: false,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.soma);
     this.quad.frustumCulled = false;
@@ -71,10 +51,14 @@ export class Refino {
 
   /** Os alvos somem quando a placa reinicia: recria tudo do zero. */
   esquecer() {
-    this.rt?.dispose();
-    this.acc?.dispose();
+    this._soltar();
     this.rt = this.acc = null;
     this.reiniciar();
+  }
+
+  _soltar() {
+    this.rt?.depthTexture.dispose();
+    for (const t of [this.rt, this.rtCanto, this.acc]) t?.dispose();
   }
 
   get pronto() { return this.n >= this.mostrarEm; }
@@ -82,9 +66,9 @@ export class Refino {
   _tamanho() {
     const t = this.e.renderer.getDrawingBufferSize(new THREE.Vector2());
     if (this.rt && this.rt.width === t.x && this.rt.height === t.y) return t;
-    this.rt?.dispose();
-    this.acc?.dispose();
-    this.rt = new THREE.WebGLRenderTarget(t.x, t.y, { type: THREE.HalfFloatType });
+    this._soltar();
+    this.rt = new THREE.WebGLRenderTarget(t.x, t.y, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(t.x, t.y, THREE.UnsignedIntType) });
+    this.rtCanto = new THREE.WebGLRenderTarget(t.x, t.y, { type: THREE.HalfFloatType, depthBuffer: false });
     const cheio = this.e.renderer.extensions.has('EXT_float_blend') && this.e.renderer.extensions.has('EXT_color_buffer_float');
     this.acc = new THREE.WebGLRenderTarget(t.x, t.y, { type: cheio ? THREE.FloatType : THREE.HalfFloatType, depthBuffer: false });
     this.n = 0;
@@ -113,10 +97,11 @@ export class Refino {
       });
     }
     const sol = e.lightMode !== 'noite' && par && this.solBase.intensity > 0;
-    e.obra(!sol || e.cameraMode === 'walk'); // na maquete a parede não escurece a casa com a própria sombra
+    // Na maquete, metade do sol passa por cima das paredes (senão a casa fica no escuro) e metade entra só pelas janelas.
+    e.obra(!sol || k % 2 === 1 || e.cameraMode === 'walk');
     const v = new THREE.Vector3();
     if (sol) {
-      const a = vdc(k + 1, 2) * 6.283, r = Math.sqrt(vdc(k + 1, 3)) * 0.045;
+      const a = vdc(k + 1, 2) * 6.283, r = Math.sqrt(vdc(k + 1, 3)) * 0.07;
       v.copy(this.solBase.position).sub(c).normalize().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)).normalize();
       e.sunLight.color.copy(this.solBase.color);
       e.sunLight.intensity = this.solBase.intensity * 2;
@@ -124,7 +109,7 @@ export class Refino {
       const u = vdc(i + 1, 5), g = vdc(i + 1, 7) * 6.283, s = Math.sqrt(u);
       v.set(s * Math.cos(g), Math.sqrt(1 - u) + 0.05, s * Math.sin(g)).normalize();
       e.sunLight.color.set(e.lightMode === 'noite' ? 0x7f97cf : 0xeaf0fa);
-      e.sunLight.intensity = e.lightMode === 'noite' ? 0.3 : m.hemi * (this.solBase.intensity > 0 ? 2 : 1) * 0.95;
+      e.sunLight.intensity = e.lightMode === 'noite' ? 0.3 : m.hemi * (this.solBase.intensity > 0 ? 2 : 1) * 1.25;
     }
     e.sunLight.position.copy(c).addScaledVector(v, 14);
   }
@@ -139,7 +124,9 @@ export class Refino {
     r.setClearColor(0x000000, 0);
     r.clear();
     r.render(e.scene, camera);
+    e.luz.cantoDaPassada(this.rt, camera, this.rtCanto, vdc(i + 1, 2) * 6.283);
     this.quad.material = this.soma;
+    this.soma.uniforms.canto.value = this.rtCanto.texture;
     this.soma.uniforms.t.value = this.rt.texture;
     r.setRenderTarget(this.acc);
     r.autoClear = false;
@@ -163,11 +150,13 @@ export class Refino {
 
     const bg = scene.background;
     const hemi = e.hemiLight.intensity;
+    const enche = e.enche.intensity;
     const pontos = e.planLights?.lights || [];
     const potencias = pontos.map((l) => l.intensity);
     this.solBase = { position: e.sunLight.position.clone(), color: e.sunLight.color.clone(), intensity: e.sunLight.intensity };
     scene.background = null;
-    e.hemiLight.intensity = hemi * (e.lightMode === 'noite' ? 0.9 : 0.6);
+    e.hemiLight.intensity = hemi * (e.lightMode === 'noite' ? 0.9 : 0.5);
+    e.enche.intensity = enche * 0.4; // luz sem sombra apaga o volume: parada, quase não entra
     if (e.lightMode === 'noite') pontos.forEach((l) => { l.intensity *= 0.13; }); // só a rebatida do teto e das paredes
     try {
       for (let k = 0; k < this.porQuadro && this.n < this.alvo; k++) this._passada(this.n++, t);
@@ -175,6 +164,7 @@ export class Refino {
       camera.clearViewOffset();
       scene.background = bg;
       e.hemiLight.intensity = hemi;
+      e.enche.intensity = enche;
       pontos.forEach((l, i) => { l.intensity = potencias[i]; });
       e.sunLight.position.copy(this.solBase.position);
       e.sunLight.color.copy(this.solBase.color);
@@ -184,29 +174,19 @@ export class Refino {
       e.sombraSuja = true;
       r.setRenderTarget(null);
     }
-    if (this.pronto) this.apresentar(t);
+    if (this.pronto) this.apresentar();
     return true;
   }
 
-  apresentar(t = this._tamanho()) {
+  apresentar() {
     const { e } = this;
-    const u = this.revela.uniforms;
-    u.t.value = this.acc.texture;
-    u.n.value = this.n;
-    u.expo.value = e.renderer.toneMappingExposure;
-    u.brilho.value = e.lightMode === 'noite' ? 1 : 0;
-    u.res.value.copy(t);
-    if (e.scene.background?.isColor) u.fundo.value.copy(e.scene.background).convertLinearToSRGB();
-    this.quad.material = this.revela;
-    e.renderer.setRenderTarget(null);
-    e.renderer.render(this.cena, this.orto);
+    // A sombra dos cantos já entrou em cada passada.
+    e.luz.apresentar(this.acc.texture, { n: this.n, fundo: e.scene.background, brilho: e.lightMode === 'noite' ? 1 : 0, forca: 0 });
   }
 
   dispose() {
-    this.rt?.dispose();
-    this.acc?.dispose();
+    this._soltar();
     this.soma.dispose();
-    this.revela.dispose();
     this.quad.geometry.dispose();
     this.spots.forEach((s) => { s.target.removeFromParent(); s.removeFromParent(); s.dispose(); });
   }

@@ -25,6 +25,14 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - `colab/video-para-splat.ipynb` v1 (não rodado ainda): quadros nítidos → 8 vistas por quadro 360 → pycolmap sequencial → gsplat `simple_trainer.py --save_ply` → `.ply` no Drive.
 - URL: `luz=noite`, `foto=1`.
 
+## v0.15.1 (23/12/2026)
+- Contorno (`src/malhas.js`): sem cor própria, só escurece o que está embaixo (mistura `ZeroFactor`/`OneMinusSrcAlpha`), some com a distância e não existe em material macio (rugosidade ≥ 0,86).
+- `src/luz-suave.js` (serve para qualquer cena, inclusive a casa do sítio): desenha numa tela intermediária e escurece cantos e vãos pela profundidade, puxando para o quente. Nível 2 no PC, 1 no celular, cai sozinho se a placa ficar lenta (`src/ritmo.js`). `solSuave` põe a borda macia no sol; o mapa de sombra virou `PCFShadowMap`, que aceita `radius`.
+- `src/refino.js`: com a câmera parada, metade do sol entra só pelas janelas (parede faz sombra) e a luz sem sombra quase some. Mostra o resultado pela mesma tela da luz suave.
+- Quinas: `RoundedBoxGeometry` nos móveis, portas, rodapés e bancadas. Ela guarda `parameters` 1×1×1: medida real em `userData.medidas`.
+- Seleção com dois cliques (`src/toque.js`) para móvel, parede, piso e cômodo; um clique fora solta; só o móvel já selecionado arrasta.
+- `encostarTv` em `atualizarProjeto`: só a TV (e a cor do painel) exatamente como saíram na 0.15.0.
+
 ## v0.15.0 (22/12/2026)
 - Sala e cozinha do apto pelas medidas do vídeo; marcenaria e eletros deixaram de ser peças fixas e viraram móveis (`src/moveis-apto.js`). Medidas pendentes de trena em `PLAN_PENDING`.
 - Visual: `src/refino.js` soma passadas com a câmera parada (sol, céu e uma lâmpada por vez); em movimento, luz simples. `src/malhas.js` funde por material e desenha o contorno; `src/arestas.js` tira o risco das emendas. Extrusão sem chanfro perde as tampas no three 0.175: usar chanfro de tamanho zero.

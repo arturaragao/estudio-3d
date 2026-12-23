@@ -7,14 +7,22 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 /**
  * Contorno e fusão de malhas. O contorno é um só material para a cena toda (espessura em pixels);
  * cada peça tem uma malha por material e uma de linhas, para ficar leve.
+ * A linha não tem cor: só escurece um pouco o que está embaixo (sai no tom do próprio material, de dia e de noite)
+ * e some com a distância. Quem separa as formas é a luz (luz-suave.js e refino.js).
  */
-export const linhaMat = new LineMaterial({ color: '#2f2b28', linewidth: 1.3, transparent: true, opacity: 0.8 });
+export const linhaMat = new LineMaterial({
+  linewidth: 1, transparent: true, opacity: 0.3, depthWrite: false,
+  blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+});
 linhaMat.userData.compartilhado = true;
+linhaMat.vertexShader = linhaMat.vertexShader.replace('void main() {', 'varying float vLonge;\nvoid main() {\n  vLonge = -(modelViewMatrix * vec4(position.y < 0.5 ? instanceStart : instanceEnd, 1.0)).z;');
+linhaMat.fragmentShader = linhaMat.fragmentShader.replace('void main() {', 'varying float vLonge;\nvoid main() {').replace('float alpha = opacity;', 'float alpha = opacity * (1.0 - 0.85 * smoothstep(3.0, 15.0, vLonge));');
+
+/** Tecido, estofado e tapete não têm quina riscada. */
+const macio = (m) => (Array.isArray(m) ? m : [m]).every((x) => x.roughness >= 0.86);
 
 export function ajustarContorno({ noite = false, vista = 'orbit' } = {}) {
-  linhaMat.color.set(noite ? '#0c0f18' : '#2f2b28');
-  linhaMat.opacity = noite ? 0.4 : vista === 'top' ? 0.65 : 0.8;
-  linhaMat.linewidth = vista === 'top' ? 0.9 : vista === 'walk' ? 1.1 : 1.3;
+  linhaMat.opacity = (vista === 'top' ? 0.75 : vista === 'walk' ? 0.22 : 0.32) * (noite ? 0.7 : 1);
 }
 
 /** Linhas a partir de pares de pontos; não seguram clique nem fazem sombra. */
@@ -43,7 +51,7 @@ export function arestasDoGrupo(grupo, angulo = 40, filtro = null) {
   const inv = new THREE.Matrix4().copy(grupo.matrixWorld).invert();
   const out = [];
   grupo.traverse((o) => {
-    if (!o.isMesh || o.userData.contorno || !o.visible || (filtro && !filtro(o))) return;
+    if (!o.isMesh || o.userData.contorno || !o.visible || macio(o.material) || (filtro && !filtro(o))) return;
     juntarArestas(out, o.geometry, angulo, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
   });
   return out;
@@ -86,7 +94,7 @@ export function fundir(rascunho, destino = new THREE.Group()) {
     g.applyMatrix4(o.matrixWorld);
     if (!porMat.has(o.material)) porMat.set(o.material, []);
     porMat.get(o.material).push(g);
-    if (o.userData.linha) juntarArestas(pts, o.userData.arestas || o.geometry, o.userData.linha, o.matrixWorld);
+    if (o.userData.linha && !macio(o.material)) juntarArestas(pts, o.userData.arestas || o.geometry, o.userData.linha, o.matrixWorld);
   });
   for (const [mat, geos] of porMat) {
     const m = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], mat);
