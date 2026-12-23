@@ -384,6 +384,12 @@ body:has(.sheet.on) .ficha-item { visibility: hidden; }
 .jd-quadro img { width: 100%; height: 100%; object-fit: contain; }
 .jardim-futuro { position: fixed; z-index: var(--z-bar); left: 50%; top: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 14px; border-radius: 14px; background: rgba(27, 29, 33, .88); color: #f4f2ed; font-size: .875rem; white-space: nowrap; }
 .jardim-futuro[hidden] { display: none; }
+/* Casa do sítio: entrar e sair sem procurar em painel */
+.botao-casa, .btn.casa-menu { min-height: 44px; border: 0; border-radius: 999px; background: #a3cf80; color: #1b1d21; font-family: inherit; font-weight: 700; cursor: pointer; }
+.botao-casa { position: fixed; z-index: var(--z-bar); left: 50%; top: 120px; transform: translateX(-50%); padding: 0 22px; font-size: .95rem; white-space: nowrap; box-shadow: 0 6px 20px rgba(0, 0, 0, .28); }
+.botao-casa[hidden], .btn.casa-menu[hidden] { display: none; }
+body.limpo .botao-casa { display: none; }
+@media (max-width: 899px) { .botao-casa { top: calc(env(safe-area-inset-top, 0px) + 212px); } }
 .jardim-futuro .btn { min-height: 44px; background: #a3cf80; color: #1b1d21; }
 @media (max-width: 820px) {
   .ficha-item { width: auto; bottom: calc(78px + env(safe-area-inset-bottom)); max-height: 56dvh; }

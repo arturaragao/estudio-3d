@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { fundir } from './malhas.js?v=0.18.1';
-import { splitFloors } from './floorplan.js?v=0.18.1';
+import { fundir } from './malhas.js?v=0.19.0';
+import { splitFloors } from './floorplan.js?v=0.19.0';
+import { createSurfaceMaterial } from './materials.js?v=0.19.0';
 
 /**
  * Luminárias do apê (trilho com spots, pendente de vidro âmbar, plafons) e modos de luz (dia, fim de tarde, noite).
@@ -138,14 +139,73 @@ export function buildPlanLights(plan) {
   };
 }
 
+/** Malha de triângulos com UV em metros ([x, y, z, u, v] por vértice). */
+function folha(vertices, mat) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices.flatMap((p) => p.slice(0, 3)), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(vertices.flatMap((p) => p.slice(3)), 2));
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+
+/** Forro com acabamento: liso ou em duas águas (cumeeira ao longo de `eixo`, subindo `sobe` m), com caibros. */
+function forroCom(r, y, mat, caibro) {
+  const g = new THREE.Group();
+  const { sobe = 0, eixo } = r.forro;
+  // a = atravessa a cumeeira; b = corre com ela
+  const emX = eixo === 'x';
+  const A = emX ? r.d : r.w, B = emX ? r.w : r.d;
+  const p = (a, h, b, u, v) => (emX ? [r.x + b, y + h, r.z + a, u, v] : [r.x + a, y + h, r.z + b, u, v]);
+  const quad = (q) => folha([q[0], q[1], q[2], q[0], q[2], q[3]], mat);
+  const meio = A / 2;
+  const agua = Math.hypot(meio, sobe);
+  if (!sobe) g.add(quad([p(0, 0, 0, 0, 0), p(0, 0, B, B, 0), p(A, 0, B, B, A), p(A, 0, 0, 0, A)]));
+  else {
+    g.add(quad([p(0, 0, 0, 0, 0), p(0, 0, B, B, 0), p(meio, sobe, B, B, agua), p(meio, sobe, 0, 0, agua)]));
+    g.add(quad([p(A, 0, 0, 0, 0), p(meio, sobe, 0, 0, agua), p(meio, sobe, B, B, agua), p(A, 0, B, B, 0)]));
+    for (const b of [0, B]) g.add(folha([p(0, 0, b, 0, 0), p(meio, sobe, b, meio, sobe), p(A, 0, b, A, 0)], mat));
+    const viga = (a0, h0, b0, a1, h1, b1) => {
+      const [x0, y0, z0] = p(a0, h0, b0), [x1, y1, z1] = p(a1, h1, b1);
+      const d = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, d.length()), caibro);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      m.lookAt(x1, y1, z1);
+      g.add(m);
+    };
+    viga(meio, sobe - 0.07, 0, meio, sobe - 0.07, B);
+    const n = Math.max(1, Math.round(B / 1.2));
+    for (let i = 0; i <= n; i++) {
+      const b = Math.min(B - 0.05, Math.max(0.05, (B * i) / n));
+      viga(0, -0.05, b, meio, sobe - 0.05, b);
+      viga(A, -0.05, b, meio, sobe - 0.05, b);
+    }
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
 /** Tetos por cômodo (só aparecem no passeio e na foto realista). */
 export function buildCeilings(plan) {
   const group = new THREE.Group();
   group.name = 'Tetos';
   const mat = new THREE.MeshStandardMaterial({ color: 0xeeeeea, emissive: 0xeeeeea, emissiveIntensity: 0, roughness: 1, side: THREE.DoubleSide });
   mat.userData.parede = true;
+  const forros = new Map();
+  const doForro = ({ m, c }) => {
+    if (!forros.has(`${m}-${c}`)) {
+      const acabamento = createSurfaceMaterial({ m, c });
+      acabamento.side = THREE.DoubleSide;
+      const caibro = new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.62), roughness: 0.7 });
+      forros.set(`${m}-${c}`, [acabamento, caibro]);
+    }
+    return forros.get(`${m}-${c}`);
+  };
   for (const f of splitFloors(plan)) for (const r of f.plan.rooms) {
     if (r.status === 'remover') continue;
+    if (r.forro) {
+      group.add(...forroCom(r, f.y + plan.height, ...doForro(r.forro)).children); // soltos em Tetos, como os lisos
+      continue;
+    }
     const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.04, r.d), mat);
     m.position.set(r.x + r.w / 2, f.y + plan.height + 0.02, r.z + r.d / 2);
     m.castShadow = true;

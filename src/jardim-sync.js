@@ -3,8 +3,8 @@
 // tudo o que conhece, e juntar é a união das anotações: nenhum aparelho apaga o que outro escreveu, e o que uma gravação
 // simultânea derrubar do índice volta na busca seguinte. As fotos são arquivos à parte (ft-<código>.jpg).
 // No aparelho, tudo fica em chaves da conta que gravou: outra conta, ou ninguém, não abre.
-import { esperaReenvio } from './nuvem.js?v=0.18.1';
-import { FORMATO, LIMITES, TIPO_JARDIM, contem, diaDe, juntar, lerArquivoJardim, lugarParaFoto, montarEstado, novaAnotacao } from './jardim-dados.js?v=0.18.1';
+import { esperaReenvio } from './nuvem.js?v=0.19.0';
+import { FORMATO, LIMITES, TIPO_JARDIM, contem, diaDe, juntar, lerArquivoJardim, lugarParaFoto, montarEstado, novaAnotacao } from './jardim-dados.js?v=0.19.0';
 
 const REENVIO_MS = 90000; // o índice do servidor pode demorar a mostrar o que acabou de subir
 export const TEXTOS_JARDIM = {

@@ -130,7 +130,7 @@ export const WALL_LIFT = {
   'arvore-natal-mesa': 0.62, 'planta-pequena': 0.45, 'tv-articulada': 0.99, prateleira: 1.75, quadrinho: 1.82, 'quadrinho-frase': 1.82,
   'planta-pendente': 1.82, ar: 2.32, 'quadro-fotos': 1.3, peixe: 1.1, meia: 1.35, 'quadro-luz': 1.4,
   camera: 1.02, arandela: 1.98, 'prateleira-cabeceira': 1.25, 'luminaria-trilho-4spots': 2.52, 'pendente-ambar': 1.95,
-  'bancada-banheiro': 0.56, 'bancada-banheiro-e': 0.56, chuveiro: 1.6, 'toalheiro-argola': 1.17, 'toalheiro-barra': 1.02, 'barra-toalha': 1.29, 'bancada-lavanderia': 0.83, 'varal-teto': 2.32, 'aereo-branco': 1.6, 'churrasqueira-porta': 1.04, 'registro-exaustor': 1.83, condensadora: 1.85, impressora: 0.7, 'tv-prata': 1.35, 'painel-folhagem': 1.59, 'quadro-multi': 1.47, 'quadro-flores': 1.43, 'ar-janela': 1.8, 'cortina-dupla': 0.69,
+  'bancada-banheiro': 0.56, 'bancada-banheiro-e': 0.56, chuveiro: 1.6, 'toalheiro-argola': 1.17, 'toalheiro-barra': 1.02, 'barra-toalha': 1.29, 'bancada-lavanderia': 0.83, 'varal-teto': 2.32, 'aereo-branco': 1.6, 'churrasqueira-porta': 1.04, 'registro-exaustor': 1.83, condensadora: 1.85, impressora: 0.7, 'tv-prata': 1.35, 'painel-folhagem': 1.59, 'quadro-multi': 1.47, 'quadro-flores': 1.43, 'ar-janela': 1.8, 'cortina-dupla': 0.69, 'quadro-paisagem': 1.35, 'disco-parede': 1.45, 'escudo-redondo': 1.3, 'bancada-bar': 1.05, crucifixo: 1.5, chapeus: 1.35, cabideiro: 0.85, persiana: 0.85, lustre: 1.95, 'lustre-roda': 1.85,
 };
 
 export const FURNITURE_CATALOG = [
@@ -271,6 +271,32 @@ export const FURNITURE_CATALOG = [
   { id: 'mesa-octogonal-ripas', kind: 'mesa-octogonal-ripas', name: 'Mesa octogonal ripada', width: 1.35, depth: 1.35, height: 0.76, color: '#7b5c40' },
   { id: 'cadeira-ripa-madeira', kind: 'cadeira-ripa-madeira', name: 'Cadeira dobrável ripada', width: 0.52, depth: 0.56, height: 0.88, color: '#7b5c40' },
   { id: 'banco-roda-carroca', kind: 'banco-roda-carroca', name: 'Banco rodas de carroça', width: 1.65, depth: 0.62, height: 0.94, color: '#554538' },
+  { id: 'cama-estofada', kind: 'cama-estofada', name: 'Cama casal com cabeceira estofada', width: 1.6, depth: 2.05, height: 1.15, color: '#7d9c6f' },
+  { id: 'cama-cabeceira-madeira', kind: 'cama-cabeceira-madeira', name: 'Cama com cabeceira de madeira', width: 1.45, depth: 1.95, height: 1.0, color: '#ecebe6' },
+  { id: 'poltrona-reclinavel', kind: 'poltrona-reclinavel', name: 'Poltrona reclinável de couro', width: 1.0, depth: 0.98, height: 1.05, color: '#5b3b28' },
+  { id: 'poltrona-madeira', kind: 'poltrona-madeira', name: 'Poltrona de madeira com almofadas', width: 0.72, depth: 0.78, height: 0.96, color: '#6b4126' },
+  { id: 'banco-canto', kind: 'banco-canto', name: 'Banco de canto alemão', width: 1.6, depth: 1.5, height: 0.98, color: '#4f2e1c' },
+  { id: 'banco-ripa', kind: 'banco-ripa', name: 'Banco de madeira', width: 1.3, depth: 0.32, height: 0.45, color: '#7a4a2a' },
+  { id: 'bau-banco', kind: 'bau-banco', name: 'Baú de madeira', width: 1.0, depth: 0.45, height: 0.48, color: '#5a331f' },
+  { id: 'mesa-renda', kind: 'mesa-renda', name: 'Mesa oval com toalha de renda', width: 1.5, depth: 1.05, height: 0.77, color: '#4b2b1b' },
+  { id: 'mesa-xadrez', kind: 'mesa-xadrez', name: 'Mesa com toalha xadrez', width: 0.9, depth: 1.6, height: 0.76, color: '#7a4a2a' },
+  { id: 'mesa-manta', kind: 'mesa-manta', name: 'Mesa de centro com pano', width: 0.9, depth: 0.55, height: 0.46, color: '#5a331f' },
+  { id: 'mesa-vidro', kind: 'mesa-vidro', name: 'Mesa de centro de vidro', width: 0.75, depth: 1.05, height: 0.42, color: '#6b4126' },
+  { id: 'pufe', kind: 'pufe', name: 'Puff estofado', width: 0.48, depth: 0.45, height: 0.44, color: '#a9c6d8' },
+  { id: 'aparador-rustico', kind: 'aparador-rustico', name: 'Aparador rústico com gavetas', width: 1.4, depth: 0.45, height: 0.85, color: '#a5662f' },
+  { id: 'bancada-bar', kind: 'bancada-bar', name: 'Balcão alto de madeira', width: 1.5, depth: 0.32, height: 0.07, color: '#4f2a1a' },
+  { id: 'prateleira-potes', kind: 'prateleira-potes', name: 'Prateleira com potes', width: 0.36, depth: 0.28, height: 1.85, color: '#e9e2cf' },
+  { id: 'adega-nichos', kind: 'adega-nichos', name: 'Torre adega de madeira', width: 0.45, depth: 0.45, height: 1.9, color: '#c6a77e' },
+  { id: 'tapete-retalhos', kind: 'tapete-retalhos', name: 'Tapete de couro em retalhos', width: 1.75, depth: 1.7, height: 0.01, color: '#d9d2c6' },
+  { id: 'quadro-paisagem', kind: 'quadro-paisagem', name: 'Quadro de paisagem', width: 0.8, depth: 0.04, height: 0.55, color: '#8a5a30' },
+  { id: 'disco-parede', kind: 'disco-parede', name: 'Prato de parede', width: 0.34, depth: 0.04, height: 0.34, color: '#b9a37a' },
+  { id: 'escudo-redondo', kind: 'escudo-redondo', name: 'Escudo redondo de parede', width: 0.55, depth: 0.04, height: 0.55, color: '#1d2233' },
+  { id: 'crucifixo', kind: 'crucifixo', name: 'Crucifixo', width: 0.26, depth: 0.05, height: 0.48, color: '#4b2b1b' },
+  { id: 'chapeus', kind: 'chapeus', name: 'Chapéus na parede', width: 0.8, depth: 0.1, height: 0.7, color: '#6b5236' },
+  { id: 'cabideiro', kind: 'cabideiro', name: 'Cabideiro com roupas', width: 0.9, depth: 0.14, height: 0.95, color: '#6f7478' },
+  { id: 'persiana', kind: 'persiana', name: 'Persiana de madeira', width: 1.2, depth: 0.06, height: 1.4, color: '#8a5a30' },
+  { id: 'lustre', kind: 'lustre', name: 'Lustre de cinco braços', width: 0.6, depth: 0.6, height: 0.6, color: '#3a2c22' },
+  { id: 'lustre-roda', kind: 'lustre-roda', name: 'Lustre roda de carroça', width: 0.9, depth: 0.9, height: 0.7, color: '#5a331f' },
   { id: 'tripe-fogueira-caldeirao', kind: 'tripe-fogueira-caldeirao', name: 'Tripé de fogueira c/ caldeirão', width: 1.3, depth: 1.3, height: 1.65, color: '#8a806f' },
   { id: 'jabuticabeira', kind: 'jabuticabeira', name: 'Jabuticabeira (frutos no tronco)', width: 3.6, depth: 3.6, height: 3.2, color: '#4c803d' },
   { id: 'flamboyant', kind: 'flamboyant', name: 'Flamboyant em guarda-chuva', width: 6.8, depth: 6.8, height: 5.8, color: '#e8521c' },
@@ -364,7 +390,7 @@ export function clampFurnitureToRoom(item, roomBounds) {
 /** Cadeira encaixada sob a mesa de jantar é uso normal, não batida (vale só com o centro dela fora do tampo). */
 export function isTuckedChair(a, b) {
   const chair = [a, b].find((f) => /^cadeira/.test(f.kind || ''));
-  const table = [a, b].find((f) => /^mesa-(6|toalha)$/.test(f.kind || ''));
+  const table = [a, b].find((f) => /^mesa-(6|toalha|renda|xadrez)$/.test(f.kind || ''));
   if (!chair || !table) return false;
   const t = getOrientedFootprintBox(table);
   return chair.x < t.minX || chair.x > t.maxX || chair.z < t.minZ || chair.z > t.maxZ;
@@ -372,6 +398,8 @@ export function isTuckedChair(a, b) {
 
 /** Objetos que moram dentro do nicho do armário de vidro. */
 const NO_NICHO = ['garrafas', 'porta-retrato', 'concha', 'difusor', 'quadrinho', 'quadrinho-frase'];
+/** Peças feitas para ocupar o mesmo lugar: mesa no banco em L e forno embutido no balcão. */
+const ENCAIXA = { 'banco-canto': /^mesa-/, 'balcao-gavetoes': /^forno$/ };
 const base = (f) => Number(f.elevation ?? WALL_LIFT[f.kind] ?? 0);
 
 /** Os dois móveis ocupam o mesmo espaço? Tapete, peça acima da outra, cadeira sob a mesa e objeto no nicho não contam. */
@@ -379,6 +407,7 @@ export function sobrepostos(a, b) {
   if (a.height <= 0.03 || b.height <= 0.03) return false;
   if (base(a) >= base(b) + b.height - 0.01 || base(b) >= base(a) + a.height - 0.01) return false;
   if (isTuckedChair(a, b)) return false;
+  if ([[a, b], [b, a]].some(([x, y]) => ENCAIXA[x.kind]?.test(y.kind))) return false;
   if ([[a, b], [b, a]].some(([x, y]) => x.kind === 'armario-vidro' && NO_NICHO.includes(y.kind))) return false;
   return checkCollision(getOrientedFootprintBox(a), getOrientedFootprintBox(b));
 }

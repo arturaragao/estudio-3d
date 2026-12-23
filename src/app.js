@@ -1,9 +1,9 @@
-import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.18.1';
-import { iniciarCasca } from './ui.js?v=0.18.1';
-import { iniciarDistancias } from './distancias.js?v=0.18.1';
-import { medidaCurta } from './catalogo.js?v=0.18.1';
-import { iniciarPaineis } from './paineis.js?v=0.18.1';
-import { iniciarEnquadramento } from './enquadrar.js?v=0.18.1';
+import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.19.0';
+import { iniciarCasca } from './ui.js?v=0.19.0';
+import { iniciarDistancias } from './distancias.js?v=0.19.0';
+import { medidaCurta } from './catalogo.js?v=0.19.0';
+import { iniciarPaineis } from './paineis.js?v=0.19.0';
+import { iniciarEnquadramento } from './enquadrar.js?v=0.19.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -14,24 +14,25 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.18.1';
-import { StudioEngine } from './studio-engine.js?v=0.18.1';
-import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.18.1';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.18.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.18.1';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.18.1';
-import { buildPlan } from './plan-builder.js?v=0.18.1';
-import { planParaVista } from './scenarios.js?v=0.18.1';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.18.1';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.18.1';
-import { planta2dSVG } from './planta2d.js?v=0.18.1';
-import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.18.1';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.18.1';
-import { TIPO_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.18.1';
-import { criarEditorSitio } from './site-editor.js?v=0.18.1';
-import { criarModeloUI } from './modelo-ui.js?v=0.18.1';
-import { criarJardimUI } from './jardim-ui.js?v=0.18.1';
-import { TIPO_JARDIM } from './jardim-dados.js?v=0.18.1';
+} from './geometry.js?v=0.19.0';
+import { StudioEngine } from './studio-engine.js?v=0.19.0';
+import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.19.0';
+import { criarCasaPendente } from './casa-conta.js?v=0.19.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.19.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.19.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.19.0';
+import { buildPlan } from './plan-builder.js?v=0.19.0';
+import { planParaVista } from './scenarios.js?v=0.19.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.19.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.19.0';
+import { planta2dSVG } from './planta2d.js?v=0.19.0';
+import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.19.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.19.0';
+import { TIPO_PROJETO, CHAVE_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.19.0';
+import { criarEditorSitio } from './site-editor.js?v=0.19.0';
+import { criarModeloUI } from './modelo-ui.js?v=0.19.0';
+import { criarJardimUI } from './jardim-ui.js?v=0.19.0';
+import { TIPO_JARDIM } from './jardim-dados.js?v=0.19.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -80,6 +81,9 @@ let siteFiles = null; // arquivos do sítio aplicados agora ({ terreno, orto, pl
 let sitePlanId = null; // id da planta que veio no casa.json do sítio (editar ela sobe para a nuvem)
 let plantaSitioSuja = false; // a planta do sítio mudou no modo Casa; reaplicar ao voltar ao Sítio
 let plantaSitioUltimo = null; // texto da planta do sítio visto por último; só mudanças depois dele sobem
+let casaId = null; // id da planta do sítio enquanto a pessoa está dentro da casa
+let antesDaCasa = null; // projeto que estava aberto antes de entrar (reserva se o navegador não guardou)
+let cartaoCasa = null; // aviso de duas versões da casa
 const nuvem = criarNuvem(); // conta Google + servidor do Estúdio (src/nuvem.js)
 let cityKey = 'blumenau';
 let sunMonth = 6;
@@ -225,6 +229,7 @@ document.getElementById('btn-theme').addEventListener('click', () => {
 // ---------- AMBIENTE CASA / SÍTIO & ANTES / PROPOSTA ----------
 document.querySelectorAll('[data-env]').forEach((btn) => {
   btn.addEventListener('click', () => {
+    sairDaCasa(); // trocar de ambiente fecha a casa do sítio e devolve o projeto que estava aberto
     envMode = btn.dataset.env;
     document.querySelectorAll('[data-env]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.env === envMode));
@@ -257,6 +262,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
       applySiteFiles(siteFiles, { save: false }).catch((err) => registrarErro('planta do sítio', err));
     }
     refreshCutFill();
+    botoesCasa();
   });
 });
 
@@ -839,6 +845,10 @@ function updatePlanUI() {
 }
 
 function selectPlan(id) {
+  if (naCasaSitio()) {
+    sairDaCasa();
+    if (currentPlan?.id === id) return; // já era o projeto aberto: não volta ao de fábrica
+  }
   if (id === 'demo' || !PLAN_PRESETS[id]) {
     currentPlan = null;
     selectedRoomId = null;
@@ -1602,6 +1612,13 @@ async function siteDbGet(chave = 'pacote') {
   db.close();
   return v;
 }
+// Mudança da casa ainda não confirmada na conta: fica no aparelho até chegar lá (src/casa-conta.js).
+const casaPendente = criarCasaPendente({
+  ler: siteDbGet,
+  gravar: siteDbPut,
+  resumo: async (texto) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)))].map((b) => b.toString(16).padStart(2, '0')).join(''),
+});
+casaPendente.pronta.then(() => botoesCasa());
 
 async function siteDbChaves() {
   const db = await siteDb();
@@ -1743,6 +1760,7 @@ function renderSitePanel(planInfo = null, hasOrtho = false) {
   document.getElementById('btn-site-forget').hidden = !sitePack;
   document.getElementById('btn-site-edit-plan').hidden = !sitePack || !sitePlanId;
   document.getElementById('btn-site-measure').disabled = !engine.siteController && !sitePack;
+  botoesCasa();
   if (!sitePack) {
     label.textContent = logado
       ? 'Terreno de exemplo. Nenhum sítio aberto da sua conta; abra o pacote do aparelho uma vez e ele fica salvo na sua conta.'
@@ -1808,6 +1826,8 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
     const files = await readSiteFiles(e.target.files);
     await applySiteFiles(files);
     if (nuvem.sessao()) {
+      const p = casaPendente.atual(); // o pacote aberto à mão vale mais que a mudança antiga ainda por subir
+      if (p && files.planta) casaPendente.mudou(p.projeto, files.planta, p.base).catch((err) => registrarErro('planta do sítio', err));
       agendarSubida({ 'terreno.json': files.terreno, 'orto.jpg': files.orto, 'casa.json': files.planta, [NOME_CAMADAS]: files.camadas });
       window.kitui?.toast('Terreno real carregado; salvando na sua conta');
     } else {
@@ -1821,6 +1841,7 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
 });
 document.getElementById('btn-site-forget').addEventListener('click', async () => {
   if (await jardimUI.pendentes().catch(() => 1) && !window.confirm('Há anotações ou fotos das plantas que ainda não subiram para a conta. Apagar deste aparelho mesmo assim?')) return;
+  if (casaPendente.atual() && !window.confirm('Há uma mudança na casa que ainda não subiu para a conta. Apagar deste aparelho mesmo assim?')) return;
   const projetoScan = siteFiles?.nuvem?.projeto;
   clearTimeout(camadasTimer);
   clearTimeout(plantaSitioTimer);
@@ -1835,6 +1856,7 @@ document.getElementById('btn-site-forget').addEventListener('click', async () =>
     if (projetoScan) await siteDbPut(null, `scan:${projetoScan}`);
     await modeloSitio.esquecer();
     await jardimUI.esquecer();
+    await casaPendente.esquecer();
     await siteDbPut(null);
   } catch (err) {
     apagou = false;
@@ -1931,25 +1953,81 @@ function abrirPlantaObjeto(raw) {
   window.kitui?.toast(`Planta aberta: ${currentPlan.name}`);
 }
 
-// Planta do sítio: abre no modo Casa para editar; cada mudança vai para casa.json (aparelho e conta).
-document.getElementById('btn-site-edit-plan').addEventListener('click', () => {
+// Casa do sítio: a planta de casa.json aberta no modo Casa. Cada mudança vai para casa.json (aparelho e conta);
+// o projeto que estava aberto antes fica guardado como estava.
+const naCasaSitio = () => casaId !== null && currentPlan?.id === casaId;
+
+function botoesCasa() {
+  const tem = Boolean(siteFiles?.planta && sitePlanId);
+  const dentro = naCasaSitio() && envMode === 'house';
+  document.getElementById('btn-casa-menu').hidden = !tem || dentro;
+  document.getElementById('btn-entrar-casa').hidden = !tem || envMode !== 'site';
+  document.getElementById('btn-sair-casa').hidden = !dentro;
+  document.getElementById('btn-casa-copia').hidden = !siteFiles?.planta || !casaPendente.temCopia();
+}
+
+function zerarDesfazer() {
+  undoStack.length = 0;
+  redoStack.length = 0;
+  atualizarHistorico();
+}
+
+/** `vista`: 'walk' entra andando pela casa; 'plan' abre a planta para editar. */
+function entrarNaCasa(vista = 'walk') {
   if (!siteFiles?.planta) return;
   scanFalhou.clear(); // reabrir a planta tenta de novo um scan que falhou
   try {
     const raw = JSON.parse(siteFiles.planta);
+    if (envMode !== 'house') document.querySelector('[data-env="house"]').click();
+    if (!naCasaSitio()) {
+      saveToLocal();
+      antesDaCasa = getCurrentSnapshot();
+    }
     plantaSitioUltimo = null;
-    document.querySelector('[data-env="house"]')?.click();
+    casaId = sitePlanId;
+    zerarDesfazer();
     abrirPlantaObjeto(raw);
-    switchTab('plan');
+    if (vista === 'walk') {
+      setCamera('walk');
+      collapsePanel();
+    } else {
+      switchTab('plan');
+    }
   } catch (err) {
     window.kitui?.toast(err.message || 'Planta do sítio inválida');
     registrarErro('planta do sítio', err);
   }
-});
+  botoesCasa();
+}
+
+/** Volta ao projeto que estava aberto antes, sem regravar nada. */
+function sairDaCasa() {
+  if (!naCasaSitio()) return;
+  casaId = null;
+  semGravar = true;
+  try {
+    selectedRoomId = null;
+    applyLoadedProject(parseProject(localStorage.getItem(CHAVE_PROJETO) || antesDaCasa), { atualizar: false });
+    engine.selectFurniture(null);
+    setCamera('orbit');
+  } catch (err) {
+    registrarErro('sair da casa', err);
+  } finally {
+    semGravar = false;
+  }
+  zerarDesfazer();
+  pushHistorySnapshot();
+  botoesCasa();
+}
+
+document.getElementById('btn-site-edit-plan').addEventListener('click', () => entrarNaCasa('plan'));
+document.getElementById('btn-casa-menu').addEventListener('click', () => entrarNaCasa());
+document.getElementById('btn-entrar-casa').addEventListener('click', () => entrarNaCasa());
+document.getElementById('btn-sair-casa').addEventListener('click', sairDaCasa);
 
 let plantaSitioTimer = null;
 function notarPlantaSitio() {
-  if (!sitePlanId || !siteFiles?.planta || currentPlan?.id !== sitePlanId) return;
+  if (!naCasaSitio() || !sitePlanId || !siteFiles?.planta || currentPlan?.id !== sitePlanId) return;
   let original = {};
   try {
     original = JSON.parse(siteFiles.planta);
@@ -1965,8 +2043,84 @@ function notarPlantaSitio() {
   plantaSitioSuja = true;
   clearTimeout(plantaSitioTimer);
   plantaSitioTimer = setTimeout(() => siteDbPut(siteFiles).catch((err) => registrarErro('planta do sítio', err)), 1000);
+  guardarMudancaDaCasa(texto);
+}
+
+/** Anota no aparelho já, para sobreviver a fechar a página antes do envio, e agenda a subida. */
+function guardarMudancaDaCasa(texto) {
+  const conta = siteFiles.nuvem;
+  if (conta) casaPendente.mudou(conta.projeto, texto, conta.shas?.['casa.json'] || '').catch((err) => registrarErro('planta do sítio', err));
   agendarSubida({ 'casa.json': texto });
 }
+
+/** Outro aparelho mudou a casa antes desta mudança subir: guarda a versão dele até a pessoa escolher. */
+async function versaoDaContaMudou(projeto, sha, texto = null) {
+  if (casaPendente.atual()?.outra?.sha !== sha) await casaPendente.conflitar(texto ?? await (await nuvem.baixar(projeto, 'casa.json')).blob.text(), sha);
+  mostrarConflitoCasa();
+}
+
+function mostrarConflitoCasa() {
+  cartaoCasa?.remove();
+  cartaoCasa = null;
+  if (!casaPendente.atual()?.outra) return;
+  cartaoCasa = Object.assign(document.createElement('div'), { id: 'casa-conflito', className: 'glass' });
+  cartaoCasa.setAttribute('role', 'alertdialog');
+  cartaoCasa.style.cssText = 'position:fixed;left:50%;top:176px;transform:translateX(-50%);z-index:80;width:min(92vw,360px);padding:14px;border-radius:16px;display:flex;flex-direction:column;gap:8px';
+  cartaoCasa.append(Object.assign(document.createElement('p'), {
+    textContent: 'A casa do sítio mudou neste aparelho e em outro. A que não for escolhida fica guardada no menu do projeto, em Voltar à outra versão da casa.',
+  }));
+  for (const [qual, rotulo] of [['aqui', 'Ficar com a deste aparelho'], ['conta', 'Ficar com a do outro aparelho']]) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm', textContent: rotulo });
+    b.dataset.versao = qual;
+    b.addEventListener('click', () => escolherCasa(qual));
+    cartaoCasa.append(b);
+  }
+  document.body.appendChild(cartaoCasa);
+}
+
+/** Põe `texto` como a casa deste aparelho, na tela que estiver aberta. */
+async function trocarCasa(texto) {
+  siteFiles.planta = texto;
+  plantaSitioUltimo = null;
+  await siteDbPut(siteFiles).catch((err) => registrarErro('planta do sítio', err));
+  if (naCasaSitio() && envMode === 'house') {
+    zerarDesfazer();
+    abrirPlantaObjeto(JSON.parse(texto));
+  } else if (envMode === 'site') await applySiteFiles(siteFiles, { save: false });
+}
+
+async function escolherCasa(qual) {
+  if (!siteFiles) return;
+  let escolha;
+  try {
+    escolha = await casaPendente.escolher(qual);
+  } catch (err) {
+    window.kitui?.toast(SEM_COPIA);
+    registrarErro('cópia da casa', err);
+    return;
+  }
+  mostrarConflitoCasa();
+  if (!escolha) return;
+  if (qual === 'aqui') agendarSubida({ 'casa.json': escolha.texto });
+  else {
+    subidaPendente.delete('casa.json'); // a daqui, ainda na fila, não sobe mais
+    await trocarCasa(escolha.texto);
+  }
+  botoesCasa();
+}
+
+document.getElementById('btn-casa-copia').addEventListener('click', async () => {
+  if (!siteFiles?.planta || !window.confirm('Trocar a casa pela outra versão guardada? A de agora fica guardada no lugar dela.')) return;
+  try {
+    const texto = await casaPendente.trocarCopia(siteFiles.planta);
+    if (!texto) return;
+    await trocarCasa(texto);
+    guardarMudancaDaCasa(texto);
+  } catch (err) {
+    window.kitui?.toast(SEM_COPIA);
+    registrarErro('cópia da casa', err);
+  }
+});
 
 // Teste local: ?pacote=pasta/relativa carrega o pacote do mesmo servidor (sem salvar). No GitHub Pages não há pacote.
 const pacoteParam = new URLSearchParams(location.search).get('pacote');
@@ -1988,9 +2142,16 @@ const carregamentoLocal = (pacoteDir
     return 'url';
   })()
   : siteDbGet()
-).then((saved) => {
+).then(async (saved) => {
   if (saved === 'url') return null;
-  if (saved?.terreno) return applySiteFiles(saved, { save: false });
+  if (saved?.terreno) {
+    await casaPendente.pronta;
+    const p = casaPendente.atual();
+    if (p && saved.nuvem?.projeto === p.projeto) saved.planta = p.texto; // mudança que não chegou a subir
+    await applySiteFiles(saved, { save: false });
+    mostrarConflitoCasa();
+    return null;
+  }
   renderSitePanel();
   return null;
 }).catch((err) => {
@@ -2108,6 +2269,18 @@ async function abrirProjetoNuvem(p) {
   }
   if (!nomes.orto && files.orto) { files.orto = null; mudou = true; }
   if (!nomes.planta && files.planta) { files.planta = null; mudou = true; }
+  // Mudança da casa feita aqui e ainda fora da conta: sobe se a conta não mudou desde então; senão, a pessoa escolhe.
+  await casaPendente.pronta;
+  if (nomes.planta === 'casa.json') {
+    const naConta = shaRemoto(nomes.planta);
+    const acao = await casaPendente.conferir(p.id, naConta);
+    if (acao === 'subir' || acao === 'conflito') {
+      if (acao === 'conflito') await versaoDaContaMudou(p.id, naConta, plantaNova ? files.planta : null);
+      else agendarSubida({ 'casa.json': casaPendente.atual().texto });
+      files.planta = casaPendente.atual().texto;
+      plantaNova = false;
+    }
+  }
   let camadasNovas = false;
   const shaCamadas = shaRemoto(NOME_CAMADAS);
   const acaoCamadas = decidirCamadasNuvem({
@@ -2138,7 +2311,9 @@ async function abrirProjetoNuvem(p) {
   }
   await applySiteFiles(files); // também guarda no IndexedDB para abrir sem internet
   // A planta do sítio aberta no modo Casa veio mais nova de outro aparelho: troca para não sobrescrever.
-  if (plantaNova && sitePlanId && currentPlan?.id === sitePlanId && envMode === 'house') {
+  if (plantaNova && sitePlanId && naCasaSitio() && envMode === 'house') {
+    plantaSitioUltimo = null; // o que acabou de chegar não é edição daqui
+    zerarDesfazer(); // desfazer não pode devolver a versão de antes por cima da que veio
     abrirPlantaObjeto(JSON.parse(files.planta));
   }
   return true;
@@ -2215,11 +2390,30 @@ async function subirPendentes() {
   nuvemOcupada = true;
   const itens = [...subidaPendente];
   subidaPendente.clear();
+  let casaResolvida = false; // já subiu ou ficou para a pessoa escolher: não volta para a fila
   const id = nuvemProjeto || 'sitio';
   try {
     if (!nuvemProjetos.some((p) => p.id === id)) await nuvem.salvarProjeto(id, { nome: 'Sítio', tipo: 'sitio' });
     const shas = { ...(siteFiles?.nuvem?.projeto === id ? siteFiles.nuvem.shas : {}) };
-    for (const [nome, corpo] of itens) shas[nome] = (await nuvem.subir(id, nome, corpo)).sha;
+    for (const [nome, corpo] of itens) {
+      const casa = nome === 'casa.json' && casaPendente.atual()?.projeto === id;
+      if (casa) { // não passa por cima de outro aparelho
+        const naConta = (await nuvem.listar()).projetos.find((x) => x.id === id)?.arquivos.find((a) => a.nome === nome)?.sha || '';
+        const acao = await casaPendente.conferir(id, naConta);
+        if (acao !== 'subir') {
+          if (acao === 'conflito') await versaoDaContaMudou(id, naConta);
+          shas[nome] = naConta;
+          casaResolvida = true;
+          continue;
+        }
+      }
+      shas[nome] = (await nuvem.subir(id, nome, corpo)).sha;
+      if (casa) {
+        casaResolvida = true;
+        if (siteFiles?.nuvem?.projeto === id) siteFiles.nuvem.shas['casa.json'] = shas[nome]; // base da próxima mudança
+        await casaPendente.subiu(corpo, shas[nome]);
+      }
+    }
     nuvemProjeto = id;
     nuvem.lembrarProjeto(id);
     if (siteFiles) {
@@ -2231,7 +2425,7 @@ async function subirPendentes() {
     setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
     nuvemProjetos = (await nuvem.listar()).projetos.filter(ehProjeto);
   } catch (err) {
-    for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
+    for (const [nome, corpo] of itens) if (!subidaPendente.has(nome) && !(casaResolvida && nome === 'casa.json')) subidaPendente.set(nome, corpo);
     clearTimeout(subidaTimer);
     subidaTimer = setTimeout(subirPendentes, esperaReenvio(++falhasSubida)); // falhou: tenta de novo, cada vez mais espaçado
     avisoNuvem(err, 'nuvem: salvar');
@@ -2587,9 +2781,15 @@ window.addEventListener('drop', (e) => {
 
 function saveToLocal() {
   if (semGravar) return;
+  if (casaId !== null && !naCasaSitio()) { // outro projeto foi carregado por cima
+    casaId = null;
+    botoesCasa();
+  }
   const texto = getCurrentSnapshot();
-  if (guarda.gravar(texto)) sincronia?.mudou();
-  else sincronia?.naoGravou(texto);
+  if (!naCasaSitio()) { // a casa do sítio não toma o lugar do projeto guardado
+    if (guarda.gravar(texto)) sincronia?.mudou();
+    else sincronia?.naoGravou(texto);
+  }
   try {
     notarPlantaSitio();
   } catch (err) {
@@ -2861,6 +3061,10 @@ passo('conta', () => {
     guarda,
     aplicar: (texto, { gravar = true } = {}) => {
       const lido = parseProject(texto);
+      if (naCasaSitio()) { // dentro da casa do sítio: guarda para quando sair, sem trocar a tela
+        if (gravar) guarda.gravar(texto);
+        return;
+      }
       isRestoringHistory = true;
       semGravar = !gravar;
       try {
