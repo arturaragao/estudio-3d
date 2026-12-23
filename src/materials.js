@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.16.0';
+import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.16.1';
 
 const textureCache = new Map();
 

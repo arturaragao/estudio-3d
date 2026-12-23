@@ -1,6 +1,20 @@
 {
   "versoes": [
     {
+      "v": "0.16.1",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Apartamento salvo na conta",
+          "como": "Entre com o Google: planta, móveis, cenários, medidas e cópias aparecem no celular e no computador sozinhos. O aviso embaixo do nome diz se já subiu."
+        },
+        {
+          "t": "Se mudar nos dois lados",
+          "como": "O Estúdio pergunta com qual versão ficar e guarda a outra em Explorar."
+        }
+      ]
+    },
+    {
       "v": "0.16.0",
       "data": "23/12/2026",
       "itens": [
