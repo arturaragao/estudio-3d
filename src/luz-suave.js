@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ajustarNivel } from './ritmo.js?v=0.15.2';
+import { ajustarNivel } from './ritmo.js?v=0.15.3';
 
 /**
  * Desenho com luz suave, para qualquer cena (o apê e a casa do sítio): desenha numa tela intermediária, calcula pela

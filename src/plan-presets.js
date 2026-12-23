@@ -4,9 +4,9 @@
  * Coordenadas no eixo das paredes, em metros: x para a direita da planta, z para baixo (sacada embaixo).
  * Cotas que não fecharam na foto da planta estão em PLAN_PENDING.
  */
-import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.15.2';
-import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.15.2';
-import { sobrepostos } from './geometry.js?v=0.15.2';
+import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.15.3';
+import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.15.3';
+import { sobrepostos } from './geometry.js?v=0.15.3';
 
 export const PLAN_PRESETS = {
   'apto-2q': {

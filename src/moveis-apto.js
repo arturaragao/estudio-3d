@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTexture, veios } from './materials.js?v=0.15.2';
-import { fundir } from './malhas.js?v=0.15.2';
+import { canvasTexture, veios } from './materials.js?v=0.15.3';
+import { fundir } from './malhas.js?v=0.15.3';
 
 let semente = 7;
 const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
