@@ -1,5 +1,5 @@
-import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.17.0';
-import { toLocal } from './site-pack.js?v=0.17.0';
+import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.18.0';
+import { toLocal } from './site-pack.js?v=0.18.0';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };
@@ -12,7 +12,7 @@ const mb = (b) => `${num(Math.round(b / 1e5) / 10)} MB`;
  * conta = identificação de quem entrou (null = ninguém): a cópia guardada só abre para a conta que a baixou.
  * remotos = arquivos do projeto na conta (null = ainda não se sabe); baixar(nome) devolve um Blob, ou null sem acesso.
  */
-export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = () => {}, registrarErro = () => {}, aoErroDeConta = () => {} }) {
+export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = () => {}, registrarErro = () => {}, aoErroDeConta = () => {}, aoSituar = () => {}, aoMudarModelo = () => {} }) {
   let aberta = ''; // projeto:sha do modelo na cena
   let rodando = false;
   let deNovo = false;
@@ -63,6 +63,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     $('andar-botoes').hidden = !(engine.modeloAtivo() && engine.modelo.andando);
     if (!engine.modeloAtivo()) fecharFicha();
     pintar();
+    aoMudarModelo();
   };
 
   // ---------- ficha ----------
@@ -104,6 +105,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
   async function conferir() {
     const s = situacao();
     const minha = vez;
+    aoSituar(s);
     if (!s.conta) {
       if (aberta || engine.modelo) fechar();
       estado('Entre com o Google para ver o modelo do seu sítio.');
@@ -191,6 +193,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     valer();
     aberta = `${s.projeto}:${alvo.sha}`;
     engine.modeloTempos = tempos;
+    aoMudarModelo();
     const plantas = modelo.itens.filter((i) => i.tipo !== 'canteiro').length;
     estado(`${plantas} plantas e ${modelo.itens.length - plantas} canteiros com ficha. Dois cliques numa planta abrem a ficha.`);
     try {
@@ -230,6 +233,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     /** Saiu da conta: tira da tela na hora, mesmo no meio da carga. A cópia fica, mas só abre para a mesma conta. */
     sair() {
       vez++;
+      aoSituar({ conta: null, projeto: null });
       fechar();
       estado('Entre com o Google para ver o modelo do seu sítio.');
       if (rodando) deNovo = true;

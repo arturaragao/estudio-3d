@@ -78,20 +78,31 @@ async function comRetentativa(operacao) {
   }
 }
 
-async function lerIndice(kv) {
-  return (await kv.get('indice', 'json')) || { v: 0, em: null, projetos: [] };
+// O jardim grava muito (fotos, anotações): índice só dele, para nunca derrubar entrada do sítio ou do apê.
+const CHAVES_INDICE = ['indice', 'indice-jardim'];
+const indiceDe = (id) => CHAVES_INDICE[id.startsWith('jardim-') ? 1 : 0];
+
+async function lerIndice(kv, chave) {
+  return (await kv.get(chave, 'json')) || { v: 0, em: null, projetos: [] };
+}
+
+async function lerTudo(kv) {
+  const partes = await Promise.all(CHAVES_INDICE.map((c) => lerIndice(kv, c)));
+  const { v, em } = partes.reduce((a, b) => (b.v > a.v ? b : a));
+  return { v, em, projetos: partes.flatMap((p) => p.projetos) };
 }
 
 // mudar(indice, agora) altera o índice; se devolver false, nada é gravado.
-function alterarIndice(kv, mudar) {
+function alterarIndice(kv, id, mudar) {
+  const chave = indiceDe(id);
   return comRetentativa(async () => {
-    const indice = await lerIndice(kv);
+    const indice = await lerIndice(kv, chave);
     const agora = new Date().toISOString();
     if (mudar(indice, agora) === false) return null;
     // Baseada no relógio para não repetir número se o índice lido estiver atrasado.
     indice.v = Math.max(indice.v + 1, Date.now());
     indice.em = agora;
-    await kv.put('indice', JSON.stringify(indice));
+    await kv.put(chave, JSON.stringify(indice));
     return indice;
   });
 }
@@ -163,11 +174,11 @@ export function criarWorker(contaHash = CONTA_HASH) {
 
     const kv = env.ESTUDIO_KV;
     if (pathname === '/versao' && metodo === 'GET') {
-      const { v, em } = await lerIndice(kv);
+      const { v, em } = await lerTudo(kv);
       return json({ v, em });
     }
     if (pathname === '/projetos' && metodo === 'GET') {
-      const { v, projetos } = await lerIndice(kv);
+      const { v, projetos } = await lerTudo(kv);
       return json({ v, projetos });
     }
 
@@ -199,7 +210,7 @@ export function criarWorker(contaHash = CONTA_HASH) {
         campos[campo] = valor.trim();
       }
       if (!Object.keys(campos).length) return erro(400, 'Informe nome ou tipo.');
-      const indice = await alterarIndice(kv, (i, agora) => {
+      const indice = await alterarIndice(kv, id, (i, agora) => {
         Object.assign(projetoDe(i, id, agora), campos, { em: agora });
       });
       return json({ ok: true, v: indice.v });
@@ -209,7 +220,7 @@ export function criarWorker(contaHash = CONTA_HASH) {
     const acharArquivo = (i) => i.projetos.find((p) => p.id === id)?.arquivos.find((a) => a.nome === nome);
 
     if (metodo === 'GET') {
-      const arquivo = acharArquivo(await lerIndice(kv));
+      const arquivo = acharArquivo(await lerIndice(kv, indiceDe(id)));
       if (!arquivo) return erro(404, 'Arquivo não encontrado.');
       const headers = { ...cabecalhos(request), ETag: `"${arquivo.sha}"`, 'Content-Type': arquivo.tipo };
       const conhecidos = (request.headers.get('If-None-Match') || '')
@@ -228,7 +239,7 @@ export function criarWorker(contaHash = CONTA_HASH) {
       // Primeiro os bytes, depois o índice.
       await comRetentativa(() => kv.put(chaveBytes(id, nome, sha), bytes));
       let anterior;
-      const indice = await alterarIndice(kv, (i, agora) => {
+      const indice = await alterarIndice(kv, id, (i, agora) => {
         const projeto = projetoDe(i, id, agora);
         const novo = { nome, tamanho: bytes.byteLength, tipo, em: agora, sha };
         const pos = projeto.arquivos.findIndex((a) => a.nome === nome);
@@ -243,7 +254,7 @@ export function criarWorker(contaHash = CONTA_HASH) {
 
     if (metodo === 'DELETE') {
       let sha;
-      const indice = await alterarIndice(kv, (i, agora) => {
+      const indice = await alterarIndice(kv, id, (i, agora) => {
         const arquivo = acharArquivo(i);
         if (!arquivo) return false;
         sha = arquivo.sha;
