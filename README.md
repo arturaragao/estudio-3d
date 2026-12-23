@@ -5,6 +5,7 @@ Visualizador e editor híbrido local-first para ambientes 3D (Gaussian Splat `.s
 - **Privacidade:** nenhum scan ou foto da casa é enviado para servidores externos. Os arquivos abrem direto do navegador (arrastar e soltar ou seletor local).
 - **Compatibilidade:** roda em WebGL2 (Three.js + Spark 2.4 carregado sob demanda) no PC (inclusive RX 550) e no celular.
 - **Novo na v0.16.1:** com a conta Google, o apartamento (planta, móveis, cenários, medidas e cópias) sincroniza sozinho entre celular e computador; sem internet, envia depois.
+- **Novo na v0.16.0:** tela com a cena inteira e barras grafite (ferramentas à esquerda, menu do projeto, fita do sol, catálogo embaixo) e folgas ao arrastar móvel.
 - **Novo na v0.15.1:** contorno quase invisível, quinas arredondadas e sombra de canto em todo o apê; TV encostada no painel; selecionar móvel, parede, piso ou cômodo pede dois cliques (ou dois toques), então arrastar só gira a vista.
 - **Novo na v0.15.0:** sala e cozinha do apto conciliadas com o vídeo, cada peça separada (mover, trocar, apagar, desfazer); luz de dia e de noite com sombra suave quando a câmera para; vista de cima com paredes cortadas; projeto antigo recebe a sala nova com cópia guardada e "Voltar como estava".
 - **Novo na v0.14.0:** dois cliques num móvel abrem trocar, girar, duplicar e apagar; arraste com encaixe na parede e nos vizinhos; desfazer e refazer (Ctrl+Z, Ctrl+Y); dois cliques numa parede ou piso escolhem material e cor só naquela face; planta 2D com cotas e áreas em PNG e SVG; abas visíveis no computador.
