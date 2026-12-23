@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.19.0';
-import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.19.0';
-import { arestasDaUniao } from './arestas.js?v=0.19.0';
-import { fundir, linhas, recuarFaces } from './malhas.js?v=0.19.0';
-import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.19.0';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.20.0';
+import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.20.0';
+import { arestasDaUniao } from './arestas.js?v=0.20.0';
+import { fundir, linhas, recuarFaces } from './malhas.js?v=0.20.0';
+import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, degrausDe, wallPieces } from './floorplan.js?v=0.20.0';
+import { criarCasca } from './casca.js?v=0.20.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -39,9 +40,10 @@ export function buildPlan(plan, { contorno = true } = {}) {
     color: 0xbcd8e4, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
   });
   const doorMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('#9c5f3b', 1, 2), roughness: 0.5 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.6 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: plan.esquadria || 0xf0f0ec, roughness: 0.6 });
   const pintadas = new Map();
   const pintado = (cor) => { if (!pintadas.has(cor)) pintadas.set(cor, new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55 })); return pintadas.get(cor); };
+  const casca = criarCasca({ ...plan, rooms: plan.rooms.filter((r) => r.status !== 'remover') }, { contorno, baixa: BAIXA });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 });
   metalMat.userData.reflexo = 0.9;
   const topoMat = new THREE.MeshStandardMaterial({ color: 0xd9d4cb, roughness: 0.9 });
@@ -110,7 +112,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
         roomGroup.add(mark);
       }
       if (room.escada) {
-        for (const st of stairSteps(room, H + (plan.laje ?? 0.12))) {
+        for (const st of degrausDe(fp, room)) {
           box(roomGroup, st.w, st.h, st.d, st.x + st.w / 2, st.y + st.h / 2, st.z + st.d / 2, stepMat, { structural: true, label: 'Escada' });
         }
       }
@@ -160,18 +162,22 @@ export function buildPlan(plan, { contorno = true } = {}) {
         const inward = edge.normal.x > 0 ? 0 : edge.normal.x < 0 ? 1 : edge.normal.z > 0 ? 4 : 5;
         const pieceMat = skinMat ? [skinMat, wallMat] : wallMat;
 
+        // Teto de telhado: a parede em pé vem da casca (acompanha o forro); aqui ficam só as versões baixas.
+        const alto = room.teto === 'telhado' && casca.temTelhado;
         for (const piece of wallPieces(fp, room, side)) {
           // Área externa (garagem, varanda): só mureta de 1 m, sem parede cheia.
           const p = room.externo ? { ...piece, y1: Math.min(piece.y1, 1.0) } : piece;
           if (p.y1 <= p.y0) continue;
           const pos = place(p.start, p.end);
-          const wall = box(group, pos.w, p.y1 - p.y0, pos.d, pos.x, (p.y0 + p.y1) / 2, pos.z, pieceMat, {
-            structural: true, isWall: true, roomId: room.id, side,
-          });
-          if (skinMat) { faceNaFrente(wall.geometry, inward); uvEmMetros(wall); }
+          if (!alto) {
+            const wall = box(group, pos.w, p.y1 - p.y0, pos.d, pos.x, (p.y0 + p.y1) / 2, pos.z, pieceMat, {
+              structural: true, isWall: true, roomId: room.id, side,
+            });
+            if (skinMat) { faceNaFrente(wall.geometry, inward); uvEmMetros(wall); }
+          }
           for (const [modo, g, topo, esp, mat] of [['alta', group, Infinity, half, topoMat], ['baixa', baixa, BAIXA, half, topoMat], ['corte', corte, CORTE, FINA, corteMat]]) {
             const y1 = Math.min(p.y1, topo);
-            if (y1 - p.y0 < 0.005) continue;
+            if (y1 - p.y0 < 0.005 || (alto && g === group)) continue;
             const q = place(p.start, p.end, esp);
             if (g !== group) {
               const m = box(g, q.w, y1 - p.y0, q.d, q.x, (p.y0 + y1) / 2, q.z, pieceMat, { isWall: true, roomId: room.id, side });
@@ -181,6 +187,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
             wg.caixas[modo].push({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, z0: q.z - q.d / 2, z1: q.z + q.d / 2, y0: p.y0 + floorInfo.y, y1: y1 + floorInfo.y });
           }
         }
+        casca.lado({ room, side, y: floorInfo.y, group, baixaGroup: baixa, wallMat, skinMat });
         const muda = (a) => { const m = box(detalhes, ...a, { raio: 0.005 }); m.userData.linha = 40; return m; };
         // Peça ao longo da parede: s0..s1 no comprimento, y0..y1 na altura, t0..t1 atravessando (a partir do eixo).
         const barra = (s0, s1, y0, y1, t0, t1, mat) => {
@@ -207,7 +214,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
           const drawsDoor = op.into ? op.into === room.id : isOwner || isExterior(fp, room, side);
           const moldura = op.cor ? pintado(op.cor) : frameMat;
           if (op.kind === 'janela') {
-            box(detalhes, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, op.cor ? moldura : trimMat, { castShadow: false });
+            box(detalhes, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, op.cor ? moldura : plan.esquadria ? frameMat : trimMat, { castShadow: false });
             if (isOwner || isExterior(fp, room, side)) {
               const y0 = op.sill + 0.015, y1 = op.sill + op.height, meio = (g.start + g.end) / 2;
               if (op.width < 0.8) folha(g.start, g.end, y0, y1, 0, null, moldura, op.grade);
@@ -223,7 +230,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
             const lados = op.aberta === 'start' ? [[meio, g.end - 0.04], [meio - 0.09, g.end - 0.13]] : op.aberta === 'end' ? [[g.start + 0.04, meio], [g.start + 0.13, meio + 0.09]] : [[g.start + 0.04, meio + 0.03], [meio - 0.03, g.end - 0.04]];
             lados.forEach(([a, b], k) => folha(a, b, 0.02, h - 0.045, k ? 0.025 : -0.025, h * 0.48, moldura, op.grade));
           } else if (op.kind === 'porta' && drawsDoor) {
-            addDoor(group, detalhes, barra, edge, g, op, vidro);
+            addDoor(group, detalhes, barra, edge, g, op, vidro, plan.esquadria && daParaFora(fp, edge, op) ? frameMat : null);
           }
         }
 
@@ -287,6 +294,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
           : new THREE.MeshStandardMaterial({ color: new THREE.Color(f.color), roughness: f.kind === 'tampo' ? 0.35 : obra ? 0.9 : 0.6 });
       if (obra) { mat.emissive.copy(mat.color); mat.emissiveIntensity = 0; mat.userData.parede = true; }
       const y = f.y || 0;
+      if (f.kind === 'pilar-madeira') { casca.pilar(f, soltas); continue; }
       const por = (pai, h, opts) => box(pai, f.w, h, f.d, f.x + f.w / 2, y + h / 2, f.z + f.d / 2, mat, { label: f.name, ...opts });
       if (!obra) {
         const m = por(soltas, f.h, { structural: true, castShadow: f.kind !== 'azulejo', raio: f.kind === 'azulejo' ? 0 : f.kind === 'tampo' ? 0.004 : 0.01 });
@@ -323,6 +331,9 @@ export function buildPlan(plan, { contorno = true } = {}) {
     recuarFaces(soltas);
     floorGroup.add(soltas);
   }
+  const telhado = casca.telhado();
+  if (telhado) root.add(telhado);
+  structuralMeshes.push(...casca.estruturais);
   recuarFaces(root);
 
   // Contorno das paredes: refeito quando muda a altura de alguma delas (sem risco nas emendas).
@@ -340,11 +351,12 @@ export function buildPlan(plan, { contorno = true } = {}) {
   }
   contornar();
 
-  function addDoor(group, detalhes, barra, edge, g, op, vidro) {
+  function addDoor(group, detalhes, barra, edge, g, op, vidro, esquadria) {
     const h = op.height, e = 0.035;
     const mat = op.cor ? pintado(op.cor) : doorMat;
-    for (const [a, b] of [[g.start, g.start + e], [g.end - e, g.end]]) barra(a, b, 0, h, -half - 0.01, half + 0.01, mat); // batente
-    barra(g.start + e, g.end - e, h - e, h, -half - 0.01, half + 0.01, mat);
+    const batente = op.cor ? mat : esquadria || mat; // porta para fora segue a cor das esquadrias
+    for (const [a, b] of [[g.start, g.start + e], [g.end - e, g.end]]) barra(a, b, 0, h, -half - 0.01, half + 0.01, batente);
+    barra(g.start + e, g.end - e, h - e, h, -half - 0.01, half + 0.01, batente);
     const macaneta = (s) => { barra(s - 0.05, s + 0.05, 1.02, 1.04, half + 0.035, half + 0.055, metalMat); };
     if (op.fechada) {
       if (!op.grade) barra(g.start + e, g.end - e, 0.005, h - e, half - 0.035, half, mat);
@@ -391,6 +403,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
     wallGroups,
     contornar,
     doorSwing: null,
+    telhados: casca.temTelhado ? casca.grupos : null, // somem na vista de cima e com o botão Telhado
     structuralMeshes,
     clippableMeshes: [],
     rooms,
@@ -445,6 +458,15 @@ function faceNaFrente(geo, face) {
 function caixaEmLinhas(m) {
   const [w, h, d] = m.userData.medidas, p = m.position;
   return arestasDaUniao([{ x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - h / 2, y1: p.y + h / 2, z0: p.z - d / 2, z1: p.z + d / 2 }]);
+}
+
+/** Um dos lados da porta dá em área externa ou fora da planta. */
+function daParaFora(plan, edge, op) {
+  return [-0.1, 0.1].some((d) => {
+    const x = edge.axis === 'x' ? op.x : op.x + d;
+    const z = edge.axis === 'x' ? op.z + d : op.z;
+    return !plan.rooms.some((r) => !r.externo && x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.d);
+  });
 }
 
 /** Parede sem cômodo do outro lado (fachada): desenha vidro e porta mesmo sendo lado sul/leste. */

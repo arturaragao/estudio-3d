@@ -1,0 +1,49 @@
+{
+  "id": "casa-ficticia",
+  "name": "Casa de teste · telhados cruzados",
+  "height": 2.65,
+  "laje": 0.16,
+  "wallT": 0.15,
+  "rooms": [
+    {"id": "atelie", "name": "Ateliê", "x": 4.6, "z": 0, "w": 5.8, "d": 6.4, "teto": "telhado", "grupo": "vivo"},
+    {"id": "copa", "name": "Copa", "x": 0, "z": 2.8, "w": 4.6, "d": 3.6, "grupo": "vivo", "floor": "porcelain"},
+    {"id": "subida", "name": "Subida", "x": 0, "z": 0, "w": 4.6, "d": 2.8, "escada": true, "teto": "telhado", "degraus": [{"x": 2.89, "z": 0, "w": 0.29, "d": 1.15, "h": 0.2007}, {"x": 2.6, "z": 0, "w": 0.29, "d": 1.15, "h": 0.4014}, {"x": 2.31, "z": 0, "w": 0.29, "d": 1.15, "h": 0.6021}, {"x": 2.02, "z": 0, "w": 0.29, "d": 1.15, "h": 0.8028}, {"x": 1.73, "z": 0, "w": 0.29, "d": 1.15, "h": 1.0035}, {"x": 1.44, "z": 0, "w": 0.29, "d": 1.15, "h": 1.2042}, {"x": 1.15, "z": 0, "w": 0.29, "d": 1.15, "h": 1.4049}, {"x": 0, "z": 0, "w": 1.15, "d": 1.15, "h": 1.6056}, {"x": 0, "z": 1.15, "w": 1.15, "d": 0.29, "h": 1.8063}, {"x": 0, "z": 1.44, "w": 1.15, "d": 0.29, "h": 2.007}, {"x": 0, "z": 1.73, "w": 1.15, "d": 0.29, "h": 2.2077}, {"x": 0, "z": 2.02, "w": 1.15, "d": 0.29, "h": 2.4084}, {"x": 0, "z": 2.31, "w": 1.15, "d": 0.29, "h": 2.6091}]},
+    {"id": "deque", "name": "Deque", "x": 0, "z": 6.4, "w": 10.4, "d": 2.7, "externo": true, "mureta": false, "floor": "concrete"},
+    {"id": "sotao", "name": "Sótão", "x": 0, "z": 2.8, "w": 4.6, "d": 3.6, "andar": 1, "teto": "telhado"},
+    {"id": "mirante", "name": "Mirante", "x": 0.7, "z": 6.4, "w": 3.3, "d": 1.7, "andar": 1, "externo": true, "mureta": false, "guarda": "metal"}
+  ],
+  "openings": [
+    {"id": "pv-atelie", "kind": "porta-vidro", "x": 7.5, "z": 6.4, "width": 2.8, "height": 2.35},
+    {"id": "pv-copa", "kind": "porta-vidro", "x": 2.3, "z": 6.4, "width": 2.0, "height": 2.25},
+    {"id": "j-atelie", "kind": "janela", "x": 10.4, "z": 3.2, "width": 1.5, "sill": 0.95, "height": 1.15},
+    {"id": "j-alta", "kind": "janela", "x": 10.4, "z": 3.2, "width": 1.1, "sill": 3.05, "height": 1.0},
+    {"id": "p-entrada", "kind": "porta", "x": 0, "z": 5.4, "width": 0.9, "into": "copa"},
+    {"id": "j-copa", "kind": "janela", "x": 0, "z": 3.9, "width": 1.0, "sill": 1.1, "height": 1.0},
+    {"id": "v-subida", "kind": "vao", "x": 4.6, "z": 1.4, "width": 1.15, "height": 2.35},
+    {"id": "pv-mirante", "kind": "porta-vidro", "x": 2.3, "z": 6.4, "width": 2.2, "height": 1.85, "andar": 1},
+    {"id": "v-chegada", "kind": "vao", "x": 0.6, "z": 2.8, "width": 0.95, "height": 1.75, "andar": 1},
+    {"id": "j-sotao", "kind": "janela", "x": 0, "z": 3.6, "width": 0.7, "sill": 0.4, "height": 0.8, "andar": 1}
+  ],
+  "telhados": [
+    {"id": "t-maior", "nome": "Principal", "x": 0, "z": 0, "w": 10.4, "d": 6.4, "eixo": "x", "base": 3.05, "inclinacao": 0.62, "beiral": {"n": 0.45, "s": 0.25, "w": 0.55, "e": 0.55}, "material": "shingle", "tipo": "duas-aguas", "frontao": {"inicio": "madeira", "fim": "madeira"}},
+    {"id": "t-frontao", "nome": "Frontão cruzado", "x": 0.5, "z": 3.2, "w": 3.7, "d": 4.9, "eixo": "z", "base": 4.5, "inclinacao": 0.55, "beiral": {"n": 0, "s": 0.55, "w": 0.38, "e": 0.38}, "material": "shingle", "tipo": "duas-aguas", "frontao": {"inicio": null, "fim": "aberto"}},
+    {"id": "t-deque", "nome": "Cobertura do deque", "x": 0, "z": 6.4, "w": 10.4, "d": 2.7, "eixo": "x", "base": 2.92, "inclinacao": 0.22, "beiral": {"n": 0, "s": 0.25, "w": 0.35, "e": 0.35}, "material": "metal", "tipo": "uma-agua", "cai": "s"}
+  ],
+  "claraboias": [
+    {"telhado": "t-maior", "lado": "s", "pos": 7.3, "altura": 1.05, "largura": 0.7, "comprimento": 0.95}
+  ],
+  "fachada": {"base": {"m": "pedra", "c": "#a39a8c", "altura": 0.75}, "parede": {"m": "madeira", "c": "#8a5a38"}},
+  "esquadria": "#2b3a33",
+  "fixtures": [
+    {"id": "col1", "kind": "pilar-madeira", "name": "Pilar", "x": 0, "z": 8.86, "w": 0.2, "d": 0.2, "h": 2.15},
+    {"id": "col2", "kind": "pilar-madeira", "name": "Pilar", "x": 3.35, "z": 8.86, "w": 0.2, "d": 0.2, "h": 2.15},
+    {"id": "col3", "kind": "pilar-madeira", "name": "Pilar", "x": 6.85, "z": 8.86, "w": 0.2, "d": 0.2, "h": 2.15},
+    {"id": "col4", "kind": "pilar-madeira", "name": "Pilar", "x": 10.2, "z": 8.86, "w": 0.2, "d": 0.2, "h": 2.15},
+    {"id": "col5", "kind": "pilar-madeira", "name": "Pilar", "x": 0.72, "z": 7.9, "w": 0.15, "d": 0.15, "h": 1.58, "andar": 1, "soco": false},
+    {"id": "col6", "kind": "pilar-madeira", "name": "Pilar", "x": 3.83, "z": 7.9, "w": 0.15, "d": 0.15, "h": 1.58, "andar": 1, "soco": false}
+  ],
+  "furniture": [
+    {"name": "Sofá", "kind": "sofa", "width": 2.1, "depth": 0.9, "height": 0.85, "x": 8.9, "z": 3.1, "rotY": 1.5707963, "color": "#7c8f9e", "status": "keep"},
+    {"name": "Mesa", "kind": "mesa", "width": 1.4, "depth": 0.85, "height": 0.76, "x": 2.3, "z": 4.6, "rotY": 0, "color": "#8b5e3c", "status": "keep"}
+  ]
+}

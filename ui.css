@@ -80,6 +80,8 @@ body:has([data-env="site"][aria-pressed="true"]) { --acento: #a3cf80; }
 .grupo { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px; }
 .topbar .btn.circ { border: 0; box-shadow: none; background: none; color: var(--ink); border-radius: 10px; }
 .topbar .btn.circ[aria-pressed="true"] { background: var(--acento); color: #1b1d21; }
+#btn-telhado[aria-pressed="true"] { background: var(--acento); color: #1b1d21; }
+#casa-versoes[hidden] { display: none; }
 .topbar .btn.com-hora { width: auto; padding: 0 10px; gap: 6px; font: var(--t-foot); font-weight: 600; }
 .comparar { display: flex; margin: 0 4px; }
 .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }

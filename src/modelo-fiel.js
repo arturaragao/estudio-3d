@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.19.0';
-import { pointInPolygon } from './site-pack.js?v=0.19.0';
-import { FRAGMENTO_AGUA, aplicarEfeito, criarAcabamento, criarValores } from './modelo-luz.js?v=0.19.0';
+import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.20.0';
+import { pointInPolygon } from './site-pack.js?v=0.20.0';
+import { FRAGMENTO_AGUA, aplicarEfeito, criarAcabamento, criarValores } from './modelo-luz.js?v=0.20.0';
 
 /**
  * Motor do modelo fiel: monta a cena a partir do pacote de dados (modelo-pacote.js) e a desenha com a câmera do Estúdio.

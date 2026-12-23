@@ -4,13 +4,16 @@
  * Conta mudada por outro aparelho desde essa base: como no projeto, ficam as duas versões, a pessoa escolhe
  * e a que não for escolhida vira cópia.
  *
+ * Uma por arquivo do sítio (casa.json ou versao-<id>.json).
+ *
  * ler(chave) e gravar(valor, chave): armazenamento do aparelho (gravar null apaga). resumo(texto): sha do conteúdo.
  */
-const PENDENTE = 'casa-pendente';
-const COPIAS = 'casa-copias';
 const ATRASO_DA_LISTAGEM_MS = 3 * 60 * 1000; // a conta pode listar por um tempo o que este aparelho acabou de substituir
 
-export function criarCasaPendente({ ler, gravar, resumo, agora = () => Date.now() }) {
+export function criarCasaPendente({ ler, gravar, resumo, agora = () => Date.now(), arquivo = 'casa.json' }) {
+  const fim = arquivo === 'casa.json' ? '' : `:${arquivo}`; // casa.json usa as chaves que já existem nos aparelhos
+  const PENDENTE = `casa-pendente${fim}`;
+  const COPIAS = `casa-copias${fim}`;
   let estado = { pendente: null, trocados: [] }; // pendente: { projeto, texto, base, outra?: { texto, sha } }
   let copias = [];
   let fila = Promise.resolve();

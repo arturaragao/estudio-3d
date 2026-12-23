@@ -8,9 +8,9 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.19.0">
-  <link rel="stylesheet" href="styles.css?v=0.19.0">
-  <link rel="stylesheet" href="ui.css?v=0.19.0">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.20.0">
+  <link rel="stylesheet" href="styles.css?v=0.20.0">
+  <link rel="stylesheet" href="ui.css?v=0.20.0">
   <script type="importmap">
   {
     "imports": {
@@ -26,7 +26,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.19.0')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.20.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -239,6 +239,7 @@
         </div>
         <div id="plan-editor" hidden>
           <button id="btn-plan-2d" class="btn sm wide" type="button">Planta 2D: cotas, áreas e exportar</button>
+          <button id="btn-telhado" class="btn sm wide" type="button" aria-pressed="true" hidden>Telhado</button>
           <p id="plan-note" class="t-foot plan-note"></p>
           <div id="cenarios-painel" class="stack cenarios-painel"></div>
           <div id="room-card" class="group" hidden>
@@ -402,6 +403,7 @@
             <div class="stack" style="padding:0 var(--s3) var(--s3);gap:var(--s2)">
               <button id="btn-site-measure" class="btn sm wide" type="button" aria-pressed="false" disabled>Medir no terreno</button>
               <button id="btn-site-edit-plan" class="btn sm wide" type="button" hidden>Editar planta da casa</button>
+              <div id="casa-versoes" class="chips" role="group" aria-label="Versão da planta da casa" hidden></div>
               <button id="btn-site-pack" class="btn sm plain" type="button">Abrir um sítio salvo neste aparelho</button>
               <details class="detalhe">
                 <summary>Quais arquivos escolher</summary>
@@ -738,7 +740,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.19.0"></script>
-  <script type="module" src="src/app.js?v=0.19.0"></script>
+  <script src="vendor/kit-ui.js?v=0.20.0"></script>
+  <script type="module" src="src/app.js?v=0.20.0"></script>
 </body>
 </html>

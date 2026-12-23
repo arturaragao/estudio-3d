@@ -68,12 +68,12 @@ test('envio que chegou sem resposta, listagem atrasada e edição durante o envi
 });
 
 test('app.js: a pendência da casa é retomada ao reabrir e conferida antes de subir', () => {
-  assert.match(app, /casaPendente\.mudou\(conta\.projeto, texto/);
+  assert.match(app, /pendenteDe\(arquivo\)\.mudou\(conta\.projeto, texto/);
   assert.match(app, /saved\.planta = p\.texto/);
-  assert.match(app, /casaPendente\.conferir\(id, naConta\)[\s\S]+await nuvem\.subir\(id, nome, corpo\)/);
+  assert.match(app, /pendenteDe\(nome\)\.conferir\(id, naConta\)[\s\S]+await nuvem\.subir\(id, nome, corpo\)/);
   assert.match(app, /casaPendente\.conferir\(p\.id, naConta\)/);
 });
 
 test('app.js: casa vinda de outro aparelho zera o desfazer antes de abrir', () => {
-  assert.match(app, /zerarDesfazer\(\);[^\n]*\r?\n\s+abrirPlantaObjeto\(JSON\.parse\(files\.planta\)\)/);
+  assert.match(app, /zerarDesfazer\(\); \/\/ desfazer não pode trazer[^\n]*\r?\n\s+abrirPlantaObjeto\(raw\)/);
 });

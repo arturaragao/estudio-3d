@@ -2,7 +2,7 @@
  * Distâncias ao vivo ao arrastar um móvel: folga livre nos quatro lados até a parede ou o vizinho.
  * A conta é pura (testada no Node); o desenho usa um SVG por cima da cena, sem mexer na renderização.
  */
-import { getOrientedFootprintBox } from './geometry.js?v=0.19.0';
+import { getOrientedFootprintBox } from './geometry.js?v=0.20.0';
 
 export const PASSAGEM_MINIMA = 0.6;
 const ALCANCE = 2.5;

@@ -3,8 +3,8 @@
 // cada aparelho grava só o PRÓPRIO arquivo (ap-<aparelho>.json) e nenhum sobrescreve o do outro.
 // Cada arquivo leva um vetor de versão { aparelho: n }: é ele que diz quem é mais novo ou se os dois mudaram.
 // As cópias de segurança não mudam depois de criadas: copia-<quando>-<hash>.json; a conta fica com as 10 mais novas.
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, criarNuvem, esperaReenvio } from './nuvem.js?v=0.19.0';
-import { AJUSTE, gravarAjustes, guardarCopia, lerAjustes, listarCopias } from './copias.js?v=0.19.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, criarNuvem, esperaReenvio } from './nuvem.js?v=0.20.0';
+import { AJUSTE, gravarAjustes, guardarCopia, lerAjustes, listarCopias } from './copias.js?v=0.20.0';
 
 export const PROJETO = 'estudio-estado';
 export const TIPO_PROJETO = 'estado';

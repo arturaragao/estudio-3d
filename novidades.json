@@ -1,6 +1,28 @@
 {
   "versoes": [
     {
+      "v": "0.20.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Telhado e teto alto",
+          "como": "A planta da casa pode ter telhado de duas águas, inclusive dois cruzados, com o teto acompanhando a inclinação por dentro."
+        },
+        {
+          "t": "Fachada em 3D",
+          "como": "Paredes sobem até o telhado e a casa ganha acabamento por fora, com frontão, janelas no telhado, varanda e pilares de madeira quando a planta pedir."
+        },
+        {
+          "t": "Botão Telhado",
+          "como": "No modo de planta em 3D, toque em Telhado para esconder ou mostrar a cobertura e ver os cômodos."
+        },
+        {
+          "t": "Versões da casa",
+          "como": "Quando houver versões de reforma, escolha entre Hoje e cada versão ao lado de Editar planta da casa. Cada uma guarda as próprias mudanças na sua conta."
+        }
+      ]
+    },
+    {
       "v": "0.19.0",
       "data": "23/12/2026",
       "itens": [
