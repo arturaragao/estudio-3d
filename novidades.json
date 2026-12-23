@@ -1,5 +1,9 @@
 {
   "versoes": [
+    { "v": "0.15.0", "data": "22/12/2026", "itens": [
+      { "t": "Sala e cozinha com o visual aprovado", "como": "Abra Apto 2 quartos: a vista já começa na sala. Clique em qualquer peça para mover ou trocar; em Luz, escolha Dia ou Noite." },
+      { "t": "Seu projeto antigo guardado", "como": "Se a sala mudou e você quer a anterior: aba Explorar, Voltar como estava." }
+    ] },
     { "v": "0.14.1", "data": "22/12/2026", "itens": [
       { "t": "Versão visível", "como": "O selo no canto mostra a versão aberta e avisa quando sai outra." }
     ] },
@@ -11,7 +15,7 @@
     ] }
   ],
   "emConstrucao": [
-    "Sala e cozinha com o visual aprovado",
+    "Quartos, banheiros e sacada no mesmo visual",
     "Casa e jardim do sítio em 3D",
     "Novo visual do Estúdio, para escolher entre 8 propostas",
     "Andares, escada e edição de paredes e cômodos",

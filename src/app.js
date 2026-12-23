@@ -1,4 +1,4 @@
-import { iniciarNovidades } from './novidades.js?v=0.14.1';
+import { iniciarNovidades } from './novidades.js?v=0.15.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -9,19 +9,20 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.14.0';
-import { StudioEngine } from './studio-engine.js?v=0.14.0';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.14.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.14.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.14.0';
-import { buildPlan } from './plan-builder.js?v=0.14.0';
-import { planParaVista } from './scenarios.js?v=0.14.0';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.14.0';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.14.0';
-import { planta2dSVG } from './planta2d.js?v=0.14.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.14.0';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.14.0';
-import { criarEditorSitio } from './site-editor.js?v=0.14.0';
+} from './geometry.js?v=0.15.0';
+import { StudioEngine } from './studio-engine.js?v=0.15.0';
+import { guardarCopia, listarCopias } from './copias.js?v=0.15.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.15.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.15.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.15.0';
+import { buildPlan } from './plan-builder.js?v=0.15.0';
+import { planParaVista } from './scenarios.js?v=0.15.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.15.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.15.0';
+import { planta2dSVG } from './planta2d.js?v=0.15.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.15.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.15.0';
+import { criarEditorSitio } from './site-editor.js?v=0.15.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -41,7 +42,7 @@ new MutationObserver((muts) => {
 window.addEventListener('load', () => document.querySelectorAll('.seg').forEach(sincronizarSeg));
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
-const COPIA_KEY = 'estudio3d_antes_da_sala_nova';
+let avisouSemCopia = false;
 const THEME_KEY = 'estudio3d_tema';
 const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -162,7 +163,7 @@ function pushHistorySnapshot() {
 function restaurar(snap, aviso) {
   isRestoringHistory = true;
   try {
-    applyLoadedProject(parseProject(snap));
+    applyLoadedProject(parseProject(snap), { atualizar: false });
     saveToLocal();
     window.kitui?.toast(aviso);
   } finally {
@@ -712,6 +713,9 @@ const SP_FIELDS = { x: 'sp-x', y: 'sp-y', z: 'sp-z', rot: 'sp-rot', scale: 'sp-s
 function refreshSplatPanel() {
   const has = Boolean(engine.splatMesh);
   document.getElementById('splat-group').hidden = !has;
+  // Sem scan na tela estes controles só confundem. Com a planta escondida ou em grade, ficam para dar a volta.
+  document.getElementById('cel-splat').hidden = !has;
+  document.getElementById('cel-malha').hidden = !has && !engine.loadedMeshRoot && engine.meshMode === 'solid';
   document.getElementById('scan-view').hidden = !engine.splatPlanId;
   document.getElementById('chk-splat').checked = engine.splatVisible;
   document.querySelectorAll('[data-mesh]').forEach((b) => {
@@ -1126,7 +1130,7 @@ document.getElementById('btn-reset-plan').addEventListener('click', () => {
   const prev = getCurrentSnapshot();
   selectPlan(currentPlan.id);
   window.kitui?.toast('Planta original restaurada', 'Desfazer', () => {
-    applyLoadedProject(parseProject(prev));
+    applyLoadedProject(parseProject(prev), { atualizar: false });
     pushHistorySnapshot();
     saveToLocal();
   });
@@ -2486,18 +2490,20 @@ function saveToLocal() {
   }
 }
 
-function applyLoadedProject(lido) {
-  const { aviso, ...atual } = atualizarProjeto(lido.plan, lido.furniture);
-  const parsed = { ...lido, ...atual };
-  if (aviso) {
-    try {
-      if (!localStorage.getItem(COPIA_KEY)) localStorage.setItem(COPIA_KEY, serializeProject(lido)); // cópia do projeto como estava
-    } catch {
-      // Sem espaço para a cópia: segue sem ela
+/** Mostra um projeto. `atualizar`: projeto antigo ganha a sala nova, sempre com cópia guardada antes. */
+function applyLoadedProject(lido, { atualizar = true } = {}) {
+  let parsed = lido;
+  if (atualizar) {
+    const { aviso, ...atual } = atualizarProjeto(lido.plan, lido.furniture);
+    if (aviso === 'sala-nova' && !guardarCopia(localStorage, serializeProject(lido))) {
+      if (!avisouSemCopia) setTimeout(() => window.kitui?.toast(SEM_COPIA), 600);
+      avisouSemCopia = true; // sem cópia não mexe: tenta de novo na próxima abertura
+    } else {
+      parsed = { ...lido, ...atual };
+      if (aviso) setTimeout(() => window.kitui?.toast(aviso === 'sala-nova'
+        ? 'Sala e cozinha novas. O que você mudou foi mantido. Para desfazer: Explorar, Voltar como estava.'
+        : 'Seu projeto ficou como estava. A sala nova está em Explorar, se quiser usar.'), 600);
     }
-    setTimeout(() => window.kitui?.toast(aviso === 'sala-nova'
-      ? 'Sala e cozinha novas. O que você tinha mudado foi mantido.'
-      : 'Mantive a sala com as suas paredes. Para ver a sala nova, use Abrir e escolha Apto 2 quartos.'), 600);
   }
   sceneName = parsed.sceneName;
   sceneTitleEl.textContent = sceneName;
@@ -2537,7 +2543,77 @@ function applyLoadedProject(lido) {
   refreshAllPanels();
 }
 
+// ---------- SALA NOVA E CÓPIAS ----------
+const SEM_COPIA = 'Sem espaço neste navegador para guardar uma cópia. Não mexi no seu projeto.';
+
+/** Troca o projeto aberto, com cópia do atual guardada antes. Sem cópia, não troca. Dá para desfazer. */
+function trocarProjeto(novo, aviso) {
+  if (!guardarCopia(localStorage, getCurrentSnapshot())) {
+    window.kitui?.toast(SEM_COPIA);
+    return;
+  }
+  selectedRoomId = null;
+  applyLoadedProject(novo, { atualizar: false });
+  pushHistorySnapshot();
+  saveToLocal();
+  window.kitui?.toast(aviso);
+}
+
+function refreshSalaNova() {
+  const pendente = currentPlan?.salaPendente;
+  const copias = currentPlan && PLAN_PRESETS[currentPlan.id] ? listarCopias(localStorage) : [];
+  document.getElementById('sala-nova').hidden = !pendente && !copias.length;
+  document.getElementById('sala-nova-oferta').hidden = !pendente;
+  document.getElementById('sala-nova-txt').textContent = pendente === 'planta'
+    ? 'Você mudou paredes, portas ou janelas da sala, então ela ficou como estava. A sala nova abre com os móveis dela; a sua fica guardada em cópia.'
+    : 'Não coloquei nada no seu projeto. Se quiser, entram os móveis da sala e cozinha novas; o que você já tem fica.';
+  document.getElementById('btn-sala-nova').textContent = pendente === 'planta' ? 'Abrir a sala nova' : 'Colocar os móveis da sala nova';
+  document.getElementById('sala-copias').replaceChildren(...copias.map(({ chave, quando }) => {
+    const linha = document.createElement('div');
+    linha.className = 'cell';
+    const txt = document.createElement('div');
+    txt.className = 'cell-t';
+    txt.append('Projeto guardado', Object.assign(document.createElement('small'), { textContent: new Date(quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }));
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm', textContent: 'Voltar como estava' });
+    b.dataset.copia = chave;
+    b.addEventListener('click', () => voltarCopia(chave));
+    linha.append(txt, b);
+    return linha;
+  }));
+}
+
+function voltarCopia(chave) {
+  try {
+    const lido = parseProject(localStorage.getItem(chave));
+    // Volta exatamente como estava; só anota que a sala nova pode ser oferecida, sem aplicar sozinha de novo.
+    const { aviso, plan } = atualizarProjeto(lido.plan, lido.furniture);
+    if (aviso) lido.plan = { ...lido.plan, rev: plan.rev, salaPendente: aviso === 'planta' ? 'planta' : 'moveis' };
+    trocarProjeto(lido, 'Projeto de volta como estava.');
+  } catch (err) {
+    registrarErro('cópia do projeto', err);
+    window.kitui?.toast('Não consegui abrir essa cópia.');
+  }
+}
+
+document.getElementById('btn-sala-nova').addEventListener('click', () => {
+  const atual = parseProject(getCurrentSnapshot());
+  if (atual.plan?.salaPendente === 'moveis') {
+    const r = atualizarProjeto(atual.plan, atual.furniture, { forcar: true });
+    if (r.aviso === 'sala-nova') {
+      trocarProjeto({ ...atual, plan: r.plan, furniture: r.furniture }, 'Móveis da sala nova colocados.');
+      return;
+    }
+    // Mexeu nas paredes depois da oferta: passa a oferecer a sala nova à parte.
+    currentPlan.salaPendente = 'planta';
+    refreshSalaNova();
+    return;
+  }
+  const preset = PLAN_PRESETS[atual.plan.id];
+  trocarProjeto({ ...atual, plan: structuredClone(preset), furniture: structuredClone(preset.furniture) }, 'Sala nova aberta. A sua está guardada em cópia.');
+});
+
 function refreshAllPanels() {
+  refreshSalaNova();
   refreshSun();
   renderMeasures();
   renderClipBoxes();

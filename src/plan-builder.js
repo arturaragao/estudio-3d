@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.14.0';
-import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.14.0';
-import { arestasDaUniao } from './arestas.js?v=0.14.0';
-import { fundir, linhas, recuarFaces } from './malhas.js?v=0.14.0';
-import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.14.0';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.15.0';
+import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.15.0';
+import { arestasDaUniao } from './arestas.js?v=0.15.0';
+import { fundir, linhas, recuarFaces } from './malhas.js?v=0.15.0';
+import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.15.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];

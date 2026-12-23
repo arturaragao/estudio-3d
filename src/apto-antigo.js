@@ -81,14 +81,14 @@ export const ANTES_014 = {
   40: [{ z: 4.48 }],
 };
 
-/** Esboço das versões 0.4 e 0.5: seis peças genéricas. `vira`: peça de hoje que entra no lugar. */
+/** Esboço das versões 0.4 e 0.5: seis peças genéricas. `vira`: peça de hoje que entra no lugar; `so`: medida que só ele tinha. */
 export const ESBOCO = [
   { nomes: ['Sofá retrátil', 'Sofá com capa e manta'], x: 9.1, z: 4.95, rotY: -1.571, vira: 'Sofá com capa e almofadas' },
   { nomes: ['Rack branco'], x: 6.72, z: 5.05, rotY: 1.571, vira: 'Rack branco' },
   { nomes: ['Mesa de jantar'], x: 7.9, z: 3.0, rotY: 0, vira: 'Mesa de jantar' },
-  { nomes: ['Cama casal'], x: 1.9, z: 5.3, rotY: 0, vira: 'Cama box casal' },
-  { nomes: ['Guarda-roupa'], x: 1.5, z: 3.45, rotY: 0, vira: 'Guarda-roupa de correr' },
-  { nomes: ['Escrivaninha'], x: 5.0, z: 6.9, rotY: 0, vira: null },
+  { nomes: ['Cama casal'], x: 1.9, z: 5.3, rotY: 0, vira: 'Cama box casal', so: [1.58, 1.98] },
+  { nomes: ['Guarda-roupa'], x: 1.5, z: 3.45, rotY: 0, vira: 'Guarda-roupa de correr', so: [2.2, 0.6] },
+  { nomes: ['Escrivaninha'], x: 5.0, z: 6.9, rotY: 0, vira: null, so: [1.2, 0.6] },
 ];
 
 /** Primeiro esboço (0.3), com outra planta: só é trocado se nada tiver sido mexido. */

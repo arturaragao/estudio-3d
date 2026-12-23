@@ -69,6 +69,14 @@ export class Refino {
     this.desde = performance.now();
   }
 
+  /** Os alvos somem quando a placa reinicia: recria tudo do zero. */
+  esquecer() {
+    this.rt?.dispose();
+    this.acc?.dispose();
+    this.rt = this.acc = null;
+    this.reiniciar();
+  }
+
   get pronto() { return this.n >= this.mostrarEm; }
 
   _tamanho() {

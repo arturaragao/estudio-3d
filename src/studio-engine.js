@@ -3,15 +3,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.14.0';
-import { buildPlan } from './plan-builder.js?v=0.14.0';
-import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.14.0';
-import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.14.0';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.14.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.14.0';
-import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.14.0';
-import { ajustarContorno } from './malhas.js?v=0.14.0';
-import { Refino } from './refino.js?v=0.14.0';
+import { buildDemoRoom } from './demo-room.js?v=0.15.0';
+import { buildPlan } from './plan-builder.js?v=0.15.0';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.15.0';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.15.0';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.15.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.15.0';
+import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.15.0';
+import { ajustarContorno } from './malhas.js?v=0.15.0';
+import { Refino } from './refino.js?v=0.15.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -23,9 +23,9 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.14.1';
-import { disposeCachedTextures } from './materials.js?v=0.14.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.14.1';
+} from './geometry.js?v=0.15.0';
+import { disposeCachedTextures } from './materials.js?v=0.15.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.15.0';
 
 /** Celular ou tela pequena: resolução, sombra e refinamento menores. */
 const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
@@ -62,16 +62,7 @@ export class StudioEngine {
     this.scene.background = new THREE.Color(0xe8eff5);
 
     // Ambiente PBR realista (leve, com fallback seguro para GPUs antigas)
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const roomEnv = new RoomEnvironment();
-      this.envRT = pmrem.fromScene(roomEnv, 0.04);
-      this.scene.environment = this.envRT.texture;
-      roomEnv.dispose();
-      pmrem.dispose();
-    } catch {
-      this.envRT = null;
-    }
+    this._criarAmbiente();
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 160);
     this.camera.position.set(4.6, 3.8, 5.2);
@@ -245,7 +236,30 @@ export class StudioEngine {
     for (const m of this.muros || []) m.castShadow = sombra;
   }
 
+  /** Mapa de reflexos do ambiente (vive na placa de vídeo: refeito se ela reiniciar). */
+  _criarAmbiente() {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const roomEnv = new RoomEnvironment();
+      this.envRT = pmrem.fromScene(roomEnv, 0.04);
+      this.scene.environment = this.envRT.texture;
+      roomEnv.dispose();
+      pmrem.dispose();
+    } catch {
+      this.envRT = null;
+    }
+  }
+
   _bindEvents() {
+    // A placa reiniciou (driver, suspensão, memória): o que estava desenhado se perdeu.
+    this._onContexto = () => {
+      this.refino.esquecer();
+      this._criarAmbiente();
+      this._ambientar(this.roomGroup);
+      this._ambientar(this.furnitureGroup);
+      this.invalidar();
+    };
+    this.canvas.addEventListener('webglcontextrestored', this._onContexto);
     // Qualquer gesto da pessoa volta ao desenho normal; parada, a cena refina.
     this._onGesto = (e) => {
       if (e.type === 'pointermove' && !e.buttons && !this.transformControls.object) return;
@@ -2391,6 +2405,7 @@ export class StudioEngine {
     cancelAnimationFrame(this._raf);
     window.removeEventListener('resize', this._onResize);
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'change', 'input', 'keydown', 'keyup', 'wheel']) window.removeEventListener(t, this._onGesto, { capture: true });
+    this.canvas.removeEventListener('webglcontextrestored', this._onContexto);
     this.refino.dispose();
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('pointerdown', this._onPlanPointerDown, { capture: true });

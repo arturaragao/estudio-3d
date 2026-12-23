@@ -4,8 +4,9 @@
  * Coordenadas no eixo das paredes, em metros: x para a direita da planta, z para baixo (sacada embaixo).
  * Cotas que não fecharam na foto da planta estão em PLAN_PENDING.
  */
-import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.14.0';
-import { sobrepostos } from './geometry.js?v=0.14.0';
+import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.15.0';
+import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.15.0';
+import { sobrepostos } from './geometry.js?v=0.15.0';
 
 export const PLAN_PRESETS = {
   'apto-2q': {
@@ -190,17 +191,20 @@ const APTO_SKETCH = {
  * Mantém posição, giro, cor e status que a pessoa tenha mudado; o resto da lista não é tocado.
  */
 export function upgradeSavedFurniture(planId, furniture) {
-  const preset = planId === 'apto-2q' ? APTO_014.furniture : null;
-  if (!preset) return furniture;
+  if (planId !== 'apto-2q') return furniture;
   const untouchedSketch = furniture.length === 6 && furniture.every((f) => {
     const at = APTO_SKETCH[f.name];
     return at && Math.abs(f.x - at[0]) < 0.02 && Math.abs(f.z - at[1]) < 0.02;
   });
-  if (untouchedSketch) return preset.map((f) => ({ ...f }));
+  return untouchedSketch ? APTO_014.furniture.map((f) => ({ ...f })) : modelosFieis(furniture);
+}
+
+/** Só troca o modelo genérico pelo fiel, peça por peça: não acrescenta nem tira nada. */
+function modelosFieis(furniture) {
   return furniture.map((f) => {
     const old = APTO_OLD_FURNITURE.find((o) => o.name === f.name && o.kind === f.kind);
     if (!old || f.isCustomGlb) return f;
-    const targets = preset.filter((p) => p.name === (old.to || old.name));
+    const targets = APTO_014.furniture.filter((p) => p.name === (old.to || old.name));
     if (targets.length === 0) return f;
     const slot = old.at.findIndex(([x, z]) => Math.abs(f.x - x) < 0.02 && Math.abs(f.z - z) < 0.02);
     const target = targets[Math.min(Math.max(slot, 0), targets.length - 1)];
@@ -233,33 +237,32 @@ const intacto = (f, o) => f.name === o.name && f.kind === o.kind && !f.isCustomG
 
 /**
  * Projeto salvo antes da 0.15.0: leva a sala e a cozinha para as medidas e peças do vídeo.
- * Só troca o que está exatamente como saiu de fábrica. Se os cômodos ou as aberturas da sala foram mexidos
- * (ou um cenário os altera), a planta e os móveis ficam como estão. Roda uma vez só (marca `rev` na planta).
- * `aviso`: 'sala-nova' (atualizou), 'sala-sua' (geometria editada, ficou como estava) ou ausente (nada a fazer).
+ * Só troca o que está exatamente como saiu de fábrica. Roda uma vez só (marca `rev` na planta). `aviso`:
+ *  - 'sala-nova': atualizou;
+ *  - 'moveis': não dá para saber o que a pessoa apagou (lista vazia ou curta). Nada muda; fica `salaPendente` e a tela
+ *    oferece colocar os móveis (chamar de novo com `forcar`);
+ *  - 'planta': paredes, portas ou janelas da sala foram mexidas. Nada muda; a tela oferece abrir a sala nova à parte;
+ *  - ausente: nada a fazer.
  */
-export function atualizarProjeto(plan, furniture = []) {
+export function atualizarProjeto(plan, furniture = [], { forcar = false } = {}) {
   const novo = plan?.id === 'apto-2q' ? PLAN_PRESETS[plan.id] : null;
-  if (!novo || plan.rev >= novo.rev) return { plan, furniture };
+  if (!novo || (plan.rev >= novo.rev && !(forcar && plan.salaPendente))) return { plan, furniture };
   const lista = furniture || [];
   if (intactoDa03(plan, lista)) {
-    return { plan: { ...structuredClone(novo), rev: novo.rev }, furniture: structuredClone(novo.furniture), aviso: 'sala-nova' };
+    return { plan: structuredClone(novo), furniture: structuredClone(novo.furniture), aviso: 'sala-nova' };
   }
-  const doEsboco = lista.length > 0 && !lista.some((f) => SO_DEPOIS.has(f.name))
-    && lista.some((f) => ESBOCO.some((e) => e.nomes[0] === f.name && !NOMES_014.has(f.name)) || ESBOCO.some((e) => noLugar(f, e)));
-  const fieis = upgradeSavedFurniture(plan.id, lista); // blocos genéricos já com o modelo fiel, no lugar em que estavam
-  const moveis = doEsboco ? lista : fieis;
-  const p = { ...structuredClone(plan), rev: novo.rev, giroSol: novo.giroSol, foco: { ...novo.foco } };
-  const salas = new Set(APTO_014.rooms.map((r) => r.id));
-  const igual = (lista, velho, campos) => {
-    const x = (lista || []).find((i) => i.id === velho.id);
-    return x && campos.every((k) => perto(x[k], velho[k], 0.006));
-  };
-  const cenarioMexe = (p.cenarios || []).some((c) => [...(c.remove || []), ...(c.altera || []).map((a) => a.id)].some((id) => salas.has(id)));
-  const original = !cenarioMexe && APTO_014.rooms.every((r) => igual(p.rooms, r, ['x', 'z', 'w', 'd']))
-    && APTO_014.openings.every((o) => igual(p.openings, o, ['x', 'z', 'width']))
-    && !p.rooms.some((r) => !novo.rooms.some((n) => n.id === r.id)); // cômodo novo pode estar encostado na sala
-  if (!original) return { plan: p, furniture: fieis, aviso: 'sala-sua' };
+  const fieis = modelosFieis(lista); // blocos genéricos já com o modelo fiel, no lugar em que estavam
+  const adiar = (motivo) => ({ plan: { ...structuredClone(plan), rev: novo.rev, salaPendente: motivo }, furniture: lista, aviso: motivo });
+  if (!salaDeFabrica(plan, novo)) return adiar('planta');
 
+  const doEsboco = veioDoEsboco(lista);
+  // Da 0.6 em diante eram 41 peças: com menos da metade delas, a pessoa pode ter esvaziado de propósito.
+  const conhecidas = APTO_014.furniture.length - faltam(fieis);
+  if (!forcar && !doEsboco && conhecidas < APTO_014.furniture.length / 2) return adiar('moveis');
+
+  const p = { ...structuredClone(plan), rev: novo.rev, giroSol: novo.giroSol, foco: { ...novo.foco } };
+  delete p.salaPendente;
+  const salas = new Set(APTO_014.rooms.map((r) => r.id));
   for (const r of p.rooms) {
     const n = novo.rooms.find((x) => x.id === r.id);
     if (salas.has(r.id)) Object.assign(r, { x: n.x, z: n.z, w: n.w, d: n.d });
@@ -278,52 +281,104 @@ export function atualizarProjeto(plan, furniture = []) {
   const entram = novo.fixtures.filter((f) => OBRA_NOVA.test(f.id) || (f.x > 6.4 && f.z > 6));
   const saem = new Set([...APTO_014.fixtures, ...entram.map((f) => f.id)]);
   p.fixtures = [...structuredClone(entram), ...(p.fixtures || []).filter((f) => !saem.has(f.id))];
+  return { plan: p, furniture: trocarMoveis(p, lista, fieis, novo, doEsboco, forcar), aviso: 'sala-nova' };
+}
 
+/** A sala e a cozinha estão com as paredes, portas e janelas de fábrica, e nada novo encosta nelas? */
+function salaDeFabrica(plan, novo) {
+  const salas = APTO_014.rooms.map((r) => r.id);
+  // A limpeza preenche os campos que faltam do mesmo jeito dos dois lados.
+  const fabrica = sanitizePlan({ rooms: APTO_014.rooms, openings: APTO_014.openings }).openings;
+  const atual = sanitizePlan(plan);
+  const igual = (x, v, campos) => x && campos.every((k) => (typeof v[k] === 'number' ? perto(x[k], v[k], 0.006) : (x[k] ?? null) === (v[k] ?? null)));
+  const doPreset = new Set(novo.openings.map((o) => o.id));
+  return APTO_014.rooms.every((r) => igual(atual.rooms.find((x) => x.id === r.id), r, ['x', 'z', 'w', 'd']))
+    && fabrica.every((v) => igual(atual.openings.find((o) => o.id === v.id), v, ['kind', 'x', 'z', 'width', 'height', 'sill', 'hinge', 'into']))
+    && atual.rooms.every((r) => novo.rooms.some((n) => n.id === r.id)) // cômodo novo pode estar encostado na sala
+    && !salas.some((id) => openingsOfRoom(atual, id).some(({ opening: o }) => !doPreset.has(o.id))) // abertura criada numa parede que andaria
+    && !(plan.cenarios || []).some((c) => [...(c.remove || []), ...(c.altera || []).map((a) => a.id)].some((id) => salas.includes(id)));
+}
+
+/** Esboço de seis peças (0.4 e 0.5): nenhuma peça estranha e ao menos uma que só ele tinha, com a medida dele. */
+function veioDoEsboco(lista) {
+  return lista.length > 0 && lista.length <= ESBOCO.length
+    && lista.every((f) => ESBOCO.some((e) => e.nomes.includes(f.name)))
+    && lista.some((f) => ESBOCO.some((e) => e.so && e.nomes.includes(f.name) && perto(f.width, e.so[0], 0.011) && perto(f.depth, e.so[1], 0.011)));
+}
+
+/** Quantas peças de fábrica da 0.14.0 não estão mais na lista (pelo nome). */
+function faltam(lista) {
+  const nomes = lista.map((f) => f.name);
+  return APTO_014.furniture.filter((o) => { const i = nomes.indexOf(o.name); if (i >= 0) nomes.splice(i, 1); return i < 0; }).length;
+}
+
+const CONJUNTO = ['Mesa de jantar', 'Cadeira de jantar'];
+
+function trocarMoveis(p, lista, fieis, novo, doEsboco, forcar) {
   const sobra = structuredClone(novo.furniture);
   const pegar = (nome) => { const k = sobra.findIndex((f) => f.name === nome); return k < 0 ? null : sobra.splice(k, 1)[0]; };
   // Fábrica de onde o projeto saiu: o esboço de seis peças ou a lista completa (0.6 em diante).
   const fabrica = doEsboco
-    ? ESBOCO.map((e) => ({ nome: e.vira, vira: e.vira, igual: (f) => noLugar(f, e), nomes: e.nomes }))
+    ? ESBOCO.map((e) => ({ nome: e.vira, vira: e.vira, igual: (f) => noLugar(f, e) }))
     : APTO_014.furniture.map((o, k) => ({
-      nome: o.name, nomes: [o.name], vira: o.name in SUCESSOR ? SUCESSOR[o.name] : o.name,
+      nome: o.name, vira: o.name in SUCESSOR ? SUCESSOR[o.name] : o.name,
       igual: (f) => [o, ...(ANTES_014[k] || []).map((a) => ({ ...o, ...a }))].some((v) => intacto(f, v)),
     }));
+  // Cada peça da pessoa: `nova` é a que entra no lugar; sem `nova`, a dela fica (`sai`: não existe no vídeo).
   const usados = new Set();
-  const saida = [];
-  const mexidos = [];
-  moveis.forEach((f, n) => {
+  const pecas = fieis.map((f, n) => {
     const k = fabrica.findIndex((o, q) => !usados.has(q) && (o.igual(f) || o.igual(lista[n])));
-    if (k < 0) { const m = acomodar(fieis[n] || f); saida.push(m); mexidos.push(m); return; }
+    if (k < 0) return { dela: acomodar(f), mexida: true };
     usados.add(k);
-    const peca = fabrica[k].vira && pegar(fabrica[k].vira);
-    if (peca) saida.push({ ...f, ...peca, id: f.id });
+    const nova = fabrica[k].vira && pegar(fabrica[k].vira);
+    return { dela: acomodar(f), nova: nova ? { ...f, ...nova, id: f.id } : null, sai: !fabrica[k].vira };
   });
   // O que sobrou da fábrica foi mexido ou apagado: a peça nova equivalente não entra por cima.
+  // No pedido da pessoa ("Colocar os móveis"), só fica de fora o que ela já tem.
   const tocados = new Set();
   fabrica.forEach((o, k) => {
     if (usados.has(k)) return;
+    const tem = pecas.some((q) => q.mexida && q.dela.name === o.nome);
+    if (forcar && !tem) return;
     tocados.add(o.nome);
     if (o.vira) pegar(o.vira);
   });
-  // O esboço não tinha cadeiras: se a mesa foi mudada de lugar, elas entram em volta de onde ela está.
-  if (doEsboco && tocados.has('Mesa de jantar')) {
-    while (pegar('Cadeira de jantar'));
-    const mesa = mexidos.find((f) => f.name === 'Mesa de jantar');
-    const cadeiras = mesa ? cadeirasEmVolta(mesa) : [];
-    saida.push(...cadeiras);
-    mexidos.push(...cadeiras); // enfeite que ficaria por baixo delas não entra
+
+  // Mesa e cadeiras andam juntas: se a pessoa mexeu em alguma, o conjunto fica onde ela pôs.
+  const doConjunto = pecas.filter((q) => CONJUNTO.includes(q.dela.name));
+  const mesa = doConjunto.find((q) => q.dela.name === CONJUNTO[0]);
+  const semMesa = !doEsboco && doConjunto.length > 0 && !mesa; // apagou a mesa: as cadeiras não andam sozinhas
+  if (semMesa || doConjunto.some((q) => q.mexida)) {
+    const lugares = mesa?.mexida ? cadeirasEmVolta(mesa.dela, pecas.filter((q) => q.nova && !CONJUNTO.includes(q.dela.name)).map((q) => q.nova)) : [];
+    for (const q of doConjunto) {
+      if (q.mexida || q === mesa) { q.nova = null; continue; }
+      const v = lugares.shift();
+      q.nova = null;
+      if (v) q.dela = { ...q.dela, x: v.x, z: v.z, rotY: v.rotY };
+    }
+    while (pegar(CONJUNTO[1]));
+    // O esboço não tinha cadeiras: entram em volta de onde a mesa está.
+    if (doEsboco && mesa) pecas.push(...lugares.map((v) => ({ dela: v, mexida: true })));
   }
+
+  // Peça nova que bateria numa que ficou: a pessoa continua com a dela, no lugar em que estava.
+  const fica = (q) => !q.nova && !q.sai;
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    const paradas = pecas.filter(fica).map((q) => q.dela);
+    for (const q of pecas) {
+      if (q.nova && paradas.some((m) => sobrepostos(m, q.nova))) { q.nova = null; mudou = true; }
+    }
+  }
+  const paradas = pecas.filter(fica).map((q) => q.dela);
   const cabe = (f) => p.rooms.some((r) => f.x > r.x && f.x < r.x + r.w && f.z > r.z && f.z < r.z + r.d);
-  for (const f of sobra) {
-    const cozinha = f.x > 5.33 && f.z < 2.6 && f.x < 8.3; // antes eram peças fixas: sempre entram
-    if (cozinha || (cabe(f) && !tocados.has(APOIO[f.name]) && !mexidos.some((m) => sobrepostos(m, f)))) saida.push(f);
-  }
-  return { plan: p, furniture: saida, aviso: 'sala-nova' };
+  const entram = sobra.filter((f) => {
+    const cozinha = f.x > 5.33 && f.z < 2.6 && f.x < 8.3 && !CONJUNTO.includes(f.name); // eram peças fixas: sempre entram
+    return cozinha || (cabe(f) && !tocados.has(APOIO[f.name]) && !paradas.some((m) => sobrepostos(m, f)));
+  });
+  return [...pecas.filter((q) => !q.sai).map((q) => q.nova || q.dela), ...entram];
 }
 
-const NOMES_014 = new Set(APTO_014.furniture.map((f) => f.name));
-/** Nomes que só existem da 0.6 em diante: se algum aparece, o projeto não veio do esboço. */
-const SO_DEPOIS = new Set([...NOMES_014].filter((n) => !ESBOCO.some((e) => e.nomes.includes(n))));
 const noLugar = (f, e) => e.nomes.includes(f.name) && !f.isCustomGlb && perto(f.x, e.x, 0.02) && perto(f.z, e.z, 0.02)
   && giroIgual(f.rotY || 0, e.rotY) && (f.status || 'keep') === 'keep' && CORES_ESBOCO.has(String(f.color).toLowerCase());
 /** Cores com que o esboço saía, antes e depois da troca pelos modelos fiéis. */
@@ -336,16 +391,19 @@ function intactoDa03(plan, lista) {
     && PLANTA_03.furniture.every(([nome, x, z]) => lista.some((f) => f.name === nome && perto(f.x, x, 0.02) && perto(f.z, z, 0.02)));
 }
 
-/** Quatro cadeiras nos lados compridos da mesa. */
-function cadeirasEmVolta(mesa) {
+/** Quatro cadeiras nos lados compridos da mesa; mais para baixo do tampo quando esbarrariam em algo. */
+function cadeirasEmVolta(mesa, obstaculos) {
   const cadeira = PLAN_PRESETS['apto-2q'].furniture.find((f) => f.name === 'Cadeira de jantar');
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const c = Math.cos(mesa.rotY || 0);
   const s = Math.sin(mesa.rotY || 0);
   return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
     const x = a * mesa.width * 0.24;
-    const z = b * (mesa.depth / 2 + 0.12);
-    return { ...cadeira, x: r3(mesa.x + x * c + z * s), z: r3(mesa.z - x * s + z * c), rotY: r3((mesa.rotY || 0) + (b < 0 ? 0 : Math.PI)) };
+    const em = (folga) => {
+      const z = b * (mesa.depth / 2 + folga);
+      return { ...cadeira, x: r3(mesa.x + x * c + z * s), z: r3(mesa.z - x * s + z * c), rotY: r3((mesa.rotY || 0) + (b < 0 ? 0 : Math.PI)) };
+    };
+    return [0.12, 0.06, 0].map(em).find((v) => !obstaculos.some((o) => sobrepostos(v, o))) || em(0.12);
   });
 }
 

@@ -5,8 +5,8 @@
  */
 
 export const CITIES = {
-  blumenau: { name: 'Blumenau (Casa)', lat: -26.9194, lon: -49.0661 },
-  itajai: { name: 'Itajaí (Sítio)', lat: -26.9078, lon: -48.6619 },
+  blumenau: { name: 'Blumenau', lat: -26.9194, lon: -49.0661 },
+  itajai: { name: 'Itajaí', lat: -26.9078, lon: -48.6619 },
 };
 
 export const REFORM_STATUS = {

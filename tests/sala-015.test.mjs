@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ANTES_014, APTO_014, ESBOCO } from '../src/apto-antigo.js';
 import { arestasDaUniao } from '../src/arestas.js';
+import { guardarCopia, listarCopias } from '../src/copias.js';
 import { sanitizePlan } from '../src/floorplan.js';
 import { computeSunPosition, FURNITURE_CATALOG, runErgonomicsChecks, sobrepostos, WALL_LIFT } from '../src/geometry.js';
 import { atualizarProjeto, PLAN_PENDING, PLAN_PRESETS } from '../src/plan-presets.js';
@@ -164,9 +165,10 @@ test('outra planta ou projeto sem planta passa direto', () => {
 function esboco() {
   const { plan } = antigo();
   plan.lights = [];
-  const base = { width: 1.3, depth: 0.9, height: 0.76, status: 'keep', color: '#c4aa8c' };
+  const base = { status: 'keep', color: '#c4aa8c' };
+  const medidas = [[2.1, 1, 0.85], [1.6, 0.4, 0.45], [1.3, 0.9, 0.76], [1.58, 1.98, 0.55], [2.2, 0.6, 2.3], [1.2, 0.6, 0.75]];
   const kinds = ['sofa-3', 'escrivaninha', 'mesa-6', 'cama-casal', 'armario', 'escrivaninha'];
-  return { plan, furniture: ESBOCO.map((e, i) => ({ ...base, id: `e${i}`, name: e.nomes[0], kind: kinds[i], x: e.x, z: e.z, rotY: e.rotY })) };
+  return { plan, furniture: ESBOCO.map((e, i) => ({ ...base, width: medidas[i][0], depth: medidas[i][1], height: medidas[i][2], id: `e${i}`, name: e.nomes[0], kind: kinds[i], x: e.x, z: e.z, rotY: e.rotY })) };
 }
 
 test('esboço de seis móveis intacto vira o apartamento completo, com luminárias', () => {
@@ -196,4 +198,128 @@ test('móveis nas posições de fábrica da 0.6 à 0.8 também são reconhecidos
   for (const [k, antes] of Object.entries(ANTES_014)) Object.assign(v.furniture[k], antes[0]);
   const n = atualizarProjeto(v.plan, v.furniture);
   assert.deepEqual(nomes(n.furniture), nomes(NOVO.furniture));
+});
+
+// ---------- Proteção do projeto da pessoa ----------
+const acha = (l, nome) => l.filter((f) => f.name === nome);
+
+test('projeto vazio ou quase vazio não ganha móvel nenhum; só com o botão', () => {
+  const casos = {
+    vazio: [],
+    'só a mesa': APTO_014.furniture.filter((f) => f.name === 'Mesa de jantar'),
+    'sofá e rack': APTO_014.furniture.filter((f) => /^(Sofá|Rack)/.test(f.name)),
+    'escrivaninha do catálogo': [{ name: 'Escrivaninha', kind: 'escrivaninha', width: 1.4, depth: 0.65, height: 0.75, x: 5, z: 6.9, rotY: 0, color: '#c8b69d', status: 'keep' }],
+    'esboço com peça a mais': [...esboco().furniture, { name: 'Poltrona', kind: 'poltrona', width: 0.8, depth: 0.8, height: 0.9, x: 7, z: 5, rotY: 0, color: '#aabbcc', status: 'keep' }],
+  };
+  for (const [nome, moveis] of Object.entries(casos)) {
+    const { plan } = antigo();
+    const furniture = moveis.map((f, i) => ({ id: `q${i}`, ...f }));
+    const n = atualizarProjeto(plan, furniture);
+    assert.equal(n.aviso, 'moveis', nome);
+    assert.deepEqual(n.furniture, furniture, `${nome}: móveis intocados`);
+    assert.deepEqual(n.plan.rooms, plan.rooms, `${nome}: planta intocada`);
+    assert.deepEqual(n.plan.fixtures, plan.fixtures, `${nome}: cozinha antiga continua lá`);
+    const limpo = sanitizePlan(n.plan);
+    assert.equal(limpo.salaPendente, 'moveis', 'a oferta sobrevive ao salvar');
+    assert.equal(atualizarProjeto(limpo, furniture).furniture, furniture, 'reabrir não insiste');
+    const s = atualizarProjeto(limpo, furniture, { forcar: true });
+    assert.equal(s.aviso, 'sala-nova');
+    assert.ok(!('salaPendente' in s.plan));
+    assert.ok(s.furniture.length > 60, `${nome}: ${s.furniture.length}`);
+    assert.equal(new Set(s.furniture.filter((f) => f.id).map((f) => f.id)).size, furniture.length, `${nome}: nenhuma peça da pessoa some`);
+    assert.equal(acha(s.furniture, 'Mesa de jantar').length, 1, nome);
+  }
+});
+
+test('porta, janela ou vão da sala editado em qualquer campo mantém a sala da pessoa', () => {
+  const muda = { height: 1.9, sill: 0.4, hinge: 'end', into: 'jantar', kind: 'vao', width: 0.7, x: 8.6 };
+  for (const [campo, valor] of Object.entries(muda)) {
+    const v = antigo();
+    const o = v.plan.openings.find((x) => x.id === (campo === 'sill' ? 'jan-sacada' : 'porta-entrada'));
+    assert.notEqual(o[campo], valor, campo);
+    o[campo] = valor;
+    const n = atualizarProjeto(v.plan, v.furniture);
+    assert.equal(n.aviso, 'planta', campo);
+    assert.deepEqual(n.plan.openings, v.plan.openings, campo);
+    assert.deepEqual(n.furniture, v.furniture, campo);
+  }
+});
+
+test('abertura criada numa parede da sala mantém a sala da pessoa; em outro cômodo não atrapalha', () => {
+  const v = antigo();
+  v.plan.openings.push({ id: 'ab-1', kind: 'janela', x: 9.66, z: 5, width: 1, height: 1.2, sill: 1, hinge: 'start', into: null });
+  const n = atualizarProjeto(v.plan, v.furniture);
+  assert.equal(n.aviso, 'planta');
+  assert.deepEqual(n.plan.rooms, v.plan.rooms, 'a parede não sai de trás da janela');
+  const o = antigo();
+  o.plan.openings.push({ id: 'ab-1', kind: 'janela', x: 0, z: 5.6, width: 0.5, height: 1.2, sill: 1, hinge: 'start', into: null });
+  const m = atualizarProjeto(o.plan, o.furniture);
+  assert.equal(m.aviso, 'sala-nova');
+  assert.ok(m.plan.openings.some((a) => a.id === 'ab-1' && a.x === 0));
+});
+
+test('mesa e cadeiras ficam juntas onde a pessoa pôs', () => {
+  const v = antigo();
+  const mesa = acha(v.furniture, 'Mesa de jantar')[0];
+  Object.assign(mesa, { x: 7.7, z: 3.2 });
+  const n = atualizarProjeto(v.plan, v.furniture).furniture;
+  assert.deepEqual([acha(n, 'Mesa de jantar')[0].x, acha(n, 'Mesa de jantar')[0].z], [7.7, 3.2]);
+  const cad = acha(n, 'Cadeira de jantar');
+  assert.deepEqual(cad.map((c) => c.id).sort(), acha(v.furniture, 'Cadeira de jantar').map((c) => c.id).sort(), 'são as mesmas quatro');
+  assert.ok(cad.every((c) => Math.hypot(c.x - 7.7, c.z - 3.2) < 0.9));
+
+  const w = antigo();
+  const c0 = acha(w.furniture, 'Cadeira de jantar')[0];
+  c0.x -= 0.5;
+  const m = atualizarProjeto(w.plan, w.furniture).furniture;
+  const em = (l, nome) => acha(l, nome).map((f) => [f.x, f.z]);
+  assert.deepEqual(em(m, 'Mesa de jantar'), em(w.furniture, 'Mesa de jantar'), 'só a cadeira mexida: o conjunto não sai do lugar');
+  assert.deepEqual(em(m, 'Cadeira de jantar'), em(w.furniture, 'Cadeira de jantar'));
+});
+
+test('peça trocada não entra em cima de uma que a pessoa mexeu', () => {
+  const novaMesa = NOVO.furniture.find((f) => f.name === 'Mesa lateral redonda');
+  const v = antigo();
+  v.furniture.push({ id: 'meu', name: 'Poltrona', kind: 'poltrona', width: 0.5, depth: 0.5, height: 0.8, x: novaMesa.x, z: novaMesa.z, rotY: 0, color: '#aabbcc', status: 'build' });
+  const n = atualizarProjeto(v.plan, v.furniture).furniture;
+  const meu = n.find((f) => f.id === 'meu');
+  assert.deepEqual([meu.x, meu.z], [novaMesa.x, novaMesa.z]);
+  const velha = v.furniture.find((f) => f.name === 'Mesa lateral');
+  assert.equal(n.find((f) => f.id === velha.id).name, 'Mesa lateral', 'a antiga continua no lugar dela');
+  assert.deepEqual(n.filter((f) => f.id !== 'meu' && f.id !== velha.id && sobrepostos(meu, f) && !v.furniture.some((o) => o.id === f.id)).map((f) => f.name), [], 'nada novo por cima');
+});
+
+/** localStorage de mentira, com limite de espaço. */
+function armazem(limite = Infinity) {
+  const m = new Map();
+  return {
+    get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null, getItem: (k) => m.get(k) ?? null,
+    setItem(k, v) { if ([...m.values()].join('').length + v.length > limite) throw new Error('cheio'); m.set(k, v); },
+  };
+}
+
+test('cópias: uma chave para cada, sem sobrescrever; sem espaço devolve null', () => {
+  const a = armazem();
+  a.setItem('outra-coisa', 'x');
+  const k1 = guardarCopia(a, '{"savedAt": "1", "n": 1}', 1000);
+  const k2 = guardarCopia(a, '{"savedAt": "2", "n": 2}', 1000);
+  assert.notEqual(k1, k2);
+  assert.equal(a.getItem(k1), '{"savedAt": "1", "n": 1}');
+  assert.equal(guardarCopia(a, '{"savedAt": "9", "n": 1}', 5000), k1, 'igual, só com outra hora: não repete');
+  assert.deepEqual(listarCopias(a).map((c) => c.chave), [k2, k1]);
+  assert.equal(guardarCopia(armazem(10), 'x'.repeat(50)), null);
+});
+
+test('versão única em todo o código e cidades sem ligação com ninguém', async () => {
+  const fs = await import('node:fs');
+  const raiz = new URL('../', import.meta.url);
+  const { version } = JSON.parse(fs.readFileSync(new URL('version.json', raiz), 'utf8'));
+  const arquivos = ['index.html', ...fs.readdirSync(new URL('src/', raiz)).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`)];
+  for (const f of arquivos) {
+    const outras = [...fs.readFileSync(new URL(f, raiz), 'utf8').matchAll(/\?v=(\d+\.\d+\.\d+)/g)].map((m) => m[1]).filter((v) => v !== version);
+    assert.deepEqual(outras, [], f);
+    for (const m of fs.readFileSync(new URL(f, raiz), 'utf8').matchAll(/from '\.\/[^']+'/g)) assert.ok(m[0].includes(`?v=${version}'`), `${f}: ${m[0]} sem versão`);
+  }
+  const { CITIES } = await import('../src/geometry.js');
+  assert.ok(Object.values(CITIES).every((c) => !/[()]/.test(c.name)));
 });

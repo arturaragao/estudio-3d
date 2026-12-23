@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { fundir } from './malhas.js?v=0.14.0';
-import { splitFloors } from './floorplan.js?v=0.14.0';
+import { fundir } from './malhas.js?v=0.15.0';
+import { splitFloors } from './floorplan.js?v=0.15.0';
 
 /**
  * Luminárias do apê (trilho com spots, pendente de vidro âmbar, plafons) e modos de luz (dia, fim de tarde, noite).

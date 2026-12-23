@@ -6,7 +6,7 @@
  * sobre a linha de uma parede; valem para todos os cômodos que dividem aquela parede.
  */
 
-import { surfaceFields } from './surfaces.js?v=0.14.1';
+import { surfaceFields } from './surfaces.js?v=0.15.0';
 
 export const PLAN_SCHEMA = 'estudio-3d/planta-v1';
 export const OPENING_KINDS = ['porta', 'janela', 'vao', 'porta-vidro'];
@@ -331,6 +331,7 @@ export function sanitizePlan(raw) {
     })),
   };
   if (num(raw.rev) > 0) clean.rev = num(raw.rev); // revisão do preset já aplicada
+  if (['moveis', 'planta'].includes(raw.salaPendente)) clean.salaPendente = raw.salaPendente; // sala nova oferecida, ainda não aceita
   if (raw.foco) clean.foco = { x: r3(num(raw.foco.x)), z: r3(num(raw.foco.z)) }; // centro da vista inicial
   if (num(raw.giroSol)) clean.giroSol = ((num(raw.giroSol) % 360) + 360) % 360;
   const cenarios = sanitizeScenarios(raw.cenarios, ids);
