@@ -6,7 +6,7 @@
  * sobre a linha de uma parede; valem para todos os cômodos que dividem aquela parede.
  */
 
-import { surfaceFields } from './surfaces.js?v=0.18.0';
+import { surfaceFields } from './surfaces.js?v=0.18.1';
 
 export const PLAN_SCHEMA = 'estudio-3d/planta-v1';
 export const OPENING_KINDS = ['porta', 'janela', 'vao', 'porta-vidro'];

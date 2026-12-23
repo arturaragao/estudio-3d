@@ -4,9 +4,12 @@
  * Coordenadas no eixo das paredes, em metros: x para a direita da planta, z para baixo (sacada embaixo).
  * Cotas que não fecharam na foto da planta estão em PLAN_PENDING.
  */
-import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.18.0';
-import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.18.0';
-import { sobrepostos } from './geometry.js?v=0.18.0';
+import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.18.1';
+import { ANTES_014, APTO_014, ESBOCO, PLANTA_03, QUARTOS_015 } from './apto-antigo.js?v=0.18.1';
+import { sobrepostos } from './geometry.js?v=0.18.1';
+
+/** Azulejo branco em todas as paredes (banheiros e área de serviço). */
+const AZULEJO = Object.fromEntries(['n', 's', 'w', 'e'].map((k) => [k, { m: 'azulejo', c: '#f3f3f0' }]));
 
 export const PLAN_PRESETS = {
   'apto-2q': {
@@ -17,19 +20,19 @@ export const PLAN_PRESETS = {
     wallT: 0.12,
     spawn: { x: 7.45, z: 5.6 },
     foco: { x: 7.4, z: 2.95 }, // a vista inicial abre na sala com cozinha
-    rev: 15,
+    rev: 16,
     giroSol: 158, // azimute (graus) para onde aponta o alto da planta (-z)
     rooms: [
-      { id: 'servico', name: 'Área de serviço', x: 3.48, z: 0, w: 1.85, d: 1.66, wall: 'neve', floor: 'wood-light' },
+      { id: 'servico', name: 'Área de serviço', x: 3.48, z: 0, w: 1.85, d: 1.66, wall: 'neve', floor: 'assoalho', faces: AZULEJO },
       { id: 'cozinha', name: 'Cozinha', x: 5.33, z: 0, w: 4.07, d: 2.0, wall: 'neve', floor: 'assoalho' },
-      { id: 'banho-suite', name: 'Banheiro da suíte', x: 0, z: 1.66, w: 2.68, d: 1.41, wall: 'neve', floor: 'porcelain' },
-      { id: 'banho-social', name: 'Banheiro social', x: 2.68, z: 1.66, w: 2.65, d: 1.41, wall: 'neve', floor: 'porcelain' },
+      { id: 'banho-suite', name: 'Banheiro da suíte', x: 0, z: 1.66, w: 2.68, d: 1.41, wall: 'neve', floor: 'porcelain', faces: AZULEJO },
+      { id: 'banho-social', name: 'Banheiro social', x: 2.68, z: 1.66, w: 2.65, d: 1.41, wall: 'neve', floor: 'porcelain', faces: AZULEJO },
       { id: 'jantar', name: 'Sala de jantar', x: 5.33, z: 2.0, w: 4.07, d: 2.11, wall: 'neve', floor: 'assoalho' },
       { id: 'circulacao', name: 'Circulação', x: 3.65, z: 3.07, w: 1.68, d: 1.04, wall: 'neve', floor: 'assoalho' },
-      { id: 'dorm-casal', name: 'Dormitório casal (suíte)', x: 0, z: 3.07, w: 3.65, d: 3.33, wall: 'neve', floor: 'wood-light' },
+      { id: 'dorm-casal', name: 'Dormitório casal (suíte)', x: 0, z: 3.07, w: 3.65, d: 3.33, wall: 'neve', floor: 'assoalho' },
       { id: 'estar', name: 'Sala de estar', x: 6.4, z: 4.11, w: 3.0, d: 2.03, wall: 'neve', floor: 'assoalho' },
-      { id: 'dorm-01', name: 'Dormitório 01', x: 3.65, z: 4.11, w: 2.75, d: 3.18, wall: 'neve', floor: 'wood-light' },
-      { id: 'sacada', name: 'Sacada', x: 6.4, z: 6.14, w: 3.0, d: 1.4, wall: 'marinho', floor: 'wood-light' },
+      { id: 'dorm-01', name: 'Dormitório 01', x: 3.65, z: 4.11, w: 2.75, d: 3.18, wall: 'neve', floor: 'assoalho' },
+      { id: 'sacada', name: 'Sacada', x: 6.4, z: 6.14, w: 3.0, d: 1.4, wall: 'marinho', floor: 'wood-light', faces: { w: { m: 'pintura', c: '#f6f4ef' } } },
     ],
     openings: [
       { id: 'porta-entrada', kind: 'porta', x: 8.8, z: 0, width: 0.8, height: 2.1, into: 'cozinha', fechada: true },
@@ -47,7 +50,7 @@ export const PLAN_PRESETS = {
       { id: 'porta-sacada', kind: 'porta-vidro', x: 7.905, z: 6.14, width: 1.57, height: 2.3, aberta: 'start' },
       { id: 'jan-sacada', kind: 'janela', x: 7.9, z: 7.54, width: 2.8, height: 1.4, sill: 1.0 },
       { id: 'jan-dorm-01', kind: 'janela', x: 5.05, z: 7.29, width: 1.2, height: 1.2, sill: 1.1 },
-      { id: 'jan-dorm-casal', kind: 'janela', x: 0, z: 4.48, width: 1.5, height: 1.2, sill: 1.1 },
+      { id: 'jan-dorm-casal', kind: 'janela', x: 0, z: 4.9, width: 1.5, height: 1.2, sill: 1.03 },
     ],
     // Luminárias do vídeo: três trilhos pretos com 4 spots e dois pendentes de vidro âmbar.
     lights: [
@@ -74,15 +77,9 @@ export const PLAN_PRESETS = {
       { id: 'meio-azulejo', kind: 'parede', name: 'Parede do meio, lateral da geladeira', x: 6.27, z: 1.36, w: 0.11, d: 0.69, h: 2.7, color: '#f3f3f0' },
       { id: 'meio-alto', kind: 'parede', name: 'Parede do meio, sobre a geladeira', x: 5.39, z: 1.38, w: 0.88, d: 0.67, h: 0.46, y: 2.24, color: '#f1f1ee' },
       { id: 'meio-verga', kind: 'parede', name: 'Parede do meio, sobre o armário', x: 5.53, z: 2.15, w: 0.85, d: 0.43, h: 0.14, y: 2.56, color: '#f1f1ee' },
+      { id: 'pilar-suite', kind: 'parede', name: 'Pilar do box da suíte', x: 0.06, z: 1.72, w: 0.8, d: 0.4, h: 2.7, color: '#f6f4ef' },
+      { id: 'churrasqueira', kind: 'parede', name: 'Coluna da churrasqueira', x: 8.75, z: 6.745, w: 0.59, d: 0.735, h: 2.7, color: '#34425e' },
       { id: 'nicho-geladeira', kind: 'painel', name: 'Lateral de madeira da geladeira', x: 5.45, z: 1.36, w: 0.05, d: 0.69, h: 2.24, color: '#9b8470' },
-      { id: 'tanque', kind: 'eletro', name: 'Tanque', x: 3.54, z: 0.06, w: 0.58, d: 0.55, h: 0.88, color: '#e9ebee' },
-      { id: 'maquina-lavar', kind: 'eletro', name: 'Máquina de lavar', x: 4.18, z: 0.06, w: 0.6, d: 0.62, h: 0.85, color: '#eef0f2' },
-      { id: 'pia-sacada', kind: 'eletro', name: 'Gabinete com pia (sacada)', x: 8.69, z: 6.2, w: 0.65, d: 0.55, h: 0.88, color: '#f1f1ee' },
-      { id: 'tampo-sacada', kind: 'tampo', name: 'Tampo de granito (sacada)', x: 8.69, z: 6.2, w: 0.65, d: 0.57, h: 0.03, y: 0.88, color: '#1c1f23' },
-      { id: 'vaso-suite', kind: 'eletro', name: 'Vaso', x: 1.3, z: 1.75, w: 0.38, d: 0.62, h: 0.42, color: '#f4f4f2' },
-      { id: 'pia-suite', kind: 'eletro', name: 'Gabinete da pia', x: 1.95, z: 1.72, w: 0.6, d: 0.45, h: 0.85, color: '#f4f4f2' },
-      { id: 'vaso-social', kind: 'eletro', name: 'Vaso', x: 3.95, z: 1.75, w: 0.38, d: 0.62, h: 0.42, color: '#f4f4f2' },
-      { id: 'pia-social', kind: 'eletro', name: 'Gabinete da pia', x: 4.6, z: 1.72, w: 0.6, d: 0.45, h: 0.85, color: '#f4f4f2' },
     ],
     // Tudo o que aparece no vídeo 360, cada peça separada. Sala e cozinha medidas no vídeo (erro típico de 3 a 5 cm).
     furniture: [
@@ -142,28 +139,64 @@ export const PLAN_PRESETS = {
       { name: 'Meia da porta', kind: 'meia', width: 0.16, depth: 0.03, height: 0.34, x: 8.7, z: 0.09, rotY: 0, color: '#1d1d20', status: 'keep', elevation: 1.35 },
       { name: 'Quadros de energia', kind: 'quadro-luz', width: 0.6, depth: 0.03, height: 0.4, x: 9.325, z: 0.36, rotY: -Math.PI / 2, color: '#f2f1ec', status: 'keep', elevation: 1.4 },
       { name: 'Câmera da parede', kind: 'camera', width: 0.06, depth: 0.08, height: 0.1, x: 9.3, z: 3.65, rotY: -Math.PI / 2, color: '#222428', status: 'keep', elevation: 1.02 },
-      { name: 'Arandela de quadrinhos', kind: 'arandela', width: 0.22, depth: 0.05, height: 0.16, x: 9.315, z: 4.72, rotY: -Math.PI / 2, color: '#8a5a38', status: 'keep', elevation: 1.98 },
-      { name: 'Cadeira giratória', kind: 'cadeira-giratoria', width: 0.54, depth: 0.54, height: 0.91, x: 8.94, z: 6.99, rotY: -Math.PI / 2, color: '#3c3f44', status: 'keep' },
-      { name: 'Condensadora do ar', kind: 'box', width: 0.8, depth: 0.32, height: 0.55, x: 6.62, z: 6.84, rotY: Math.PI / 2, color: '#eef0f1', status: 'keep', elevation: 1.9 },
-      { name: 'Caixa de areia', kind: 'box', width: 0.55, depth: 0.42, height: 0.25, x: 6.78, z: 7.19, rotY: 0, color: '#9a9ea3', status: 'keep' },
-      { name: 'Tapete da sacada', kind: 'tapete', width: 0.6, depth: 0.9, height: 0.01, x: 7.8, z: 7.14, rotY: 0, color: '#bdb7ad', status: 'keep' },
-      { name: 'Armário alto (vassoureiro)', kind: 'armario', width: 0.45, depth: 0.5, height: 2.2, x: 3.79, z: 1.33, rotY: Math.PI, color: '#8a6a52', status: 'keep' },
+      { name: 'Letreiro HO HO HO', kind: 'arandela', width: 0.32, depth: 0.05, height: 0.26, x: 9.315, z: 4.72, rotY: -Math.PI / 2, color: '#5d1f22', status: 'keep', elevation: 1.92 },
+      // Sacada, conferida no vídeo
+      { name: 'Cadeira giratória', kind: 'cadeira-giratoria', width: 0.54, depth: 0.54, height: 0.91, x: 8.33, z: 7.02, rotY: -Math.PI / 2, color: '#3c3f44', status: 'keep' },
+      { name: 'Gabinete com pia da sacada', kind: 'gabinete-pia', width: 0.53, depth: 0.58, height: 0.88, x: 9.05, z: 6.475, rotY: -Math.PI / 2, color: '#f3f3f0', status: 'keep' },
+      { name: 'Armário aéreo da sacada', kind: 'aereo-branco', width: 0.53, depth: 0.5, height: 1.08, x: 9.09, z: 6.475, rotY: -Math.PI / 2, color: '#f3f3f0', status: 'keep', elevation: 1.6 },
+      { name: 'Porta da churrasqueira', kind: 'churrasqueira-porta', width: 0.56, depth: 0.06, height: 0.72, x: 8.72, z: 7.2, rotY: -Math.PI / 2, color: '#d3d6da', status: 'keep', elevation: 1.04 },
+      { name: 'Registro do exaustor', kind: 'registro-exaustor', width: 0.2, depth: 0.05, height: 0.24, x: 8.725, z: 7.22, rotY: -Math.PI / 2, color: '#d3d6da', status: 'keep', elevation: 1.83 },
+      { name: 'Condensadora do ar', kind: 'condensadora', width: 0.82, depth: 0.32, height: 0.54, x: 6.63, z: 6.81, rotY: Math.PI / 2, color: '#eef0f1', status: 'keep', elevation: 1.85 },
+      { name: 'Caixa de areia', kind: 'caixa-areia', width: 0.55, depth: 0.36, height: 0.18, x: 6.75, z: 7.27, rotY: 0, color: '#8d9196', status: 'keep' },
+      { name: 'Tapete da sacada', kind: 'tapete', width: 0.6, depth: 0.42, height: 0.01, x: 7.62, z: 6.88, rotY: 0, color: '#8b8f96', status: 'keep' },
+      // Área de serviço
+      { name: 'Gabinete do tanque', kind: 'gabinete-tanque', width: 0.76, depth: 0.55, height: 0.83, x: 3.93, z: 0.345, rotY: 0, color: '#6f594b', status: 'keep' },
+      { name: 'Bancada da lavanderia com tanque', kind: 'bancada-lavanderia', width: 1.71, depth: 0.6, height: 0.32, x: 4.405, z: 0.37, rotY: 0, color: '#24272b', status: 'keep', elevation: 0.83 },
+      { name: 'Máquina de lavar', kind: 'maquina-lavar', width: 0.6, depth: 0.62, height: 0.82, x: 4.81, z: 0.42, rotY: 0, color: '#f0f2f4', status: 'keep' },
+      { name: 'Armário aéreo da lavanderia', kind: 'armario-alto', width: 0.88, depth: 0.32, height: 1.32, x: 4.82, z: 0.23, rotY: 0, color: '#6f594b', status: 'keep', elevation: 1.36 },
+      { name: 'Varal de teto', kind: 'varal-teto', width: 0.69, depth: 0.72, height: 0.36, x: 3.92, z: 0.48, rotY: 0, color: '#f3f3f1', status: 'keep', elevation: 2.32 },
+      { name: 'Armário alto (vassoureiro)', kind: 'armario-alto', width: 0.67, depth: 0.46, height: 2.2, x: 3.885, z: 1.36, rotY: Math.PI, color: '#6f594b', status: 'keep', elevation: 0 },
       { name: 'Passadeira do corredor', kind: 'tapete', width: 0.6, depth: 1.4, height: 0.01, x: 4.49, z: 3.59, rotY: Math.PI / 2, color: '#d3ccc0', status: 'keep' },
-      { name: 'Espelho do banheiro social', kind: 'espelho', width: 0.8, depth: 0.02, height: 1.15, x: 4.6, z: 1.73, rotY: 0, color: '#d6dde3', status: 'keep', elevation: 1.0 },
-      { name: 'Tapete do box', kind: 'tapete', width: 0.45, depth: 0.65, height: 0.01, x: 3.2, z: 2.6, rotY: 0, color: '#2f3135', status: 'keep' },
-      { name: 'Espelho da suíte', kind: 'espelho', width: 0.8, depth: 0.02, height: 1.15, x: 1.95, z: 1.73, rotY: 0, color: '#d6dde3', status: 'keep', elevation: 1.0 },
-      { name: 'Guarda-roupa 4 portas', kind: 'guarda-roupa-4p', width: 2.1, depth: 0.58, height: 2.4, x: 6.05, z: 5.25, rotY: -Math.PI / 2, color: '#ece6dc', status: 'keep' },
-      { name: 'Cama de solteiro', kind: 'cama-solteiro', width: 0.95, depth: 1.95, height: 0.9, x: 4.69, z: 6.76, rotY: Math.PI / 2, color: '#9fb3c8', status: 'keep' },
-      { name: 'Criado-mudo', kind: 'criado', width: 0.55, depth: 0.55, height: 0.75, x: 3.99, z: 6.0, rotY: Math.PI / 2, color: '#dccfbe', status: 'keep' },
-      { name: 'TV do quarto', kind: 'tv', width: 0.85, depth: 0.05, height: 0.5, x: 3.74, z: 4.95, rotY: Math.PI / 2, color: '#2b2e33', status: 'keep', elevation: 1.2 },
-      { name: 'Painel de folhagem', kind: 'quadro', width: 0.55, depth: 0.05, height: 0.55, x: 6.33, z: 6.6, rotY: -Math.PI / 2, color: '#7aa36f', status: 'keep', elevation: 1.3 },
-      { name: 'Quadro pequeno', kind: 'quadro', width: 0.25, depth: 0.02, height: 0.35, x: 3.72, z: 6.45, rotY: Math.PI / 2, color: '#5a5550', status: 'keep', elevation: 1.45 },
-      { name: 'Cama box casal', kind: 'cama-casal', width: 1.49, depth: 1.93, height: 0.71, x: 2.21, z: 5.37, rotY: Math.PI, color: '#e9c7d6', status: 'keep' },
-      { name: 'Prateleira da cabeceira', kind: 'prateleira-cabeceira', width: 1.15, depth: 0.2, height: 0.27, x: 2.21, z: 6.23, rotY: Math.PI, color: '#f3f2ee', status: 'keep', elevation: 1.25 },
-      { name: 'Guarda-roupa de correr', kind: 'guarda-roupa-correr', width: 2.2, depth: 0.6, height: 2.4, x: 3.29, z: 5.05, rotY: -Math.PI / 2, color: '#cab49a', status: 'keep' },
-      { name: 'Mesa do frigobar', kind: 'box', width: 0.52, depth: 0.5, height: 0.5, x: 0.36, z: 3.43, rotY: 0, color: '#f4f4f2', status: 'keep' },
-      { name: 'Frigobar', kind: 'box', width: 0.48, depth: 0.48, height: 0.5, x: 0.36, z: 3.43, rotY: 0, color: '#fbfbfa', status: 'keep', elevation: 0.5 },
-      { name: 'Cortina da suíte', kind: 'cortina', width: 1.8, depth: 0.1, height: 2.4, x: 0.12, z: 4.62, rotY: Math.PI / 2, color: '#d9d2c5', status: 'keep' },
+      // Banheiros: medidas batidas com o vídeo (espelho, louça e box com erro de 1 a 3 cm)
+      { name: 'Vaso do banheiro social', kind: 'vaso-sanitario', width: 0.38, depth: 0.63, height: 0.76, x: 3.91, z: 2.045, rotY: 0, color: '#f3f3f0', status: 'keep' },
+      { name: 'Bancada do banheiro social', kind: 'bancada-banheiro', width: 0.95, depth: 0.52, height: 0.44, x: 4.785, z: 1.98, rotY: 0, color: '#f3e6cd', status: 'keep', elevation: 0.56 },
+      { name: 'Espelho do banheiro social', kind: 'espelho', width: 0.92, depth: 0.02, height: 1.0, x: 4.8, z: 1.735, rotY: 0, color: '#d6dde3', status: 'keep', elevation: 1.0 },
+      { name: 'Box do banheiro social', kind: 'box-vidro', width: 1.27, depth: 0.06, height: 1.86, x: 3.5, z: 2.365, rotY: Math.PI / 2, color: '#dfe2e4', status: 'keep' },
+      { name: 'Chuveiro do banheiro social', kind: 'chuveiro', width: 0.24, depth: 0.42, height: 0.6, x: 3.0, z: 2.79, rotY: Math.PI, color: '#f4f4f2', status: 'keep', elevation: 1.6 },
+      { name: 'Toalha de rosto do banheiro social', kind: 'toalheiro-argola', width: 0.18, depth: 0.06, height: 0.46, x: 5.23, z: 1.95, rotY: -Math.PI / 2, color: '#c9b79a', status: 'keep', elevation: 1.17 },
+      { name: 'Toalha de banho', kind: 'toalheiro-barra', width: 0.5, depth: 0.09, height: 0.75, x: 3.86, z: 2.96, rotY: Math.PI, color: '#e3dac4', status: 'keep', elevation: 1.02 },
+      { name: 'Lixeira do banheiro social', kind: 'lixeira-inox', width: 0.19, depth: 0.19, height: 0.26, x: 3.63, z: 1.86, rotY: 0, color: '#d3d6da', status: 'keep' },
+      { name: 'Papel do banheiro social', kind: 'porta-papel', width: 0.12, depth: 0.12, height: 0.34, x: 4.19, z: 2.12, rotY: 0, color: '#dde1e5', status: 'keep' },
+      { name: 'Tapete do box', kind: 'tapete', width: 0.59, depth: 0.42, height: 0.01, x: 4.45, z: 2.46, rotY: 0, color: '#4a4d52', status: 'keep' },
+      { name: 'Vaso da suíte', kind: 'vaso-sanitario', width: 0.38, depth: 0.63, height: 0.76, x: 1.24, z: 2.045, rotY: 0, color: '#f3f3f0', status: 'keep' },
+      { name: 'Bancada da suíte', kind: 'bancada-banheiro-e', width: 0.91, depth: 0.52, height: 0.44, x: 2.165, z: 1.98, rotY: 0, color: '#f3e6cd', status: 'keep', elevation: 0.56 },
+      { name: 'Espelho da suíte', kind: 'espelho', width: 0.9, depth: 0.02, height: 1.0, x: 2.165, z: 1.735, rotY: 0, color: '#d6dde3', status: 'keep', elevation: 1.0 },
+      { name: 'Box da suíte', kind: 'box-vidro', width: 0.88, depth: 0.06, height: 1.8, x: 0.9, z: 2.565, rotY: Math.PI / 2, color: '#dfe2e4', status: 'keep' },
+      { name: 'Chuveiro da suíte', kind: 'chuveiro', width: 0.24, depth: 0.42, height: 0.6, x: 0.42, z: 2.33, rotY: 0, color: '#f4f4f2', status: 'keep', elevation: 1.6 },
+      { name: 'Toalha de rosto da suíte', kind: 'toalheiro-argola', width: 0.18, depth: 0.06, height: 0.46, x: 2.58, z: 1.95, rotY: -Math.PI / 2, color: '#3f8f80', status: 'keep', elevation: 1.17 },
+      { name: 'Barra de toalha da suíte', kind: 'barra-toalha', width: 0.58, depth: 0.07, height: 0.05, x: 1.26, z: 2.97, rotY: Math.PI, color: '#dde1e5', status: 'keep', elevation: 1.29 },
+      { name: 'Lixeira da suíte', kind: 'lixeira-inox', width: 0.19, depth: 0.19, height: 0.26, x: 0.955, z: 1.82, rotY: 0, color: '#d3d6da', status: 'keep' },
+      { name: 'Papel da suíte', kind: 'porta-papel', width: 0.12, depth: 0.12, height: 0.34, x: 1.54, z: 2.12, rotY: 0, color: '#dde1e5', status: 'keep' },
+      // Dormitório 01
+      { name: 'Guarda-roupa 4 portas', kind: 'guarda-roupa-canto', width: 1.7, depth: 0.57, height: 2.3, x: 5.485, z: 4.46, rotY: 0, color: '#ece6dc', status: 'keep' },
+      { name: 'Cama de solteiro', kind: 'cama-solteiro', width: 0.97, depth: 1.88, height: 0.88, x: 5.395, z: 6.68, rotY: -Math.PI / 2, color: '#a5cbc4', status: 'keep' },
+      { name: 'Cama de solteiro com manta', kind: 'cama-solteiro', width: 0.82, depth: 1.85, height: 0.88, x: 5.41, z: 5.56, rotY: -Math.PI / 2, color: '#b3bedb', status: 'keep' },
+      { name: 'Painel da cabeceira', kind: 'painel-liso', width: 1.92, depth: 0.04, height: 0.88, x: 5.38, z: 7.205, rotY: Math.PI, color: '#a89d92', status: 'keep' },
+      { name: 'Gabinete da impressora', kind: 'gabinete-impressora', width: 0.65, depth: 0.78, height: 0.7, x: 4.045, z: 6.83, rotY: Math.PI, color: '#dccfbe', status: 'keep' },
+      { name: 'Impressora', kind: 'impressora', width: 0.42, depth: 0.34, height: 0.19, x: 4.02, z: 6.68, rotY: Math.PI, color: '#26282b', status: 'keep', elevation: 0.7 },
+      { name: 'Prateleira da janela', kind: 'prateleira', width: 0.45, depth: 0.18, height: 0.03, x: 4.5, z: 7.135, rotY: Math.PI, color: '#8a7565', status: 'keep', elevation: 1.06 },
+      { name: 'TV do quarto', kind: 'tv-prata', width: 0.86, depth: 0.06, height: 0.5, x: 3.745, z: 5.58, rotY: Math.PI / 2, color: '#1b1d20', status: 'keep', elevation: 1.35 },
+      { name: 'Painel de folhagem', kind: 'painel-folhagem', width: 0.52, depth: 0.06, height: 0.5, x: 6.31, z: 5.64, rotY: -Math.PI / 2, color: '#4c7a45', status: 'keep', elevation: 1.59 },
+      { name: 'Quadro de fotos do quarto', kind: 'quadro-multi', width: 0.3, depth: 0.02, height: 0.62, x: 6.33, z: 6.15, rotY: -Math.PI / 2, color: '#f4f4f2', status: 'keep', elevation: 1.47 },
+      { name: 'Quadro pequeno', kind: 'quadro-flores', width: 0.32, depth: 0.02, height: 0.36, x: 3.72, z: 6.3, rotY: Math.PI / 2, color: '#3a2f2b', status: 'keep', elevation: 1.43 },
+      { name: 'Ar-condicionado do quarto', kind: 'ar-janela', width: 0.46, depth: 0.2, height: 0.4, x: 5.92, z: 7.13, rotY: Math.PI, color: '#f1f1ee', status: 'keep', elevation: 1.89 },
+      // Suíte
+      { name: 'Cama box casal', kind: 'cama-casal', width: 1.49, depth: 1.93, height: 0.71, x: 1.655, z: 5.37, rotY: Math.PI, color: '#e9c7d6', status: 'keep' },
+      { name: 'Prateleira da cabeceira', kind: 'prateleira-cabeceira', width: 0.94, depth: 0.2, height: 0.27, x: 1.61, z: 6.24, rotY: Math.PI, color: '#f3f2ee', status: 'keep', elevation: 1.54 },
+      { name: 'Guarda-roupa de correr', kind: 'guarda-roupa-correr', width: 2.38, depth: 0.6, height: 2.5, x: 3.29, z: 5.145, rotY: -Math.PI / 2, color: '#cab49a', status: 'keep' },
+      { name: 'Frigobar com mesinha', kind: 'frigobar-mesa', width: 0.52, depth: 0.52, height: 1.0, x: 0.345, z: 3.48, rotY: Math.PI / 2, color: '#f4f4f2', status: 'keep' },
+      { name: 'Cortina da suíte', kind: 'cortina-dupla', width: 2.02, depth: 0.12, height: 1.82, x: 0.14, z: 4.915, rotY: Math.PI / 2, color: '#bdb4a6', status: 'keep', elevation: 0.69 },
+      { name: 'Ar-condicionado da suíte', kind: 'ar-janela', width: 0.5, depth: 0.2, height: 0.4, x: 0.165, z: 3.645, rotY: Math.PI / 2, color: '#f1f1ee', status: 'keep', elevation: 1.77 },
     ],
   },
 };
@@ -251,10 +284,21 @@ function encostarTv(lista) {
  *  - 'moveis': não dá para saber o que a pessoa apagou (lista vazia ou curta). Nada muda; fica `salaPendente` e a tela
  *    oferece colocar os móveis (chamar de novo com `forcar`);
  *  - 'planta': paredes, portas ou janelas da sala foram mexidas. Nada muda; a tela oferece abrir a sala nova à parte;
+ *  - 'quartos-novos': a sala já era a nova; mudaram os quartos, os banheiros, a lavanderia ou a sacada;
  *  - ausente: nada a fazer.
  */
 export function atualizarProjeto(plan, furniture = [], { forcar = false } = {}) {
-  const novo = plan?.id === 'apto-2q' ? PLAN_PRESETS[plan.id] : null;
+  if (forcar && plan?.id === 'apto-2q' && plan.salaPendente === 'moveis' && temSalaNova(plan)) {
+    const { salaPendente, ...p } = plan;
+    return { ...levarQuartos({ ...p, rev: APTO_015.rev }, encostarTv(furniture)), aviso: 'sala-nova' };
+  }
+  const r = levarSala(plan, furniture, forcar);
+  const q = levarQuartos(r.plan, r.furniture);
+  return r.aviso ? { ...q, aviso: r.aviso } : q;
+}
+
+function levarSala(plan, furniture, forcar) {
+  const novo = plan?.id === 'apto-2q' ? APTO_015 : null;
   if (novo) furniture = encostarTv(furniture);
   if (!novo || (plan.rev >= novo.rev && !(forcar && plan.salaPendente))) return { plan, furniture };
   const lista = furniture || [];
@@ -292,6 +336,125 @@ export function atualizarProjeto(plan, furniture = [], { forcar = false } = {}) 
   const saem = new Set([...APTO_014.fixtures, ...entram.map((f) => f.id)]);
   p.fixtures = [...structuredClone(entram), ...(p.fixtures || []).filter((f) => !saem.has(f.id))];
   return { plan: p, furniture: trocarMoveis(p, lista, fieis, novo, doEsboco, forcar), aviso: 'sala-nova' };
+}
+
+/** O apê como a 0.16.1 entregava: sala e cozinha de hoje, o resto como era. A sala chega aqui; os quartos vêm no passo seguinte. */
+export const APTO_015 = (() => {
+  const p = structuredClone(PLAN_PRESETS['apto-2q']);
+  const antigos = new Set(QUARTOS_015.furniture.map((f) => comodoDe(f)));
+  p.rev = 15;
+  for (const r of p.rooms) { delete r.faces; Object.assign(r, QUARTOS_015.pisos[r.id] ? { floor: QUARTOS_015.pisos[r.id] } : {}); }
+  Object.assign(p.openings.find((o) => o.id === QUARTOS_015.janela.id), QUARTOS_015.janela);
+  p.fixtures = [...p.fixtures.filter((f) => !QUARTOS_015.obra.includes(f.id)), ...QUARTOS_015.fixtures];
+  p.furniture = [...p.furniture.filter((f) => !antigos.has(comodoDe(f)) || (comodoDe(f) === 'estar' && f.kind !== 'arandela')), ...QUARTOS_015.furniture];
+  return p;
+})();
+
+/** Cômodo do preset em que o ponto cai. */
+function comodoDe({ x, z }) {
+  return PLAN_PRESETS['apto-2q'].rooms.find((r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d)?.id;
+}
+
+const mesmoLugar = (r, n) => Boolean(r) && ['x', 'z', 'w', 'd'].every((k) => perto(r[k], n[k], 0.006));
+const temSalaNova = (plan) => APTO_014.rooms.every(({ id }) => mesmoLugar(plan.rooms?.find((r) => r.id === id), APTO_015.rooms.find((r) => r.id === id)));
+
+/** Peça da 0.16.1 → a que entra no lugar (as outras mantêm o nome). Fixa que virou móvel: `id` → nome. */
+const VIRA_016 = {
+  'Arandela de quadrinhos': 'Letreiro HO HO HO', 'Criado-mudo': 'Gabinete da impressora', Frigobar: 'Frigobar com mesinha', 'Mesa do frigobar': null,
+  tanque: 'Gabinete do tanque', 'maquina-lavar': 'Máquina de lavar', 'pia-sacada': 'Gabinete com pia da sacada', 'tampo-sacada': null,
+  'vaso-suite': 'Vaso da suíte', 'pia-suite': 'Bancada da suíte', 'vaso-social': 'Vaso do banheiro social', 'pia-social': 'Bancada do banheiro social',
+};
+/** Peças que só existem juntas: se uma ficou, a outra também fica. */
+const PARES_016 = [['Mesa do frigobar', 'Frigobar'], ['tanque', 'maquina-lavar'], ['pia-sacada', 'tampo-sacada']];
+const comoMovel = (f) => ({ name: f.name, kind: f.kind, x: f.x + f.w / 2, z: f.z + f.d / 2, width: f.w, depth: f.d, height: f.h, elevation: f.y || 0, rotY: 0 });
+
+/**
+ * Projeto com a sala nova e os quartos da 0.16.1: cômodo por cômodo, troca as peças que estão como saíram de fábrica.
+ * Cômodo com parede, porta ou janela mexida fica inteiro como está; peça mexida fica; o que bateria nela não entra;
+ * peça que não existia só entra se a pessoa não tirou nada daquele cômodo.
+ */
+function levarQuartos(plan, furniture) {
+  const novo = plan?.id === 'apto-2q' ? PLAN_PRESETS[plan.id] : null;
+  if (!novo || plan.rev >= novo.rev || plan.salaPendente) return { plan, furniture };
+  const lista = furniture || [];
+  const p = { ...structuredClone(plan), rev: novo.rev };
+  const limpo = sanitizePlan(plan);
+  const antes = sanitizePlan({ rooms: APTO_015.rooms, openings: APTO_015.openings });
+  const abertura = (pl, id) => openingsOfRoom(pl, id).map(({ opening: o }) => ['id', 'kind', 'x', 'z', 'width', 'height', 'sill', 'hinge', 'into'].map((k) => (typeof o[k] === 'number' ? o[k].toFixed(2) : o[k] ?? '')).join()).sort().join('|');
+  const mudadosEmCenario = new Set((plan.cenarios || []).flatMap((c) => [...(c.remove || []), ...(c.altera || []).map((a) => a.id)]));
+  const intactos = new Set(antes.rooms.map((r) => r.id).filter((id) => id !== 'cozinha' && id !== 'jantar' && !mudadosEmCenario.has(id)
+    && mesmoLugar(limpo.rooms.find((r) => r.id === id), antes.rooms.find((r) => r.id === id)) && abertura(limpo, id) === abertura(antes, id)));
+
+  // Fábrica da 0.16.1: móveis e peças fixas que viraram móveis.
+  const fixa = new Map((p.fixtures || []).map((f) => [f.id, f]));
+  const fabrica = [
+    ...QUARTOS_015.furniture.map((o) => ({ chave: o.name, room: comodoDe(o), acha: lista.findIndex((f) => intacto(f, o)), movel: true })),
+    ...QUARTOS_015.fixtures.map((o) => {
+      const f = fixa.get(o.id);
+      const igual = f && f.kind === o.kind && ['x', 'z', 'w', 'd', 'h'].every((k) => perto(f[k], o[k], 0.006)) && String(f.color).toLowerCase() === o.color;
+      return { chave: o.id, room: comodoDe(comoMovel(o)), acha: igual ? o.id : -1 };
+    }),
+  ];
+  const troca = fabrica.filter((o) => intactos.has(o.room) && o.acha !== -1);
+  const sobra = structuredClone(novo.furniture).filter((f) => intactos.has(comodoDe(f)) && !APTO_015.furniture.some((o) => comodoDe(o) === 'estar' && o.name === f.name));
+  for (const o of troca) {
+    const nome = o.chave in VIRA_016 ? VIRA_016[o.chave] : o.chave;
+    const k = nome ? sobra.findIndex((f) => f.name === nome) : -1;
+    o.nova = k < 0 ? null : sobra.splice(k, 1)[0];
+    o.sai = !nome;
+  }
+  // Mexido ou apagado: a versão nova dele não entra, nem as peças que o cômodo não tinha.
+  const incompletos = new Set(fabrica.filter((o) => !troca.includes(o)).map((o) => o.room));
+  let extras = [
+    ...sobra.filter((f) => !incompletos.has(comodoDe(f))).map((f) => ({ f, room: comodoDe(f) })),
+    ...novo.fixtures.filter((f) => QUARTOS_015.obra.includes(f.id)).map((obra) => ({ f: comoMovel(obra), obra, room: comodoDe(comoMovel(obra)) })).filter((e) => intactos.has(e.room) && !incompletos.has(e.room)),
+  ];
+
+  // O que bater numa peça que fica não entra. As peças coladas na coluna nova só entram com ela.
+  const trocadas = () => new Set(troca.filter((o) => !o.fica && o.movel).map((o) => o.acha));
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    for (const par of PARES_016) {
+      const os = par.map((c) => troca.find((o) => o.chave === c));
+      if (os.some((o) => !o || o.fica)) for (const o of os) if (o && !o.fica) { o.fica = mudou = true; }
+    }
+    const saem = trocadas();
+    const fixasQueFicam = (p.fixtures || []).filter((f) => QUARTOS_015.fixtures.some((o) => o.id === f.id) && !troca.some((o) => !o.fica && o.acha === f.id)).map(comoMovel);
+    const paradas = [...lista.filter((_, i) => !saem.has(i)), ...fixasQueFicam];
+    const bate = (f) => paradas.some((m) => sobrepostos(m, f));
+    for (const o of troca) if (!o.fica && o.nova && bate(o.nova)) { o.fica = mudou = true; }
+    const n = extras.length;
+    const parcial = new Set(troca.filter((o) => o.fica).map((o) => o.room));
+    extras = extras.filter((e) => !parcial.has(e.room) && !bate(e.f));
+    const semObra = new Set(novo.fixtures.filter((f) => QUARTOS_015.obra.includes(f.id) && !extras.some((e) => e.obra?.id === f.id)).map((f) => comodoDe(comoMovel(f))));
+    extras = extras.filter((e) => !semObra.has(e.room));
+    if (extras.length !== n) mudou = true;
+  }
+
+  const valem = troca.filter((o) => !o.fica);
+  const porIndice = new Map(valem.filter((o) => o.movel).map((o) => [o.acha, o]));
+  const saiFixa = new Set(valem.filter((o) => !o.movel).map((o) => o.acha));
+  const moveis = lista.flatMap((f, i) => {
+    const o = porIndice.get(i);
+    return !o ? [f] : o.sai ? [] : o.nova ? [{ ...f, elevation: undefined, ...o.nova, id: f.id }] : [f];
+  }).map((f) => { if (f.elevation === undefined) delete f.elevation; if (f.id === undefined) delete f.id; return f; });
+  moveis.push(...valem.filter((o) => !o.movel && o.nova).map((o) => o.nova), ...extras.filter((e) => !e.obra).map((e) => e.f));
+  p.fixtures = [...(p.fixtures || []).filter((f) => !saiFixa.has(f.id)), ...extras.filter((e) => e.obra).map((e) => structuredClone(e.obra))];
+
+  // Acabamento: só onde a pessoa não escolheu outro.
+  for (const r of p.rooms) {
+    const n = novo.rooms.find((x) => x.id === r.id);
+    const v = APTO_015.rooms.find((x) => x.id === r.id);
+    if (!intactos.has(r.id)) continue;
+    if (n.faces && !r.faces && r.wall === v.wall) r.faces = structuredClone(n.faces);
+    if (n.floor !== v.floor && r.floor === v.floor && !r.floorSkin) r.floor = n.floor;
+  }
+  if (intactos.has('dorm-casal')) {
+    const n = novo.openings.find((o) => o.id === QUARTOS_015.janela.id);
+    p.openings = p.openings.map((o) => (o.id === n.id ? { ...o, ...n } : o));
+  }
+  const mudou = valem.length + extras.length > 0;
+  return { plan: p, furniture: moveis, ...(mudou ? { aviso: 'quartos-novos' } : {}) };
 }
 
 /** A sala e a cozinha estão com as paredes, portas e janelas de fábrica, e nada novo encosta nelas? */

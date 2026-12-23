@@ -4,7 +4,8 @@ Visualizador e editor híbrido local-first para ambientes 3D (Gaussian Splat `.s
 
 - **Privacidade:** nenhum scan ou foto da casa é enviado para servidores externos. Os arquivos abrem direto do navegador (arrastar e soltar ou seletor local).
 - **Compatibilidade:** roda em WebGL2 (Three.js + Spark 2.4 carregado sob demanda) no PC (inclusive RX 550) e no celular.
-- **Novo na v0.18.0:** caderno do jardim: ficha de cada planta, fotos por ano, calendário de cuidados e crescimento estimado.
+- **Novo na v0.18.1:** quartos, banheiros, lavanderia e sacada do apartamento refeitos.
+- **v0.18.0:** caderno do jardim: ficha de cada planta, fotos por ano, calendário de cuidados e crescimento estimado.
 - **v0.17.0:** o sítio em modelo fiel na conta Google (caminhar, ficha das plantas, camadas, hora do sol) e abertura sem internet.
 - **Novo na v0.16.1:** com a conta Google, o apartamento (planta, móveis, cenários, medidas e cópias) sincroniza sozinho entre celular e computador; sem internet, envia depois.
 - **Novo na v0.16.0:** tela com a cena inteira e barras grafite (ferramentas à esquerda, menu do projeto, fita do sol, catálogo embaixo) e folgas ao arrastar móvel.

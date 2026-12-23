@@ -1,6 +1,20 @@
 {
   "versoes": [
     {
+      "v": "0.18.1",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Quartos, banheiros, lavanderia e sacada fiéis",
+          "como": "Abra o apartamento. O que você já tinha movido, recolorido ou apagado continua do seu jeito, e fica uma cópia do projeto anterior."
+        },
+        {
+          "t": "Letreiro de Natal na sala",
+          "como": "Entrou no lugar dos quadrinhos sobre o sofá. O ventilador saiu."
+        }
+      ]
+    },
+    {
       "v": "0.18.0",
       "data": "23/12/2026",
       "itens": [

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.18.0';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.18.0';
-import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.18.0';
-import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.18.0';
+import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.18.1';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.18.1';
+import { arestasDoGrupo, contornar, enxugar, linhas, recuarFaces } from './malhas.js?v=0.18.1';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.18.1';
 
 const realCache = new Map();
 /** Ângulo a partir do qual uma dobra do modelo ganha linha. */
@@ -24,6 +24,8 @@ function buildRealModel(spec, real, w, d, h) {
     refinarModelo(spec.kind, gltf.scene);
     // Usa o contorno sutil da v0.15.1 (escurece no tom do material e pula materiais macios roughness >= 0.86)
     gltf.arestas = arestasDoGrupo(gltf.scene, ANGULO[spec.kind] || 58, COM_LINHA[spec.kind]);
+    const mudam = [real.tint, real.junto, 'd6dde3', 'd0d8de', '3b3f44'];
+    enxugar(gltf.scene, (m) => mudam.includes(m.name));
     return gltf;
   }).catch((e) => { realCache.delete(url); throw e; }));
   realCache.get(url).then((gltf) => {
@@ -64,6 +66,8 @@ function buildRealModel(spec, real, w, d, h) {
       if (n.userData.isPrimaryTint && corMudada) {
         n.material.color.copy(new THREE.Color(spec.color));
       }
+      // Parte que acompanha a cor escolhida, um tom abaixo (a manta da cama).
+      if (real.junto && corMudada && n.material.name === real.junto) n.material.color.copy(new THREE.Color(spec.color)).multiplyScalar(0.72);
     });
     recuarFaces(model);
     group.clear();

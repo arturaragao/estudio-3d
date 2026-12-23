@@ -3,17 +3,17 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.18.0';
-import { buildPlan } from './plan-builder.js?v=0.18.0';
-import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.18.0';
-import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.18.0';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.18.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.18.0';
-import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.18.0';
-import { ajustarContorno } from './malhas.js?v=0.18.0';
-import { Refino } from './refino.js?v=0.18.0';
-import { LuzSuave, solSuave } from './luz-suave.js?v=0.18.0';
-import { toqueDuplo } from './toque.js?v=0.18.0';
+import { buildDemoRoom } from './demo-room.js?v=0.18.1';
+import { buildPlan } from './plan-builder.js?v=0.18.1';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.18.1';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.18.1';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.18.1';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.18.1';
+import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.18.1';
+import { ajustarContorno } from './malhas.js?v=0.18.1';
+import { Refino } from './refino.js?v=0.18.1';
+import { LuzSuave, solSuave } from './luz-suave.js?v=0.18.1';
+import { toqueDuplo } from './toque.js?v=0.18.1';
 import {
   CITIES,
   REFORM_STATUS,
@@ -25,10 +25,10 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.18.0';
-import { disposeCachedTextures } from './materials.js?v=0.18.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.18.0';
-import { ModeloFiel } from './modelo-fiel.js?v=0.18.0';
+} from './geometry.js?v=0.18.1';
+import { disposeCachedTextures } from './materials.js?v=0.18.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.18.1';
+import { ModeloFiel } from './modelo-fiel.js?v=0.18.1';
 
 /** Celular ou tela pequena: resolução, sombra e refinamento menores. */
 const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
@@ -717,7 +717,10 @@ export class StudioEngine {
       // De cima, peça alta é achatada até a altura do corte: não tomba para fora da parede com a perspectiva.
       const topo = base + f.height;
       f.mesh.scale.y = cima && base < ALTO && topo > CORTE ? CORTE / topo : 1;
-      const naBaixa = (base > 0.42 || f.kind.startsWith('cortina')) && baixas.some(({ face }) => {
+      const pesada = /^(bancada-(banheiro|lavanderia)|impressora)/.test(f.kind); // bancada não some: sem ela o cômodo fica vazio
+      const naBaixa = !pesada && (base > 0.42 || f.kind.startsWith('cortina')) && baixas.some(({ face }) => {
+        // Só a parede das costas: peça que apenas encosta o lado na parede abaixada continua à vista.
+        if (Math.abs(face.eixo === 'x' ? Math.sin(f.rotY) : Math.cos(f.rotY)) < 0.7) return false;
         const [m, t] = face.eixo === 'x' ? [b.effW, f.z] : [b.effD, f.x];
         return Math.abs(Math.abs(f[face.eixo] - face.pos) - m / 2) < 0.1 && t > face.de && t < face.ate;
       });
@@ -1925,6 +1928,22 @@ export class StudioEngine {
   }
 
   // ---------- MOBILIAR & REFORMA ----------
+  /** Vários móveis de uma vez: colisões, seleção e aviso só no fim (abrir um projeto fica mais rápido). */
+  addFurnitureMany(lista) {
+    let ultimo = null;
+    this._emLote = true;
+    try {
+      for (const spec of lista) ultimo = this.addFurnitureBox({ ...spec }) || ultimo;
+    } finally {
+      this._emLote = false;
+      if (ultimo) {
+        this._updateCollisions();
+        this.selectFurniture(ultimo.id);
+        this._notifyStateChange();
+      }
+    }
+  }
+
   addFurnitureBox(spec) {
     const mesh = buildRealisticFurniture(spec);
     return this._registerFurnitureMesh(mesh, {
@@ -1989,6 +2008,7 @@ export class StudioEngine {
     if (this.comparisonMode === 'before' && record.status === 'build') {
       record.mesh.visible = false;
     }
+    if (this._emLote) return record;
     this._updateCollisions();
     this.selectFurniture(id);
     this._notifyStateChange();

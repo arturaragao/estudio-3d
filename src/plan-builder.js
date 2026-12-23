@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.18.0';
-import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.18.0';
-import { arestasDaUniao } from './arestas.js?v=0.18.0';
-import { fundir, linhas, recuarFaces } from './malhas.js?v=0.18.0';
-import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.18.0';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.18.1';
+import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.18.1';
+import { arestasDaUniao } from './arestas.js?v=0.18.1';
+import { fundir, linhas, recuarFaces } from './malhas.js?v=0.18.1';
+import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.18.1';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -156,7 +156,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
         const skin = room.faces?.[side];
         const skinMat = skin ? createSurfaceMaterial(skin) : null;
         const inward = edge.normal.x > 0 ? 0 : edge.normal.x < 0 ? 1 : edge.normal.z > 0 ? 4 : 5;
-        const pieceMat = skinMat ? Array.from({ length: 6 }, (_, i) => (i === inward ? skinMat : wallMat)) : wallMat;
+        const pieceMat = skinMat ? [skinMat, wallMat] : wallMat;
 
         for (const piece of wallPieces(fp, room, side)) {
           // Área externa (garagem, varanda): só mureta de 1 m, sem parede cheia.
@@ -166,14 +166,14 @@ export function buildPlan(plan, { contorno = true } = {}) {
           const wall = box(group, pos.w, p.y1 - p.y0, pos.d, pos.x, (p.y0 + p.y1) / 2, pos.z, pieceMat, {
             structural: true, isWall: true, roomId: room.id, side,
           });
-          if (skinMat) uvEmMetros(wall);
+          if (skinMat) { faceNaFrente(wall.geometry, inward); uvEmMetros(wall); }
           for (const [modo, g, topo, esp, mat] of [['alta', group, Infinity, half, topoMat], ['baixa', baixa, BAIXA, half, topoMat], ['corte', corte, CORTE, FINA, corteMat]]) {
             const y1 = Math.min(p.y1, topo);
             if (y1 - p.y0 < 0.005) continue;
             const q = place(p.start, p.end, esp);
             if (g !== group) {
               const m = box(g, q.w, y1 - p.y0, q.d, q.x, (p.y0 + y1) / 2, q.z, pieceMat, { isWall: true, roomId: room.id, side });
-              if (skinMat) uvEmMetros(m);
+              if (skinMat) { faceNaFrente(m.geometry, inward); uvEmMetros(m); }
             }
             if (p.y1 >= topo || p.y1 === H || room.externo) tampa(g, q, y1, mat);
             wg.caixas[modo].push({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, z0: q.z - q.d / 2, z1: q.z + q.d / 2, y0: p.y0 + floorInfo.y, y1: y1 + floorInfo.y });
@@ -411,6 +411,15 @@ function uvEmMetros(mesh, [ku, kv] = [1, 1]) {
     else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, x, z);
     else uv.setXY(i, x * ku, y * kv);
   }
+}
+
+/** Caixa com uma face de outro material: põe essa face no começo da lista, para desenhar em duas vezes e não em seis. */
+function faceNaFrente(geo, face) {
+  const i = Array.from(geo.index.array);
+  geo.setIndex([...i.splice(face * 6, 6), ...i]);
+  geo.clearGroups();
+  geo.addGroup(0, 6, 0);
+  geo.addGroup(6, 30, 1);
 }
 
 /** As 12 arestas de uma caixa, no espaço do pai dela. */

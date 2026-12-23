@@ -2,6 +2,10 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.18.1 (23/12/2026): quartos, banheiros, lavanderia e sacada
+- Migração só troca peça intocada, mantendo os ids; peça que a pessoa mexeu fica, com cópia de segurança antes.
+- Motor: móveis carregados em lote, cores lisas fundidas numa malha, e peça de parede some só com a parede das costas dela.
+
 ## v0.18.0 (23/12/2026): caderno do jardim
 - `src/jardim-*.js`: registros só acrescentados; cada aparelho grava o próprio `jd-<aparelho>.json` e juntar é união. Edição simultânea mostra as duas.
 - Foto e anotação só contam como guardadas quando a listagem da conta as mostra; antes disso nunca saem do aparelho.
