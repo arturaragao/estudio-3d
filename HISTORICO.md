@@ -2,6 +2,12 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.16.1 (23/12/2026): apartamento salvo na conta
+- `src/sincronia.js`: projeto, ajustes (encaixe do scan, custo do m²) e cópias vão para o projeto `estudio-estado` no mesmo servidor, sem mudar o Worker.
+- O Worker não tem gravação condicional: cada aparelho grava só o próprio `ap-<aparelho>.json`, com vetor de versão; cópias são `copia-<hash>.json`. Ninguém sobrescreve ninguém; mudança nos dois lados pergunta e guarda a outra em cópia.
+- Formato novo do arquivo: subir `versao`; o Estúdio antigo então não aplica nem grava.
+- Testes: `tests/sincronia.test.mjs` usa o Worker de verdade com KV em memória.
+
 ## v0.3.0–0.3.2 (18/12/2026)
 - Planta de vários cômodos: `src/floorplan.js` (funções puras e testadas), `src/plan-builder.js` (Three.js), `src/plan-presets.js` (esboço "Apto 2 quartos", medidas estimadas).
 - Convenção: x para o Leste, z para o Sul; cômodo = retângulo {x, z, w, d}; cada cômodo desenha as próprias paredes para dentro (meia espessura), então a cor é por cômodo e parede dividida não se duplica.

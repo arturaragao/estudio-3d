@@ -1,4 +1,4 @@
-import { iniciarNovidades } from './novidades.js?v=0.15.1';
+import { iniciarNovidades } from './novidades.js?v=0.16.1';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -9,20 +9,21 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.15.1';
-import { StudioEngine } from './studio-engine.js?v=0.15.1';
-import { guardarCopia, listarCopias } from './copias.js?v=0.15.1';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.15.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.15.1';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.15.1';
-import { buildPlan } from './plan-builder.js?v=0.15.1';
-import { planParaVista } from './scenarios.js?v=0.15.1';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.15.1';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.15.1';
-import { planta2dSVG } from './planta2d.js?v=0.15.1';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.15.1';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.15.1';
-import { criarEditorSitio } from './site-editor.js?v=0.15.1';
+} from './geometry.js?v=0.16.1';
+import { StudioEngine } from './studio-engine.js?v=0.16.1';
+import { guardarCopia, listarCopias } from './copias.js?v=0.16.1';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.16.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.16.1';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.16.1';
+import { buildPlan } from './plan-builder.js?v=0.16.1';
+import { planParaVista } from './scenarios.js?v=0.16.1';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.16.1';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.16.1';
+import { planta2dSVG } from './planta2d.js?v=0.16.1';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.16.1';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.16.1';
+import { TIPO_PROJETO, ligarSincronia } from './sincronia.js?v=0.16.1';
+import { criarEditorSitio } from './site-editor.js?v=0.16.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -43,6 +44,7 @@ window.addEventListener('load', () => document.querySelectorAll('.seg').forEach(
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 let avisouSemCopia = false;
+let sincronia = null; // apartamento salvo na conta (src/sincronia.js)
 const THEME_KEY = 'estudio3d_tema';
 const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -2051,7 +2053,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
   try {
     const { projetos } = await nuvem.listar();
     nuvemVoltou();
-    nuvemProjetos = projetos;
+    nuvemProjetos = projetos.filter((p) => p.tipo !== TIPO_PROJETO);
     const alvo = projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
     if (alvo && !pacoteDir) {
       const primeira = siteFiles?.nuvem?.projeto !== alvo.id;
@@ -2126,7 +2128,7 @@ async function subirPendentes() {
     }
     nuvemVoltou();
     setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
-    nuvemProjetos = (await nuvem.listar()).projetos;
+    nuvemProjetos = (await nuvem.listar()).projetos.filter((p) => p.tipo !== TIPO_PROJETO);
   } catch (err) {
     for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
     avisoNuvem(err, 'nuvem: salvar');
@@ -2327,6 +2329,7 @@ document.getElementById('btn-sair').addEventListener('click', () => {
   clearTimeout(subidaTimer);
   setStatusNuvem('');
   renderConta();
+  sincronia?.sincronizar();
   window.kitui?.toast('Você saiu. A cópia deste aparelho continua para abrir sem internet.');
 });
 document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
@@ -2484,6 +2487,7 @@ function saveToLocal() {
   } catch {
     // Silencioso se quota excedida
   }
+  sincronia?.mudou();
   try {
     notarPlantaSitio();
   } catch (err) {
@@ -2733,6 +2737,24 @@ passo('cmdk', () => {
     { t: 'Foto realista', fn: () => document.getElementById('btn-pt').click() },
   ];
   window.kitui.cmdk(itens);
+});
+
+passo('conta', () => {
+  sincronia = ligarSincronia({
+    atual: getCurrentSnapshot,
+    aplicar: (texto, { gravar = true } = {}) => {
+      const lido = parseProject(texto);
+      isRestoringHistory = true;
+      try {
+        selectedRoomId = null;
+        applyLoadedProject(lido);
+        if (gravar) saveToLocal();
+      } finally {
+        isRestoringHistory = false;
+      }
+      pushHistorySnapshot();
+    },
+  });
 });
 
 window.__estudioReady = true;
