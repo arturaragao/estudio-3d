@@ -4,8 +4,8 @@
  * Face de parede: { axis: 'x'|'z', pos, from, to, sinal }. axis 'x' = face em x = pos (corre em z);
  * sinal aponta para dentro do cômodo.
  */
-import { andarDe, roomEdges, SIDE_KEYS, wallPieces } from './floorplan.js?v=0.16.1';
-import { getOrientedFootprintBox } from './geometry.js?v=0.16.1';
+import { andarDe, roomEdges, SIDE_KEYS, wallPieces } from './floorplan.js?v=0.18.1';
+import { getOrientedFootprintBox } from './geometry.js?v=0.18.1';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const outro = (axis) => (axis === 'x' ? 'z' : 'x');

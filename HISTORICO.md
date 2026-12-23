@@ -2,6 +2,16 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.18.1 (23/12/2026): quartos, banheiros, lavanderia e sacada
+- Migração só troca peça intocada, mantendo os ids; peça que a pessoa mexeu fica, com cópia de segurança antes.
+- Motor: móveis carregados em lote, cores lisas fundidas numa malha, e peça de parede some só com a parede das costas dela.
+
+## v0.18.0 (23/12/2026): caderno do jardim
+- `src/jardim-*.js`: registros só acrescentados; cada aparelho grava o próprio `jd-<aparelho>.json` e juntar é união. Edição simultânea mostra as duas.
+- Foto e anotação só contam como guardadas quando a listagem da conta as mostra; antes disso nunca saem do aparelho.
+- O Worker tem índice próprio para projetos `jardim-*` (`indice-jardim`), para foto nunca derrubar entrada do sítio ou do apê.
+- Dado sem fonte sai "a confirmar"; catálogo é de espécies em geral, nada do sítio fica no repositório.
+
 ## v0.16.1 (23/12/2026): apartamento salvo na conta
 - `src/sincronia.js`: projeto, ajustes (encaixe do scan, custo do m²) e cópias vão para o projeto `estudio-estado` no mesmo servidor, sem mudar o Worker.
 - O Worker não tem gravação condicional: cada aparelho grava só o próprio `ap-<aparelho>.json`, com vetor de versão; cópias são `copia-<quando>-<hash>.json` (a conta guarda as 10 mais novas; o aparelho baixa 3 sozinho e o resto a pedido). Ninguém sobrescreve ninguém; mudança nos dois lados pergunta e guarda a outra em cópia.
@@ -167,3 +177,14 @@ Edição de móveis, acabamento por face e planta 2D.
 - `src/distancias.js` (conta pura testada): folgas ao arrastar, em SVG por cima da cena, sem tocar na renderização.
 - Fora desta fatia: Dividir 2D/3D, andares no topo, conversa com IA, barras próprias de plantar e chão.
 - Ajuste de fidelidade: fita do sol em uma linha; catálogo com categorias, busca e miniaturas (`miniaturas.js`, cache no aparelho); ações da peça em ícones; piso métrico só ao editar planta; enquadramento no celular (`enquadrar.js`).
+
+## v0.17.0 (23/12/2026)
+- Modelo fiel do terreno: `modelo.json` (índice) + `modelo-*.bin` (gzip) no projeto da conta. Só dados: formas em inteiros com diferenças, imagens WebP, instâncias das plantas, colisão, fichas e volume de luz do céu já medido. Formato e validação em `src/modelo-pacote.js`; shaders genéricos em `src/modelo-luz.js`; cena, níveis de detalhe, caminhada e luz em `src/modelo-fiel.js`; carga, cópia no aparelho, camadas e ficha em `src/modelo-ui.js`.
+- O modelo tem cena própria e usa a câmera do Estúdio; `siteGroup` (medida, platô, paisagismo) muda de cena junto. Medidas continuam pelo relevo oficial (`site-pack.js`).
+- Materiais preparados com `compileAsync` já com a curva de tom e o alvo certos; sem isso o primeiro quadro travava por segundos. Reflexo e acabamento só ligam depois da carga.
+- A luz é a do modelo até a pessoa mexer na hora ou no mês.
+- `sw.js`: abre sem internet. Com internet tudo vem da rede, conferido (`no-cache`); cada versão tem a própria cópia, que só vale completa. Emergência: publicar `version.json` com `"sw": "desligar"` apaga as cópias e desinstala.
+- A cópia do modelo no aparelho só abre com a conta que a baixou; sair fecha o modelo e a ficha; Esquecer apaga tudo.
+- Tetos do pacote em `TETOS` (`src/modelo-pacote.js`).
+- Envio: `worker/enviar-modelo.mjs` (conferir, enviar, voltar). O índice troca por último e a versão anterior fica guardada.
+- `tests/privado.test.mjs` falha se arquivo ou coordenada de terreno real entrar no repositório.

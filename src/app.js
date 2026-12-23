@@ -1,9 +1,9 @@
-import { iniciarNovidades } from './novidades.js?v=0.16.1';
-import { iniciarCasca } from './ui.js?v=0.16.1';
-import { iniciarDistancias } from './distancias.js?v=0.16.1';
-import { medidaCurta } from './catalogo.js?v=0.16.1';
-import { iniciarPaineis } from './paineis.js?v=0.16.1';
-import { iniciarEnquadramento } from './enquadrar.js?v=0.16.1';
+import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.18.1';
+import { iniciarCasca } from './ui.js?v=0.18.1';
+import { iniciarDistancias } from './distancias.js?v=0.18.1';
+import { medidaCurta } from './catalogo.js?v=0.18.1';
+import { iniciarPaineis } from './paineis.js?v=0.18.1';
+import { iniciarEnquadramento } from './enquadrar.js?v=0.18.1';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -14,21 +14,24 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.16.1';
-import { StudioEngine } from './studio-engine.js?v=0.16.1';
-import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.16.1';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.16.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.16.1';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.16.1';
-import { buildPlan } from './plan-builder.js?v=0.16.1';
-import { planParaVista } from './scenarios.js?v=0.16.1';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.16.1';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.16.1';
-import { planta2dSVG } from './planta2d.js?v=0.16.1';
-import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.16.1';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.16.1';
-import { TIPO_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.16.1';
-import { criarEditorSitio } from './site-editor.js?v=0.16.1';
+} from './geometry.js?v=0.18.1';
+import { StudioEngine } from './studio-engine.js?v=0.18.1';
+import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.18.1';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.18.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.18.1';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.18.1';
+import { buildPlan } from './plan-builder.js?v=0.18.1';
+import { planParaVista } from './scenarios.js?v=0.18.1';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.18.1';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.18.1';
+import { planta2dSVG } from './planta2d.js?v=0.18.1';
+import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.18.1';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.18.1';
+import { TIPO_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.18.1';
+import { criarEditorSitio } from './site-editor.js?v=0.18.1';
+import { criarModeloUI } from './modelo-ui.js?v=0.18.1';
+import { criarJardimUI } from './jardim-ui.js?v=0.18.1';
+import { TIPO_JARDIM } from './jardim-dados.js?v=0.18.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -248,6 +251,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
     if (isSite) fitPlateauRanges();
     else setSiteMeasure(false);
     if (!isSite) atualizarScan();
+    modeloSitio.atualizar();
     if (isSite && plantaSitioSuja && siteFiles) {
       plantaSitioSuja = false;
       applySiteFiles(siteFiles, { save: false }).catch((err) => registrarErro('planta do sítio', err));
@@ -287,6 +291,7 @@ const TAB_TITLES = {
   sun: 'Simulador Solar',
   paint: 'Pintar',
   layers: 'Camadas',
+  jardim: 'Jardim',
 };
 
 function switchTab(tab) {
@@ -1598,6 +1603,21 @@ async function siteDbGet(chave = 'pacote') {
   return v;
 }
 
+async function siteDbChaves() {
+  const db = await siteDb();
+  const v = await new Promise((res, rej) => {
+    const r = db.transaction('arquivos').objectStore('arquivos').getAllKeys();
+    r.onsuccess = () => res(r.result.map(String));
+    r.onerror = () => rej(r.error);
+  });
+  db.close();
+  return v;
+}
+
+let nuvemProjetos = [];
+const ehProjeto = (p) => p.tipo !== TIPO_PROJETO && p.tipo !== TIPO_JARDIM; // estes dois têm tela própria
+let arquivosDaUrl = null; // ?sitio=pasta: há modelo.json na pasta?
+
 // ---------- PAISAGISMO: camadas do sítio (src/site-layers.js, site-paisagem.js, site-editor.js) ----------
 // Ficam no projeto da nuvem como camadas.json (sobem 3 s depois da última edição); o IndexedDB guarda a cópia offline.
 let camadasTimer = null;
@@ -1619,6 +1639,54 @@ const editorSitio = criarEditorSitio({
   },
 });
 engine.onSiteBuilt = () => editorSitio.terrenoRefeito();
+engine.siteOcupado = () => siteMeasureOn || editorSitio.editando();
+
+// ---------- MODELO FIEL (modelo.json + modelo-*.bin do projeto; só dados, guardados no aparelho) ----------
+// Caderno do jardim (src/jardim-*.js): tem cliente próprio da conta para não esconder do sítio que algo mudou.
+const jardimUI = criarJardimUI({ engine, nuvem: criarNuvem(), avisar: (m) => window.kitui?.toast(m), registrarErro });
+const modeloSitio = criarModeloUI({
+  aoSituar: (s) => jardimUI.situar(s),
+  aoMudarModelo: () => jardimUI.modeloMudou(),
+  engine,
+  ler: siteDbGet,
+  gravar: siteDbPut,
+  chaves: siteDbChaves,
+  avisar: (m) => window.kitui?.toast(m),
+  registrarErro,
+  aoErroDeConta: () => mostrarReconectar(true),
+  situacao: () => {
+    const projeto = pacoteDir ? 'url' : siteFiles?.nuvem?.projeto || null;
+    return {
+      projeto,
+      pack: sitePack,
+      noSitio: envMode === 'site',
+      conta: pacoteDir ? 'url' : nuvem.sessao()?.hash || null,
+      remotos: pacoteDir ? arquivosDaUrl : nuvemProjetos.find((p) => p.id === projeto)?.arquivos || null,
+      baixar: async (nome) => {
+        if (pacoteDir) return (await fetch(`${pacoteDir}${nome}`)).blob();
+        return nuvem.token() ? (await nuvem.baixar(projeto, nome)).blob : null;
+      },
+    };
+  },
+});
+window.addEventListener('online', () => { modeloSitio.tentarDeNovo(); modeloSitio.atualizar(); });
+// Saiu da conta em outra aba: o modelo fecha aqui também.
+window.addEventListener('storage', () => { if (!pacoteDir && !nuvem.sessao() && (engine.modelo || jardimUI.aberto)) modeloSitio.sair(); });
+// Cópia do próprio site no aparelho, para abrir sem internet (sw.js).
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  (async () => {
+    const marca = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (marca?.sw === 'desligar') { // emergência: ver sw.js
+      const r = await navigator.serviceWorker.getRegistration();
+      await r?.unregister();
+      for (const n of await caches.keys()) if (n.startsWith('estudio3d-copia-')) await caches.delete(n);
+      return;
+    }
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    const r = await navigator.serviceWorker.ready;
+    setTimeout(() => r.active?.postMessage({ versao: versaoAberta, guardar: performance.getEntriesByType('resource').map((x) => x.name) }), 6000);
+  })().catch((err) => registrarErro('cópia sem internet', err));
+}
 
 function aplicarCamadas(files, pack) {
   const chave = files.camadas ?? null;
@@ -1662,6 +1730,7 @@ async function applySiteFiles(files, { save = true } = {}) {
   fitPlateauRanges();
   refreshCutFill();
   atualizarScan();
+  modeloSitio.atualizar();
 }
 
 let painelSitioArgs = [null, false];
@@ -1751,21 +1820,34 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
   e.target.value = '';
 });
 document.getElementById('btn-site-forget').addEventListener('click', async () => {
+  if (await jardimUI.pendentes().catch(() => 1) && !window.confirm('Há anotações ou fotos das plantas que ainda não subiram para a conta. Apagar deste aparelho mesmo assim?')) return;
   const projetoScan = siteFiles?.nuvem?.projeto;
-  if (projetoScan) siteDbPut(null, `scan:${projetoScan}`).catch(() => {});
+  clearTimeout(camadasTimer);
+  clearTimeout(plantaSitioTimer);
   sitePack = null;
   siteFiles = null;
   sitePlanId = null;
   engine.setSitePack(null, {}, plateau);
   editorSitio.definir(null, null);
   chaveCamadas = undefined;
-  await siteDbPut(null).catch(() => {});
+  let apagou = true;
+  try {
+    if (projetoScan) await siteDbPut(null, `scan:${projetoScan}`);
+    await modeloSitio.esquecer();
+    await jardimUI.esquecer();
+    await siteDbPut(null);
+  } catch (err) {
+    apagou = false;
+    registrarErro('esquecer a cópia do sítio', err);
+  }
   setSiteMeasure(false);
   renderSitePanel();
   fitPlateauRanges();
   refreshCutFill();
   atualizarScan();
-  window.kitui?.toast(nuvem.sessao() ? 'Cópia deste aparelho esquecida (a da conta continua)' : 'Pacote esquecido; voltou o terreno de exemplo');
+  modeloSitio.atualizar();
+  if (!apagou) window.kitui?.toast('Não deu para apagar tudo deste aparelho; tente de novo');
+  else window.kitui?.toast(nuvem.sessao() ? 'Cópia deste aparelho esquecida (a da conta continua)' : 'Pacote esquecido; voltou o terreno de exemplo');
 });
 
 function setSiteMeasure(on) {
@@ -1901,6 +1983,7 @@ const carregamentoLocal = (pacoteDir
     const orto = await get(meta.orto?.arquivo);
     const planta = await get(meta.planta?.arquivo);
     const camadas = await get(NOME_CAMADAS).catch(() => null);
+    arquivosDaUrl = (await get('modelo.json').catch(() => null)) ? [{ nome: 'modelo.json', sha: 'url' }] : [];
     await applySiteFiles({ terreno, orto: orto ? await orto.blob() : null, planta: planta ? await planta.text() : null, camadas: camadas ? await camadas.text() : null }, { save: false });
     return 'url';
   })()
@@ -1916,7 +1999,6 @@ const carregamentoLocal = (pacoteDir
 // ---------- NUVEM: projetos salvos na conta Google (v0.11.0) ----------
 // Sem login o app funciona como antes. Logado: abre sozinho o sítio da conta, confere /versao a cada 20 s
 // com a aba visível e sobe as mudanças (planta do sítio, pacote aberto do aparelho) depois de 3 s parado.
-let nuvemProjetos = [];
 let nuvemProjeto = null; // id do projeto do sítio aberto
 let nuvemOcupada = false;
 let nuvemFora = false;
@@ -2069,7 +2151,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
   try {
     const { projetos } = await nuvem.listar();
     nuvemVoltou();
-    nuvemProjetos = projetos.filter((p) => p.tipo !== TIPO_PROJETO);
+    nuvemProjetos = projetos.filter(ehProjeto);
     const alvo = projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
     if (alvo && !pacoteDir) {
       const primeira = siteFiles?.nuvem?.projeto !== alvo.id;
@@ -2083,6 +2165,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
     nuvemOcupada = false;
     renderNuvemLista();
     atualizarScan();
+    modeloSitio.atualizar();
   }
 }
 
@@ -2146,7 +2229,7 @@ async function subirPendentes() {
     falhasSubida = 0;
     nuvemVoltou();
     setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
-    nuvemProjetos = (await nuvem.listar()).projetos.filter((p) => p.tipo !== TIPO_PROJETO);
+    nuvemProjetos = (await nuvem.listar()).projetos.filter(ehProjeto);
   } catch (err) {
     for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
     clearTimeout(subidaTimer);
@@ -2348,9 +2431,10 @@ document.getElementById('btn-sair').addEventListener('click', () => {
   subidaPendente.clear();
   clearTimeout(subidaTimer);
   setStatusNuvem('');
+  modeloSitio.sair();
   renderConta();
   sincronia?.sincronizar();
-  window.kitui?.toast('Você saiu. A cópia deste aparelho continua para abrir sem internet.');
+  window.kitui?.toast('Você saiu. O modelo do sítio só abre de novo com a sua conta; o resto continua neste aparelho, até sem internet.');
 });
 document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-projeto]');

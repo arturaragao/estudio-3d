@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTexture, veios } from './materials.js?v=0.16.1';
-import { fundir } from './malhas.js?v=0.16.1';
+import { canvasTexture, veios } from './materials.js?v=0.18.1';
+import { fundir } from './malhas.js?v=0.18.1';
 
 let semente = 7;
 const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
@@ -96,6 +96,7 @@ const RECEITAS = {
   vidroBronze: () => comEnv({ color: '#6e5f4f', transparent: true, opacity: 0.42, roughness: 0.06, depthWrite: false }, 0.8),
   vidroBox: () => comEnv({ color: '#cfe6df', transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false }, 0.8),
   inoxCuba: () => comEnv({ color: '#8b9196', metalness: 0.65, roughness: 0.28, ...DOIS }, 1),
+  inoxSacada: () => comEnv({ color: '#5c6166', metalness: 0.7, roughness: 0.32, ...DOIS }, 0.7),
   vidroPorta: () => comEnv({ color: '#565d63', metalness: 0.2, roughness: 0.08 }, 1),
   aluminio: () => comEnv({ color: '#dfe2e4', metalness: 0.35, roughness: 0.4 }, 0.5),
   cromado: () => comEnv({ color: '#dde1e5', metalness: 0.6, roughness: 0.16 }, 1),
@@ -480,11 +481,14 @@ const F = {
   // ---------- sacada ----------
   'gabinete-pia'(g, f) { // portas brancas, tampo preto e cuba redonda de inox
     const { width: w, depth: d, height: h } = f, t = h - 0.03, m = pedra('#1f2225'), rc = Math.min(0.16, d * 0.3);
-    bloco(g, -w / 2, w / 2, -d / 2, d / 2 - 0.03, 0.06, t, M.laca, 0.002); bloco(g, -w / 2 + 0.01, w / 2 - 0.01, -d / 2, d / 2 - 0.07, 0, 0.06, cor('#d9d8d3'), 0, false); frentes(g, -w / 2, w / 2, d / 2 - 0.03, 0.06, t - 0.01, 2, M.laca);
+    const y = h - 0.145; bloco(g, -w / 2, w / 2, -d / 2, d / 2 - 0.03, 0.06, y, M.laca, 0.002); // para abaixo da cuba, senão o fundo branco a cobre
+    for (const x of [-w / 2, w / 2 - 0.016]) bloco(g, x, x + 0.016, -d / 2, d / 2 - 0.03, y, t, M.laca, 0, false); bloco(g, -w / 2 + 0.016, w / 2 - 0.016, d / 2 - 0.046, d / 2 - 0.03, y, t, M.laca, 0, false);
+    bloco(g, -w / 2 + 0.01, w / 2 - 0.01, -d / 2, d / 2 - 0.07, 0, 0.06, cor('#d9d8d3'), 0, false); frentes(g, -w / 2, w / 2, d / 2 - 0.03, 0.06, t - 0.01, 2, M.laca);
     for (const s of [-1, 1]) bloco(g, s * 0.022 - 0.009, s * 0.022 + 0.009, d / 2 - 0.012, d / 2 - 0.004, 0.07, t - 0.02, M.aluminio, 0.002);
     const s = new THREE.Shape(); s.moveTo(-w / 2, -d / 2); s.lineTo(w / 2, -d / 2); s.lineTo(w / 2, d / 2); s.lineTo(-w / 2, d / 2); s.closePath(); const o = new THREE.Path(); o.absarc(0, -0.03, rc, 0, Math.PI * 2, true); s.holes.push(o);
     const p = malha(g, extrusao(s, 0.03, 32, 0.004), m, 0, t, 0); p.rotation.x = -Math.PI / 2;
-    malha(g, new THREE.LatheGeometry([[0.001, 0], [0.7, 0], [0.93, 0.04], [1, 0.13], [1.08, 0.141]].map(([a, b]) => new THREE.Vector2(a * rc, b)), 36), M.inoxCuba, 0, h - 0.139, 0.03, false); torneiraArco(g, 0, h, -d / 2 + 0.07, 0.22);
+    malha(g, new THREE.LatheGeometry([[0.001, 0], [0.7, 0], [0.93, 0.04], [1, 0.13], [1.08, 0.141]].map(([a, b]) => new THREE.Vector2(a * rc, b)), 36), M.inoxSacada, 0, h - 0.139, 0.03, false); torneiraArco(g, 0, h, -d / 2 + 0.07, 0.22);
+    bloco(g, -w / 2, w / 2, -d / 2, -d / 2 + 0.015, h, h + 0.72, m, 0.002); // granito até o armário de cima
   },
   'aereo-branco'(g, f) { const { width: w, depth: d, height: h } = f; bloco(g, -w / 2, w / 2, -d / 2, d / 2 - 0.018, 0, h, M.laca, 0.002); frentes(g, -w / 2, w / 2, d / 2 - 0.018, 0, h, 2, M.laca); for (const s of [-1, 1]) bloco(g, s * 0.022 - 0.009, s * 0.022 + 0.009, d / 2 - 0.001, d / 2 + 0.006, 0.01, h - 0.01, M.aluminio, 0.002); },
   'churrasqueira-porta'(g, f) { // moldura de inox, duas folhas de vidro e a soleira de pedra

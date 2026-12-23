@@ -15,3 +15,14 @@ dist/
 !assets/moveis/*.glb
 scans/
 data/
+
+# Pacotes de terreno real: ficam só na conta e fora do repositório público
+modelo.json
+modelo-anterior.json
+modelo-*.bin
+terreno.json
+orto.*
+*.kml
+*.kmz
+*.las
+*.laz

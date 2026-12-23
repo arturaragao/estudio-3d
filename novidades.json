@@ -1,6 +1,64 @@
 {
   "versoes": [
     {
+      "v": "0.18.1",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Quartos, banheiros, lavanderia e sacada fiéis",
+          "como": "Abra o apartamento. O que você já tinha movido, recolorido ou apagado continua do seu jeito, e fica uma cópia do projeto anterior."
+        },
+        {
+          "t": "Letreiro de Natal na sala",
+          "como": "Entrou no lugar dos quadrinhos sobre o sofá. O ventilador saiu."
+        }
+      ]
+    },
+    {
+      "v": "0.18.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Ficha de cada planta",
+          "como": "No sítio, com a conta aberta, dê dois cliques (ou toques) numa planta: confirme a espécie, anote o plantio e veja os cuidados."
+        },
+        {
+          "t": "Fotos por ano",
+          "como": "Na ficha, tire ou escolha fotos e toque em Comparar para ver dois anos lado a lado. O local e os dados do celular são retirados antes de guardar."
+        },
+        {
+          "t": "Calendário do jardim",
+          "como": "Aba Jardim: o que fazer no mês, o que floresce e a época de plantar. Marque como feito ou adie."
+        },
+        {
+          "t": "Crescimento",
+          "como": "Aba Jardim: veja as plantas daqui a 2, 5 e 10 anos ou adultas. É estimativa e vale para as espécies que você confirmou."
+        }
+      ]
+    },
+    {
+      "v": "0.17.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "O sítio em modelo fiel",
+          "como": "Entre na sua conta e abra Sítio. Na primeira vez baixa; depois abre do aparelho, até sem internet. Ao sair da conta, ele fecha."
+        },
+        {
+          "t": "Caminhar pelo sítio",
+          "como": "Toque em Passeio. No PC, W A S D e arraste para olhar; no celular, segure as setas. Você não atravessa os obstáculos."
+        },
+        {
+          "t": "Ficha das plantas",
+          "como": "Dois cliques (ou toques) numa planta ou canteiro mostram código, nome, porte e se a espécie está confirmada."
+        },
+        {
+          "t": "Camadas",
+          "como": "Aba Terreno: ligue e desligue cada camada do modelo. A hora do sol também vale no sítio."
+        }
+      ]
+    },
+    {
       "v": "0.16.1",
       "data": "23/12/2026",
       "itens": [
