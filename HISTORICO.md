@@ -2,6 +2,12 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.16.1 (23/12/2026): apartamento salvo na conta
+- `src/sincronia.js`: projeto, ajustes (encaixe do scan, custo do m²) e cópias vão para o projeto `estudio-estado` no mesmo servidor, sem mudar o Worker.
+- O Worker não tem gravação condicional: cada aparelho grava só o próprio `ap-<aparelho>.json`, com vetor de versão; cópias são `copia-<quando>-<hash>.json` (a conta guarda as 10 mais novas; o aparelho baixa 3 sozinho e o resto a pedido). Ninguém sobrescreve ninguém; mudança nos dois lados pergunta e guarda a outra em cópia.
+- Formato novo do arquivo: subir `versao`; o Estúdio antigo então não aplica nem grava.
+- Testes: `tests/sincronia.test.mjs` usa o Worker de verdade com KV em memória.
+
 ## v0.3.0–0.3.2 (18/12/2026)
 - Planta de vários cômodos: `src/floorplan.js` (funções puras e testadas), `src/plan-builder.js` (Three.js), `src/plan-presets.js` (esboço "Apto 2 quartos", medidas estimadas).
 - Convenção: x para o Leste, z para o Sul; cômodo = retângulo {x, z, w, d}; cada cômodo desenha as próprias paredes para dentro (meia espessura), então a cor é por cômodo e parede dividida não se duplica.
@@ -24,6 +30,11 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - Encaixe do scan: `setSplatTransform` (x, y, z, giro, escala) salvo no projeto (`splat`); escala pela trena = escala × real/medido; malha "Transparente" (paredes a 22 %) para ver o scan por baixo; a trena tenta medir em cima do splat.
 - `colab/video-para-splat.ipynb` v1 (não rodado ainda): quadros nítidos → 8 vistas por quadro 360 → pycolmap sequencial → gsplat `simple_trainer.py --save_ply` → `.ply` no Drive.
 - URL: `luz=noite`, `foto=1`.
+
+## v0.15.2 (23/12/2026)
+- 39 móveis em `.glb` (`assets/moveis`, `REAL_MODELS`), com contorno sutil: suíte, quarto, sacada, cozinha, banheiros, sala, decoração e 6 peças externas; itens no catálogo.
+- Peças suspensas na altura certa; espelhos e vidros em tom claro.
+- Na 0.16.0: sala e cozinha do apê seguem com o desenho da 0.15.1 onde ficou melhor (`PECAS_APROVADAS`, pelo nome de fábrica); o `.glb` continua no catálogo. Categorias "Banho e lavanderia" e "Área externa".
 
 ## v0.15.1 (23/12/2026)
 - Contorno (`src/malhas.js`): sem cor própria, só escurece o que está embaixo (mistura `ZeroFactor`/`OneMinusSrcAlpha`), some com a distância e não existe em material macio (rugosidade ≥ 0,86).

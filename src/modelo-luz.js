@@ -59,7 +59,7 @@ function folhagem(s) {
 function solo(s, extras) {
   Object.assign(s.uniforms, extras);
   s.vertexShader = `varying vec3 vW; attribute float some; varying float vS;\n${trocar(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vS = some;')}`;
-  s.fragmentShader = `varying vec3 vW; varying float vS; uniform sampler2D tMasc, tGrama, tBrita, fG, fS, fB, fT, fF, tRuido; uniform float uSome; uniform vec3 uFundo; uniform vec2 uTamanho;
+  s.fragmentShader = `varying vec3 vW; varying float vS; uniform sampler2D tMasc, tGrama, tBrita, fG, fS, fB, fT, fF, tRuido; uniform float uSome; uniform vec3 uFundo; uniform vec2 uTamanho; uniform vec4 uGanhoX[4], uGanhoZ[4], uGanho;
     float rl(vec2 p){ return texture2D(tRuido, p / 64.).r; }
     vec3 du(sampler2D t, vec2 p, float e, float m){ return mix(texture2D(t, p / e).rgb, texture2D(t, vec2(p.y * .8 + p.x * .6, p.x * .8 - p.y * .6) / (e * 1.13) + .37).rgb, m); }\n${
     trocar(trocar(s.fragmentShader, '#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uFundo, vS * uSome);'), '#include <map_fragment>', `
@@ -70,6 +70,7 @@ function solo(s, extras) {
       vec3 pint = texture2D(map, uvC).rgb, ch = diffuseColor.rgb * mix(vec3(1.), det, k * .92); float nA = smoothstep(.35, .65, rl(vW.xz * .8)), nB = rl(vW.xz * .23 + 7.) * .6 + rl(vW.xz * .9) * .4, soma3 = mk.r + mk.g + mk.b;
       vec3 rel = clamp(pint / vec3(.216, .275, .056), .35, 1.3); float mus = smoothstep(.42, .66, nB * .75 + (rel.r / rel.g - 1.) * .9 - .01);
       vec3 gr = mix(du(fG, vW.xz, 2.2, nA), du(fS, vW.xz, 2.05, nA) * vec3(1.04, .96, .9), mus) * pow(vec3(dot(rel, vec3(.3, .6, .1))), vec3(.4)) * vec3(.79, .775, .55) * mix(vec3(1.), rel / dot(rel, vec3(.3, .6, .1)), .35);
+      for (int i = 0; i < 4; i++) { vec4 a = uGanhoX[i], b = uGanhoZ[i]; gr *= 1. + uGanho[i] * smoothstep(a.x, a.y, vW.x) * (1. - smoothstep(a.z, a.w, vW.x)) * smoothstep(b.x, b.y, vW.z) * (1. - smoothstep(b.z, b.w, vW.z)); }
       vec3 relB = clamp(pint / vec3(.366, .356, .323), .4, 1.8); float suja = smoothstep(.45, .7, rl(vW.xz * .31 + 3.) * .6 + rl(vW.xz * 1.1) * .4);
       vec3 br = mix(du(fB, vW.xz, 1.9, nA), du(fT, vW.xz, 2.1, nA) * .8, suja * .75) * mix(vec3(1.), relB, .6); br *= vec3(.8, .76, .69); vec3 fo = du(fF, vW.xz, 1.7, nA) * mix(.75, 1.15, nB) * vec3(.62, .62, .5);
       vec3 cf = (gr * mk.r + br * mk.g + fo * mk.b) / max(soma3, .001); diffuseColor.rgb = mix(ch, cf, min(1., soma3));`)}`;

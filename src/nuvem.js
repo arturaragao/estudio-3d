@@ -186,6 +186,22 @@ async function tokenGoogle({ prompt, hint }) {
   });
 }
 
+/** Espera antes de tentar de novo um envio que falhou `falhas` vezes: 30 s, 1, 2 e 5 min. */
+export const esperaReenvio = (falhas) => [30000, 60000, 120000, 300000][Math.min(Math.max(falhas, 1), 4) - 1];
+/** Prazo de uma gravação conforme o tamanho (conta internet a partir de 20 KB/s), para não abortar envio lento. */
+export const limiteEnvio = (corpo) => 120000 + Math.ceil((corpo?.size ?? corpo?.length ?? 0) / 20);
+
+// ---------- Fila de gravação ----------
+// O servidor reescreve um índice único a cada gravação: neste aparelho, Sítio e apartamento gravam um de cada vez.
+
+let filaGravacao = Promise.resolve();
+function emFilaDeGravacao(fn) {
+  const rodar = () => (globalThis.navigator?.locks ? globalThis.navigator.locks.request('estudio3d_gravacao', fn) : fn());
+  const r = filaGravacao.then(rodar, rodar);
+  filaGravacao = r.catch(() => {});
+  return r;
+}
+
 // ---------- Cliente ----------
 
 /**
@@ -273,7 +289,9 @@ export function criarNuvem({
     // logo após uma gravação o servidor pode responder 503 "propagando" por ~1 min: leituras tentam de novo
     for (let tentativa = 0; ; tentativa++) {
       try {
-        r = await f(montarUrl(base, ...caminho), { method: metodo, headers, body: corpo });
+        // gravação presa não pode segurar a fila para sempre
+        const signal = metodo === 'GET' ? undefined : globalThis.AbortSignal?.timeout?.(limiteEnvio(corpo));
+        r = await f(montarUrl(base, ...caminho), { method: metodo, headers, body: corpo, signal });
       } catch {
         throw new ErroNuvem('rede', 'Nuvem indisponível agora');
       }
@@ -306,17 +324,17 @@ export function criarNuvem({
   /** Sobe um arquivo (texto ou Blob); devolve o sha novo e anota a versão para o vigia não baixar de volta. */
   async function subir(id, nome, corpo, tipo = null) {
     const t = tipo || (typeof corpo !== 'string' && corpo?.type) || tipoArquivo(nome);
-    const res = await json(await pedir(['projetos', id, 'arquivos', nome], { metodo: 'PUT', corpo, tipo: t }));
+    const res = await emFilaDeGravacao(async () => json(await pedir(['projetos', id, 'arquivos', nome], { metodo: 'PUT', corpo, tipo: t })));
     if (res.v != null) ultimaVersao = res.v;
     return { sha: String(res.sha || ''), v: res.v ?? null };
   }
 
   async function salvarProjeto(id, { nome, tipo }) {
-    return json(await pedir(['projetos', id], { metodo: 'PUT', corpo: JSON.stringify({ nome, tipo }), tipo: 'application/json' }));
+    return emFilaDeGravacao(async () => json(await pedir(['projetos', id], { metodo: 'PUT', corpo: JSON.stringify({ nome, tipo }), tipo: 'application/json' })));
   }
 
   async function apagar(id, nome) {
-    await pedir(['projetos', id, 'arquivos', nome], { metodo: 'DELETE' });
+    await emFilaDeGravacao(() => pedir(['projetos', id, 'arquivos', nome], { metodo: 'DELETE' }));
   }
 
   /** Consulta /versao; diz se mudou desde a última vista (a primeira consulta só anota). */

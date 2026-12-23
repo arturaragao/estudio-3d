@@ -168,6 +168,8 @@ export class ModeloFiel {
     if (d.efeito === 'chao') {
       const c = this.modelo.chao;
       extras = this.uChao = { uSome: { value: 0 }, uFundo: { value: V() }, uTamanho: { value: new THREE.Vector2(...c.tamanho) } };
+      const g = [0, 1, 2, 3].map((i) => c.ganhos?.[i] || { x: [0, 1, 2, 3], z: [0, 1, 2, 3], f: 0 }); // gramado mais claro ou escuro por trecho
+      Object.assign(extras, { uGanhoX: { value: g.map((y) => new THREE.Vector4(...y.x)) }, uGanhoZ: { value: g.map((y) => new THREE.Vector4(...y.z)) }, uGanho: { value: new THREE.Vector4(...g.map((y) => y.f)) } });
       for (const k of ['tMasc', 'tGrama', 'tBrita', 'tRuido', 'fG', 'fS', 'fB', 'fT', 'fF']) extras[k] = { value: await this._textura(c.texturas[k]) };
     }
     if (d.base !== 'linha' && d.base !== 'basico') aplicarEfeito(m, d.efeito, d.peso ?? 1, this.valores, extras);

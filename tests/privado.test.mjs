@@ -51,17 +51,20 @@ test('novidades não descrevem o terreno', () => {
 
 // No computador que tem o pacote privado, compara também o conteúdo de verdade.
 const PRIVADO = path.join(os.homedir(), 'sitio-privado');
-test('nada do pacote privado aparece no repositório', { skip: !fs.existsSync(path.join(PRIVADO, 'pacote-site-v1', 'modelo.json')) && 'sem pacote neste computador' }, () => {
+const PACOTES = fs.existsSync(PRIVADO) ? fs.readdirSync(PRIVADO).filter((d) => /^pacote-site-v\d+$/.test(d) && fs.existsSync(path.join(PRIVADO, d, 'modelo.json'))) : [];
+test('nada do pacote privado aparece no repositório', { skip: !PACOTES.length && 'sem pacote neste computador' }, () => {
   const somas = new Set();
-  for (const d of ['pacote', 'pacote-site-v1']) {
+  for (const d of ['pacote', ...PACOTES]) {
     for (const f of fs.existsSync(path.join(PRIVADO, d)) ? fs.readdirSync(path.join(PRIVADO, d), { withFileTypes: true }) : []) {
       if (f.isFile()) somas.add(createHash('sha256').update(fs.readFileSync(path.join(PRIVADO, d, f.name))).digest('hex'));
     }
   }
-  const m = JSON.parse(fs.readFileSync(path.join(PRIVADO, 'pacote-site-v1', 'modelo.json'), 'utf8'));
-  const marcas = [m.encaixe.E, m.encaixe.N].map((v) => String(Math.trunc(v)))
-    .concat(m.itens.map((i) => i.id).filter((id) => id.includes('-') && id.length > 9))
-    .concat(m.colisao.limite.map(([x, z]) => `${x}, ${z}`), m.agua.contorno.slice(0, 40).map(([x, z]) => `${x}, ${z}`));
+  const marcas = PACOTES.flatMap((d) => {
+    const m = JSON.parse(fs.readFileSync(path.join(PRIVADO, d, 'modelo.json'), 'utf8'));
+    return [m.encaixe.E, m.encaixe.N].map((v) => String(Math.trunc(v)))
+      .concat(m.itens.map((i) => i.id).filter((id) => id.includes('-') && id.length > 9))
+      .concat(m.colisao.limite.map(([x, z]) => `${x}, ${z}`), m.agua.contorno.slice(0, 40).map(([x, z]) => `${x}, ${z}`));
+  });
   const ruins = [];
   for (const f of arquivos) {
     const b = fs.readFileSync(path.join(RAIZ, f));

@@ -1,15 +1,16 @@
 /** Categorias, busca e medida curta do catálogo (funções puras, testadas no Node). */
 export const CATEGORIAS = [
   ['todos', 'Todos'], ['sala', 'Sala'], ['quarto', 'Quarto'], ['cozinha', 'Cozinha'],
-  ['escritorio', 'Escritório'], ['decoracao', 'Decoração'], ['gatos', 'Gatos'],
+  ['escritorio', 'Escritório'], ['decoracao', 'Decoração'], ['gatos', 'Gatos'], ['banho', 'Banho e lavanderia'], ['externa', 'Área externa'],
 ];
 
 const GRUPOS = {
   sala: 'sofa-capa rack-nicho sofa-3 poltrona mesa-centro tv painel-tv rack painel-liso rack-sala tv-articulada estante mesa-redonda luminaria',
-  quarto: 'cama-casal cama-solteiro criado guarda-roupa comoda armario',
-  cozinha: 'mesa-toalha cadeira-concha mesa-6 cadeira banqueta carrinho balcao-gavetoes bancada-granito torneira cooktop coifa aereo-vidro torre-fornos forno microondas utensilios escorredor geladeira armario-alto armario-vidro garrafas carrinho-metal',
-  escritorio: 'escrivaninha prateleira',
-  gatos: 'arranhador arranhador-parede alimentador fonte cacto toca',
+  quarto: 'cama-casal cama-solteiro criado guarda-roupa guarda-roupa-4p guarda-roupa-correr prateleira-cabeceira frigobar-mesa comoda armario',
+  cozinha: 'mesa-toalha cadeira-concha mesa-6 cadeira banqueta carrinho balcao-gavetoes bancada-granito torneira cooktop coifa aereo-vidro torre-fornos forno microondas utensilios escorredor geladeira armario-alto armario-vidro garrafas carrinho-metal balcao-cozinha-cuba',
+  escritorio: 'escrivaninha prateleira cadeira-giratoria',
+  gatos: 'arranhador arranhador-parede alimentador fonte cacto toca', banho: 'maquina-lavar tanque-lavanderia gabinete-banheiro vaso-sanitario',
+  externa: 'mesa-gourmet-bancos espreguicadeira-piscina pergolado-madeira arvore-ipe-florido arvore-citrica palmeira-imperial',
 };
 const DE = new Map(Object.entries(GRUPOS).flatMap(([c, ids]) => ids.split(' ').map((id) => [id, c])));
 
@@ -19,7 +20,7 @@ const simples = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowe
 
 export function passaNoFiltro(item, categoria = 'todos', busca = '') {
   if (busca.trim()) return simples(item.name).includes(simples(busca));
-  return categoria === 'todos' || categoriaDe(item.id) === categoria;
+  return categoria === 'todos' || (item.categoria || categoriaDe(item.id)) === categoria;
 }
 
 const n = (v) => v.toFixed(2).replace('.', ',');

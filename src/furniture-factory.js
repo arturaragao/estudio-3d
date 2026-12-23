@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.17.0';
+import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.17.0';
 import { getFabricTexture, getWoodTexture } from './materials.js?v=0.17.0';
 import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.17.0';
 import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.17.0';
@@ -14,21 +14,27 @@ const COM_LINHA = { 'sofa-capa': (o) => ['cfd2d4', 'a7aec2', 'lateral'].includes
 let aoCarregar = () => {};
 /** Avisa quando um modelo .glb troca o provisório (a cena precisa ser redesenhada). */
 export function quandoCarregar(fn) { aoCarregar = fn; }
-/** Modelo fiel (.glb do 3D Builds) no lugar do bloco genérico, que fica só até carregar ou se falhar. */
+/** Modelo fiel (.glb) no lugar do bloco genérico, que fica só até carregar ou se falhar. */
 function buildRealModel(spec, real, w, d, h) {
-  const group = buildRealisticFurniture({ ...spec, kind: real.fallback, elevation: 0 });
+  const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : (WALL_LIFT[spec.kind] || 0);
+  const group = buildRealisticFurniture({ ...spec, kind: real.fallback, _noReal: true, elevation: lift });
+  group.userData.elevation = lift;
   const url = new URL(`../${real.file}`, import.meta.url).href;
   if (!realCache.has(url)) realCache.set(url, new GLTFLoader().loadAsync(url).then((gltf) => {
     refinarModelo(spec.kind, gltf.scene);
-    gltf.arestas = arestasDoGrupo(gltf.scene, ANGULO[spec.kind] || 52, COM_LINHA[spec.kind]);
+    // Usa o contorno sutil da v0.15.1 (escurece no tom do material e pula materiais macios roughness >= 0.86)
+    gltf.arestas = arestasDoGrupo(gltf.scene, ANGULO[spec.kind] || 58, COM_LINHA[spec.kind]);
     return gltf;
   }).catch((e) => { realCache.delete(url); throw e; }));
   realCache.get(url).then((gltf) => {
     const tinted = group.children.find((c) => c.userData.isPrimaryTint)?.material;
     const ref = tinted || group.children.find((c) => c.isMesh)?.material;
+    const corPedido = spec.color ? String(spec.color).replace('#', '').toLowerCase() : '';
+    const corMudada = corPedido && corPedido !== real.tint.toLowerCase();
     const model = gltf.scene.clone(true);
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-    model.scale.set(w / size.x, h / size.y, d / size.z);
+    if (size.x > 0 && size.y > 0 && size.z > 0) model.scale.set(w / size.x, h / size.y, d / size.z);
+    if (lift) model.position.y += lift;
     if (gltf.arestas.length) model.add(linhas(gltf.arestas));
     model.traverse((n) => {
       n.userData.furnitureId = group.userData.furnitureId;
@@ -37,16 +43,33 @@ function buildRealModel(spec, real, w, d, h) {
       n.material = n.material.clone();
       n.castShadow = n.receiveShadow = true;
       n.userData.isPrimaryTint = n.material.name === real.tint;
-      if (ref) {
-        n.material.transparent = ref.transparent;
+      // Espelhos muito metálicos (0.9+) refletem escuro no WebGL sem mapa HDR de ambiente; suaviza para vidro claro arquitetônico
+      if ((n.material.name === 'd6dde3' || n.material.name === 'd0d8de') && n.material.metalness >= 0.85) {
+        n.material.color.setHex(0xcfdce6);
+        n.material.metalness = 0.25;
+        n.material.roughness = 0.14;
+      }
+      // Inox e cromados dos demais modelos: pela mesma razão do espelho, metal demais sai quase preto
+      else if (n.material.metalness > 0.45) n.material.metalness = 0.3;
+      // Fundo do espelho em tom neutro claro para não parecer uma placa preta quando a parede entra em corte automático
+      if (spec.kind === 'espelho' && n.material.name === '3b3f44') {
+        n.material.color.setHex(0xe5e1d8);
+        n.material.metalness = 0.0;
+        n.material.roughness = 0.85;
+      }
+      if (ref && ref.transparent) {
+        n.material.transparent = true;
         n.material.opacity = ref.opacity;
-        if (n.userData.isPrimaryTint) n.material.color.copy(tinted ? tinted.color : new THREE.Color(spec.color || `#${real.tint}`));
+      }
+      if (n.userData.isPrimaryTint && corMudada) {
+        n.material.color.copy(new THREE.Color(spec.color));
       }
     });
     recuarFaces(model);
     group.clear();
     group.add(model);
     group.userData.realModel = true;
+    group.userData.elevation = lift;
     aoCarregar(group);
   }).catch((e) => console.warn('Modelo real não carregou, fica o genérico:', e));
   return group;
@@ -61,7 +84,7 @@ export function buildRealisticFurniture(spec) {
   const h = Math.max(0.01, Number(spec.height) || 0.75);
   const color = spec.color || '#8fa6bc';
   const kind = spec.kind || 'box';
-  if (REAL_MODELS[kind]) return buildRealModel(spec, REAL_MODELS[kind], w, d, h);
+  if (!spec._noReal && usaModeloReal(spec)) return buildRealModel(spec, REAL_MODELS[kind], w, d, h);
 
   const noAlto = (g) => {
     const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : WALL_LIFT[kind] || 0;

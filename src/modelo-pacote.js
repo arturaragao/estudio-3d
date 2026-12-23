@@ -155,6 +155,8 @@ export function validarModelo(texto) {
   for (const x of m.malhas || []) {
     if (!CAMADAS_MODELO.includes(x.camada) || !m.geometrias?.[x.geo] || !m.materiais?.[x.material]) falha('peça sem camada, forma ou material');
   }
+  const ganhos = m.chao?.ganhos ?? [];
+  if (!Array.isArray(ganhos) || ganhos.length > 4 || !ganhos.every((g) => [g?.x, g?.z].every((v) => v?.length === 4 && v.every(Number.isFinite)) && Number.isFinite(g.f))) falha('ganho do gramado');
   if (!Array.isArray(m.itens)) falha('lista de plantas');
   ate(m.itens.length, TETOS.itens, 'plantas com ficha');
   const cods = new Set();

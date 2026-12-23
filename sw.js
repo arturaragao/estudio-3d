@@ -4,6 +4,7 @@
 // Emergência: "sw": "desligar" no version.json apaga as cópias e desinstala este arquivo.
 const PREFIXO = 'estudio3d-copia-'; // o domínio tem outros apps: só se mexe no que começa assim
 const BIBLIOTECAS = `${PREFIXO}libs`;
+const MOVEIS = `${PREFIXO}moveis`; // modelos .glb: guardados um a um, conforme o uso (todos juntos são 22 MB)
 const RAIZ = registration.scope;
 const PRONTA = `${RAIZ}__copia-pronta`;
 const nomeDa = (versao) => `${PREFIXO}v${versao}`;
@@ -13,6 +14,7 @@ let montando = Promise.resolve();
 
 const daBiblioteca = (u) => u.origin === 'https://esm.sh';
 const doSite = (u) => u.origin === location.origin && u.href.startsWith(RAIZ) && !u.searchParams.has('t') && !/\/(api|data|scans)\//.test(u.pathname);
+const ehMovel = (u) => u.pathname.endsWith('.glb');
 const ehIndex = (u) => [RAIZ, `${RAIZ}index.html`].includes(u.origin + u.pathname);
 const daRede = (pedido) => fetch(pedido, { cache: 'no-cache' });
 
@@ -81,6 +83,16 @@ async function abrirArquivo(e, u) {
   }
 }
 
+async function abrirMovel(e) {
+  try {
+    const r = await daRede(e.request);
+    if (r.status === 200) e.waitUntil(guardar(MOVEIS, e.request.url, r.clone()));
+    return r;
+  } catch {
+    return (await procurar(MOVEIS, e.request.url)) || Response.error();
+  }
+}
+
 async function abrirBiblioteca(e) {
   const g = await procurar(BIBLIOTECAS, e.request.url);
   if (g) return g;
@@ -103,7 +115,7 @@ self.addEventListener('fetch', (e) => {
     if (!ehIndex(u)) return;
     e.respondWith(abrirPagina(e, u));
     e.waitUntil(conferirDesligar());
-  } else if (doSite(u)) e.respondWith(abrirArquivo(e, u));
+  } else if (doSite(u)) e.respondWith(ehMovel(u) ? abrirMovel(e) : abrirArquivo(e, u));
 });
 
 /** Monta a cópia inteira de uma versão. Qualquer falha deixa a cópia anterior valendo. */
@@ -132,6 +144,12 @@ async function montar(versao, usados) {
         if (!r.ok || !await guardar(BIBLIOTECAS, url, r)) throw new Error(`faltou ${url}`);
         return;
       }
+      if (doSite(u) && ehMovel(u)) { // usado antes de este arquivo assumir a página; se falhar, a cópia do site vale igual
+        if (await procurar(MOVEIS, url)) return;
+        const r = await daRede(url).catch(() => null);
+        if (r?.ok) await guardar(MOVEIS, url, r);
+        return;
+      }
       const v = u.searchParams.get('v');
       if (!doSite(u) || (v && v !== versao)) return;
       let r = await c.match(url);
@@ -144,13 +162,17 @@ async function montar(versao, usados) {
       if (u.pathname.endsWith('.js')) {
         await Promise.all([...(await r.text()).matchAll(/['"](\.{1,2}\/[^'"\s]+\.js\?v=[^'"\s]+)['"]/g)].map(([, x]) => levar(new URL(x, url).href)));
       }
+      // As fontes do CSS entram mesmo que o texto que as usa ainda não tenha aparecido.
+      if (u.pathname.endsWith('.css')) {
+        await Promise.all([...(await r.text()).matchAll(/url\(['"]?([^'")\s]+\.(?:ttf|woff2?))['"]?\)/g)].map(([, x]) => levar(new URL(x, url).href)));
+      }
     };
     await Promise.all(fila.map(levar));
     // Se o site mudou no meio do caminho, a cópia pode ter arquivos das duas versões: não vale.
     const agora = await (await fetch(`${RAIZ}version.json?t=${Date.now()}`, { cache: 'no-store' })).json();
     if (agora.version !== versao) throw new Error('o site mudou durante a cópia');
     if (!pronta) await c.put(PRONTA, new Response(versao));
-    for (const n of await caches.keys()) if (n.startsWith(PREFIXO) && n !== nome && n !== BIBLIOTECAS) await caches.delete(n);
+    for (const n of await caches.keys()) if (n.startsWith(PREFIXO) && ![nome, BIBLIOTECAS, MOVEIS].includes(n)) await caches.delete(n);
   } catch {
     if (!pronta) await caches.delete(nome).catch(() => {});
   }

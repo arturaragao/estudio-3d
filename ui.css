@@ -312,3 +312,9 @@ body:has([data-env="site"][aria-pressed="true"]) #scene-sitio { display: block !
 @media (max-width: 820px) { .ficha-item { left: 12px; right: 12px; bottom: 150px; width: auto; } }
 @media (pointer: coarse) and (max-width: 820px) { .andar-botoes:not([hidden]) ~ .ficha-item { bottom: 284px; } } /* acima das setas */
 .modelo-carga[hidden], .ficha-item[hidden] { display: none; }
+/* Aviso no alto: embaixo ele cobria botões do painel, do catálogo e da fita do sol. */
+.toast { top: calc(env(safe-area-inset-top, 0px) + 112px); bottom: auto; }
+@media (max-width: 899px) {
+  .toast { top: calc(env(safe-area-inset-top, 0px) + 122px); }
+  .studio-panel.grafite:has(#sec-plan.ativa) { max-height: 36vh; }
+}

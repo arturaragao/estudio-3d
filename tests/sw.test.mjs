@@ -30,6 +30,7 @@ function navegador() {
     const u = new URL(url);
     if (u.pathname.endsWith('version.json')) return Response.json({ version: n.versao, sw: n.marca });
     if (url === B) return new Response(`<link href="ui.css?v=${n.versao}"><script src="src/app.js?v=${n.versao}"></script>`);
+    if (u.pathname.endsWith('ui.css')) return new Response(`@font-face { src: url('assets/letra.ttf') format('truetype'); }`);
     if (u.pathname.endsWith('app.js')) return new Response(`import './b.js?v=${n.versao}'; // app ${n.versao}`);
     return new Response(`${u.pathname} ${n.versao}`);
   };
@@ -133,6 +134,21 @@ test('desligamento de emergência: apaga as cópias, desinstala e para de atende
   assert.equal(await n.pedir(`${B}src/app.js?v=1.0.0`), undefined);
   await n.copiar('1.0.0');
   assert.equal(n.lojas.size, 0);
+});
+
+test('móveis .glb ficam guardados só conforme o uso e passam de uma versão para outra; a fonte do CSS entra na cópia', async () => {
+  const n = navegador();
+  await n.copiar('1.0.0', [`${B}assets/moveis/a.glb`]);
+  assert.deepEqual([...n.lojas.get('estudio3d-copia-moveis').keys()], [`${B}assets/moveis/a.glb`]);
+  assert.ok(n.lojas.get('estudio3d-copia-v1.0.0').has(`${B}assets/letra.ttf`));
+  assert.ok(!n.lojas.get('estudio3d-copia-v1.0.0').has(`${B}assets/moveis/a.glb`));
+  await n.pedir(`${B}assets/moveis/b.glb`);
+  n.versao = '1.1.0';
+  await n.copiar('1.1.0', []);
+  n.fora = true;
+  assert.match((await n.pedir(`${B}assets/moveis/b.glb`)).texto, /b\.glb 1\.0\.0/);
+  assert.match((await n.pedir(`${B}assets/moveis/a.glb`)).texto, /a\.glb/);
+  assert.equal((await n.pedir(`${B}assets/moveis/c.glb`)).texto, 'ERRO');
 });
 
 test('conta, API e outras origens passam direto', async () => {

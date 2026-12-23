@@ -16,7 +16,7 @@ import {
   serializeProject,
 } from './geometry.js?v=0.17.0';
 import { StudioEngine } from './studio-engine.js?v=0.17.0';
-import { guardarCopia, listarCopias } from './copias.js?v=0.17.0';
+import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.17.0';
 import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.17.0';
 import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.17.0';
 import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.17.0';
@@ -25,8 +25,9 @@ import { planParaVista } from './scenarios.js?v=0.17.0';
 import { criarPainelCenarios } from './cenarios-ui.js?v=0.17.0';
 import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.17.0';
 import { planta2dSVG } from './planta2d.js?v=0.17.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.17.0';
+import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.17.0';
 import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.17.0';
+import { TIPO_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.17.0';
 import { criarEditorSitio } from './site-editor.js?v=0.17.0';
 import { criarModeloUI } from './modelo-ui.js?v=0.17.0';
 
@@ -49,6 +50,10 @@ window.addEventListener('load', () => document.querySelectorAll('.seg').forEach(
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
 let avisouSemCopia = false;
+let sincronia = null; // apartamento salvo na conta (src/sincronia.js)
+const guarda = criarGuarda(localStorage); // nunca grava por cima de versão mais nova sem cópia
+const abriuSemProjeto = !localStorage.getItem(STORAGE_KEY);
+let semGravar = false; // mostrando o que outra janela gravou: não regravar
 const THEME_KEY = 'estudio3d_tema';
 const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -315,7 +320,7 @@ function switchTab(tab) {
     engine.setTool('plan');
     if (currentPlan && engine.cameraMode !== 'top') setCamera('top');
     toolHintEl.textContent = currentPlan
-      ? 'Dois cliques num cômodo; depois arraste para mover ou puxe as bolinhas'
+      ? `Dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} num cômodo; depois arraste para mover ou puxe as bolinhas`
       : '';
   } else {
     engine.setTool('explore');
@@ -840,6 +845,7 @@ function selectPlan(id) {
     updatePlanUI();
     pushHistorySnapshot();
     saveToLocal();
+    marcarFabrica(localStorage);
     window.kitui?.toast(`Carregado: ${meta.name}`);
     return;
   }
@@ -860,6 +866,7 @@ function selectPlan(id) {
   refreshAllPanels();
   pushHistorySnapshot();
   saveToLocal();
+  marcarFabrica(localStorage);
   window.kitui?.toast(`Carregado: ${currentPlan.name}`);
 }
 
@@ -2134,7 +2141,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
   try {
     const { projetos } = await nuvem.listar();
     nuvemVoltou();
-    nuvemProjetos = projetos;
+    nuvemProjetos = projetos.filter((p) => p.tipo !== TIPO_PROJETO);
     const alvo = projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
     if (alvo && !pacoteDir) {
       const primeira = siteFiles?.nuvem?.projeto !== alvo.id;
@@ -2184,6 +2191,7 @@ function agendarSubida(arquivos) {
   subidaTimer = setTimeout(subirPendentes, ESPERA_SUBIDA_MS);
 }
 
+let falhasSubida = 0;
 async function subirPendentes() {
   if (!subidaPendente.size || !nuvem.sessao()) return;
   if (!nuvem.token()) {
@@ -2208,11 +2216,14 @@ async function subirPendentes() {
       siteFiles.nuvem = { projeto: id, shas };
       await siteDbPut(siteFiles).catch((err) => registrarErro('pacote do sítio', err));
     }
+    falhasSubida = 0;
     nuvemVoltou();
     setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
-    nuvemProjetos = (await nuvem.listar()).projetos;
+    nuvemProjetos = (await nuvem.listar()).projetos.filter((p) => p.tipo !== TIPO_PROJETO);
   } catch (err) {
     for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
+    clearTimeout(subidaTimer);
+    subidaTimer = setTimeout(subirPendentes, esperaReenvio(++falhasSubida)); // falhou: tenta de novo, cada vez mais espaçado
     avisoNuvem(err, 'nuvem: salvar');
   } finally {
     nuvemOcupada = false;
@@ -2412,7 +2423,8 @@ document.getElementById('btn-sair').addEventListener('click', () => {
   setStatusNuvem('');
   modeloSitio.sair();
   renderConta();
-  window.kitui?.toast('Você saiu. O modelo do sítio só abre de novo com a sua conta; o terreno continua neste aparelho.');
+  sincronia?.sincronizar();
+  window.kitui?.toast('Você saiu. O modelo do sítio só abre de novo com a sua conta; o resto continua neste aparelho, até sem internet.');
 });
 document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-projeto]');
@@ -2564,11 +2576,10 @@ window.addEventListener('drop', (e) => {
 });
 
 function saveToLocal() {
-  try {
-    localStorage.setItem(STORAGE_KEY, getCurrentSnapshot());
-  } catch {
-    // Silencioso se quota excedida
-  }
+  if (semGravar) return;
+  const texto = getCurrentSnapshot();
+  if (guarda.gravar(texto)) sincronia?.mudou();
+  else sincronia?.naoGravou(texto);
   try {
     notarPlantaSitio();
   } catch (err) {
@@ -2666,15 +2677,23 @@ function refreshSalaNova() {
     linha.append(txt, b);
     return linha;
   }));
+  if (sincronia?.copiasAntigas) {
+    const mais = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm', textContent: 'Buscar cópias antigas da conta' });
+    mais.addEventListener('click', async () => { await sincronia.buscarCopias(); refreshSalaNova(); });
+    document.getElementById('sala-copias').append(mais);
+  }
 }
 
 function voltarCopia(chave) {
   try {
-    const lido = parseProject(localStorage.getItem(chave));
+    const texto = localStorage.getItem(chave);
+    const lido = parseProject(texto);
+    const { ajustes } = JSON.parse(texto);
     // Volta exatamente como estava; só anota que a sala nova pode ser oferecida, sem aplicar sozinha de novo.
     const { aviso, plan } = atualizarProjeto(lido.plan, lido.furniture);
     if (aviso) lido.plan = { ...lido.plan, rev: plan.rev, salaPendente: aviso === 'planta' ? 'planta' : 'moveis' };
     trocarProjeto(lido, 'Projeto de volta como estava.');
+    gravarAjustes(localStorage, ajustes); // depois da cópia do atual, que leva os ajustes de agora
   } catch (err) {
     registrarErro('cópia do projeto', err);
     window.kitui?.toast('Não consegui abrir essa cópia.');
@@ -2699,7 +2718,7 @@ document.getElementById('btn-sala-nova').addEventListener('click', () => {
 });
 
 function dicaExplorar() {
-  return currentPlan && engine.envMode === 'house' ? 'Dois cliques num móvel, parede ou piso para escolher' : '';
+  return currentPlan && engine.envMode === 'house' ? `Dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} num móvel, parede ou piso para escolher` : '';
 }
 
 function refreshAllPanels() {
@@ -2825,6 +2844,30 @@ iniciarDistancias(engine, canvas);
 iniciarPaineis(engine);
 iniciarEnquadramento(engine, canvas, () => currentPlan);
 engine.setGridVisible(currentTab === 'plan' || document.getElementById('chk-grid').checked);
+passo('conta', () => {
+  if (abriuSemProjeto) marcarFabrica(localStorage); // o que o app gravou sozinho ao abrir não é edição
+  sincronia = ligarSincronia({
+    guarda,
+    aplicar: (texto, { gravar = true } = {}) => {
+      const lido = parseProject(texto);
+      isRestoringHistory = true;
+      semGravar = !gravar;
+      try {
+        selectedRoomId = null;
+        applyLoadedProject(lido);
+        if (gravar) saveToLocal();
+      } finally {
+        semGravar = false;
+        isRestoringHistory = false;
+      }
+      // O desfazer recomeça daqui: voltar não pode passar por cima do que veio de fora.
+      undoStack.length = 0;
+      redoStack.length = 0;
+      pushHistorySnapshot();
+      atualizarHistorico();
+    },
+  });
+});
 
 window.__estudioReady = true;
 
