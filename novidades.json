@@ -1,23 +1,83 @@
 {
   "versoes": [
-    { "v": "0.15.1", "data": "23/12/2026", "itens": [
-      { "t": "Dois cliques para selecionar", "como": "Clique duas vezes (ou dê dois toques) num móvel, parede, piso ou cômodo. Um clique só, ou arrastar, apenas move a vista." },
-      { "t": "Apê mais suave e real", "como": "Linhas quase invisíveis, quinas arredondadas e sombra nos cantos. Pare a câmera um instante: a luz da janela aparece." },
-      { "t": "TV encostada no painel", "como": "Se você não tinha mexido nela, já abre no lugar certo." }
-    ] },
-    { "v": "0.15.0", "data": "22/12/2026", "itens": [
-      { "t": "Sala e cozinha com o visual aprovado", "como": "Abra Apto 2 quartos: a vista já começa na sala. Clique em qualquer peça para mover ou trocar; em Luz, escolha Dia ou Noite." },
-      { "t": "Seu projeto antigo guardado", "como": "Se a sala mudou e você quer a anterior: aba Explorar, Voltar como estava." }
-    ] },
-    { "v": "0.14.1", "data": "22/12/2026", "itens": [
-      { "t": "Versão visível", "como": "O selo no canto mostra a versão aberta e avisa quando sai outra." }
-    ] },
-    { "v": "0.14.0", "data": "22/12/2026", "itens": [
-      { "t": "Trocar móvel", "como": "Clique num móvel e use Trocar por. Ao arrastar, ele encosta na parede e nos vizinhos." },
-      { "t": "Pintar parede ou piso", "como": "Clique na parede ou no piso e escolha material e cor. Muda só naquela face." },
-      { "t": "Planta com medidas", "como": "Aba Planta, botão Planta 2D. Dá para baixar em PNG ou SVG." },
-      { "t": "Desfazer e refazer", "como": "Setas no alto, ou Ctrl+Z e Ctrl+Y." }
-    ] }
+    {
+      "v": "0.15.2",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "39 modelos 3D fiéis e mais suaves",
+          "como": "Quase todo o apartamento (suíte, quarto, sacada, cozinha, banheiros, sala e decoração) e 6 peças externas (mesa gourmet, espreguiçadeira, pergolado, ipê, cítrica e palmeira) agora têm modelos detalhados em 3D."
+        },
+        {
+          "t": "Peças suspensas na altura certa",
+          "como": "Espelho, ar-condicionado, prateleira, cooktop, coifa e armário aéreo agora respeitam a elevação real tanto no modelo provisório quanto no 3D final."
+        }
+      ]
+    },
+    {
+      "v": "0.15.1",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Dois cliques para selecionar",
+          "como": "Clique duas vezes (ou dê dois toques) num móvel, parede, piso ou cômodo. Um clique só, ou arrastar, apenas move a vista."
+        },
+        {
+          "t": "Apê mais suave e real",
+          "como": "Linhas quase invisíveis, quinas arredondadas e sombra nos cantos. Pare a câmera um instante: a luz da janela aparece."
+        },
+        {
+          "t": "TV encostada no painel",
+          "como": "Se você não tinha mexido nela, já abre no lugar certo."
+        }
+      ]
+    },
+    {
+      "v": "0.15.0",
+      "data": "22/12/2026",
+      "itens": [
+        {
+          "t": "Sala e cozinha com o visual aprovado",
+          "como": "Abra Apto 2 quartos: a vista já começa na sala. Clique em qualquer peça para mover ou trocar; em Luz, escolha Dia ou Noite."
+        },
+        {
+          "t": "Seu projeto antigo guardado",
+          "como": "Se a sala mudou e você quer a anterior: aba Explorar, Voltar como estava."
+        }
+      ]
+    },
+    {
+      "v": "0.14.1",
+      "data": "22/12/2026",
+      "itens": [
+        {
+          "t": "Versão visível",
+          "como": "O selo no canto mostra a versão aberta e avisa quando sai outra."
+        }
+      ]
+    },
+    {
+      "v": "0.14.0",
+      "data": "22/12/2026",
+      "itens": [
+        {
+          "t": "Trocar móvel",
+          "como": "Clique num móvel e use Trocar por. Ao arrastar, ele encosta na parede e nos vizinhos."
+        },
+        {
+          "t": "Pintar parede ou piso",
+          "como": "Clique na parede ou no piso e escolha material e cor. Muda só naquela face."
+        },
+        {
+          "t": "Planta com medidas",
+          "como": "Aba Planta, botão Planta 2D. Dá para baixar em PNG ou SVG."
+        },
+        {
+          "t": "Desfazer e refazer",
+          "como": "Setas no alto, ou Ctrl+Z e Ctrl+Y."
+        }
+      ]
+    }
   ],
   "emConstrucao": [
     "Quartos, banheiros e sacada no mesmo visual",
