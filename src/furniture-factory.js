@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.15.2';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.15.2';
-import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.15.2';
-import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.15.2';
+import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.15.3';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.15.3';
+import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.15.3';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.15.3';
 
 const realCache = new Map();
 /** Ângulo a partir do qual uma dobra do modelo ganha linha. */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.15.2';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.15.2';
-import { createFloorMaterial, getFabricTexture, getWoodTexture } from './materials.js?v=0.15.2';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.15.3';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.15.3';
+import { createFloorMaterial, getFabricTexture, getWoodTexture } from './materials.js?v=0.15.3';
 
 /**
  * Sala de Exemplo em escala métrica real (5,20 m x 4,10 m x 2,70 m) com acabamentos PBR,

@@ -3,17 +3,17 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.15.2';
-import { buildPlan } from './plan-builder.js?v=0.15.2';
-import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.15.2';
-import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.15.2';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.15.2';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.15.2';
-import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.15.2';
-import { ajustarContorno } from './malhas.js?v=0.15.2';
-import { Refino } from './refino.js?v=0.15.2';
-import { LuzSuave, solSuave } from './luz-suave.js?v=0.15.2';
-import { toqueDuplo } from './toque.js?v=0.15.2';
+import { buildDemoRoom } from './demo-room.js?v=0.15.3';
+import { buildPlan } from './plan-builder.js?v=0.15.3';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.15.3';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.15.3';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.15.3';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.15.3';
+import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.15.3';
+import { ajustarContorno } from './malhas.js?v=0.15.3';
+import { Refino } from './refino.js?v=0.15.3';
+import { LuzSuave, solSuave } from './luz-suave.js?v=0.15.3';
+import { toqueDuplo } from './toque.js?v=0.15.3';
 import {
   CITIES,
   REFORM_STATUS,
@@ -25,9 +25,9 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.15.2';
-import { disposeCachedTextures } from './materials.js?v=0.15.2';
-import { buildSiteTerrain } from './site-terrain.js?v=0.15.2';
+} from './geometry.js?v=0.15.3';
+import { disposeCachedTextures } from './materials.js?v=0.15.3';
+import { buildSiteTerrain } from './site-terrain.js?v=0.15.3';
 
 /** Celular ou tela pequena: resolução, sombra e refinamento menores. */
 const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
