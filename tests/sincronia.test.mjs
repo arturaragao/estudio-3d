@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CHAVE_META, CHAVE_PROJETO, PROJETO, compararVetores, conteudo, criarGuarda, CHAVE_FABRICA, CHAVE_SOMBRA, COPIAS_NA_CONTA, criarSincronia, deFabrica, marcarFabrica, juntarVetores, lerArquivo } from '../src/sincronia.js';
-import { HASH_AUTORIZADO, criarNuvem, hashEmail } from '../src/nuvem.js';
+import { HASH_AUTORIZADO, criarNuvem, esperaReenvio, hashEmail, limiteEnvio } from '../src/nuvem.js';
 import { guardarCopia, listarCopias } from '../src/copias.js';
 import { criarWorker } from '../worker/src/index.js';
 import { criarKV } from '../worker/test/apoio.mjs';
@@ -207,11 +207,13 @@ test('401 pede para reconectar, 409/413/500/429 não perdem nada e voltam a envi
   assert.equal(await pc.sync(), 'local', 'sem token nem chama o servidor');
   pc.loja.setItem('estudio3d_nuvem_token', JSON.stringify({ t: 'nova', exp: Date.now() + 3600000 }));
   for (const status of [409, 500, 429, 413]) {
+    pc.relogio += 400000;
     pc.falha = (m) => (m === 'PUT' ? new Response('{}', { status }) : null);
     assert.equal(await pc.sync(), 'local', String(status));
     assert.equal(pc.nome(), 'B');
   }
   pc.falha = null;
+  pc.relogio += 400000;
   assert.equal(await pc.sync(), 'local', 'o mesmo conteúdo grande demais não é reenviado em laço');
   pc.gravar('C');
   assert.equal(await pc.sync(), 'salvo');
@@ -452,7 +454,83 @@ test('Sítio e apartamento gravando juntos não perdem entrada no índice', asyn
 // (3, 4, 9) ligações no app
 test('app.js: reenvio do Sítio, desfazer zerado ao receber de fora e sem regravar o que veio de outra janela', () => {
   const app = fs.readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(app, /setTimeout\(subirPendentes, 30000\)/);
+  assert.match(app, /setTimeout\(subirPendentes, esperaReenvio\(\+\+falhasSubida\)\)/);
   assert.match(app, /undoStack\.length = 0;\s+redoStack\.length = 0;\s+pushHistorySnapshot/);
   assert.match(app, /if \(semGravar\) return;/);
+});
+
+// ---------- segunda volta da revisão ----------
+test('subiu da memória e reabriu: o disco antigo não passa por cima da conta', async () => {
+  for (const editaAoReabrir of [false, true]) {
+    const srv = await servidor();
+    const pc = aparelho(srv);
+    pc.gravar('um'); await pc.sync();
+    pc.sinc.naoGravou(JSON.stringify({ schema: 'estudio-3d/v1', sceneName: 'dois', furniture: [{ id: 'm' }] }));
+    assert.equal(await pc.sync(), 'soConta');
+    const reaberto = aparelho(srv);
+    reaberto.loja = pc.loja;
+    for (const [k, v] of pc.loja.m) reaberto.loja.setItem(k, v);
+    const de_novo = criarSincronia({
+      nuvem: criarNuvem({ base: 'https://falso', armazenamento: pc.loja, fetch: (u, o) => srv.worker.fetch(new Request(u, o), { ESTUDIO_KV: srv.kv }) }),
+      armazenamento: pc.loja,
+      aplicar: () => {},
+      travar: (fn) => fn(),
+    });
+    if (editaAoReabrir) pc.gravar('três');
+    await de_novo.sincronizar();
+    if (!editaAoReabrir) assert.equal(pc.nome(), 'dois');
+    else assert.equal(de_novo.estado, 'conflito');
+    const textos = [...srv.kv.dados].filter(([k]) => k.startsWith('a/')).map(([, v]) => Buffer.from(v).toString());
+    assert.ok(textos.some((t) => t.includes('"dois"')), 'a edição da memória continua na conta');
+  }
+});
+
+test('cópia baixada fica como veio: duas voltas não criam cópia nova', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  const cel = aparelho(srv);
+  cel.loja.setItem('estudio3d-custo-m2', '999');
+  for (let i = 1; i <= 3; i++) guardarCopia(pc.loja, `{"sceneName":"c${i}"}`, i);
+  const naConta = async () => (await arquivos(srv)).filter((n) => n.startsWith('copia-')).sort();
+  await pc.sync();
+  const antes = await naConta();
+  for (let v = 0; v < 2; v++) {
+    cel.relogio += 100000; pc.relogio += 100000;
+    await cel.sync(); await pc.sync();
+  }
+  assert.deepEqual(await naConta(), antes);
+  assert.equal(cel.copias().length, 3);
+  assert.equal(pc.copias().length, 3);
+});
+
+test('recarregar limpo sem consultar a conta: a sala editada vira conflito, com as duas guardadas', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  pc.gravar('Apê'); await pc.sync();
+  pc.loja.removeItem(CHAVE_PROJETO); // o botão
+  pc.gravar('Sala Exemplo');
+  assert.equal(await pc.sync(), 'conflito');
+  assert.equal(pc.nome(), 'Sala Exemplo');
+  assert.ok(pc.copias().includes('Apê'));
+  await pc.sinc.escolher('conta');
+  assert.equal(pc.nome(), 'Apê');
+  assert.ok(pc.copias().includes('Sala Exemplo'));
+});
+
+test('envio que falha é tentado cada vez mais espaçado; prazo cresce com o tamanho', async () => {
+  assert.deepEqual([1, 2, 3, 4, 9].map(esperaReenvio), [30000, 60000, 120000, 300000, 300000]);
+  assert.equal(limiteEnvio('x'), 120001);
+  assert.ok(limiteEnvio({ size: 24 * 1024 * 1024 }) > 20 * 60000);
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  pc.gravar('A'); await pc.sync();
+  pc.gravar('B');
+  let tentativas = 0;
+  pc.falha = (m, u) => (m === 'PUT' && u.includes('/ap-') ? (tentativas++, 'rede') : null);
+  const depois = async (ms) => { pc.relogio += ms; await pc.sync(); return tentativas; };
+  assert.equal(await depois(0), 1);
+  assert.equal(await depois(20000), 1);
+  assert.equal(await depois(15000), 2);
+  assert.equal(await depois(35000), 2);
+  assert.equal(await depois(30000), 3);
 });

@@ -3,7 +3,7 @@
 // cada aparelho grava só o PRÓPRIO arquivo (ap-<aparelho>.json) e nenhum sobrescreve o do outro.
 // Cada arquivo leva um vetor de versão { aparelho: n }: é ele que diz quem é mais novo ou se os dois mudaram.
 // As cópias de segurança não mudam depois de criadas: copia-<quando>-<hash>.json; a conta fica com as 10 mais novas.
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, criarNuvem } from './nuvem.js?v=0.16.1';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, criarNuvem, esperaReenvio } from './nuvem.js?v=0.16.1';
 import { AJUSTE, gravarAjustes, guardarCopia, lerAjustes, listarCopias } from './copias.js?v=0.16.1';
 
 export const PROJETO = 'estudio-estado';
@@ -133,6 +133,14 @@ function protegerSombra(armazenamento, agora) {
   const sombra = armazenamento.getItem(CHAVE_SOMBRA);
   const gravado = armazenamento.getItem(CHAVE_PROJETO);
   if (sombra === gravado) return true;
+  // Apagaram o projeto daqui ("Recarregar limpo"): o que vier depois não é continuação dele. Com identidade nova,
+  // o que for feito antes de consultar a conta vira conflito em vez de passar por cima.
+  if (gravado === null) {
+    if (lerProjeto(sombra) && !guardarCopia(armazenamento, sombra, agora)) return false;
+    armazenamento.removeItem(CHAVE_META);
+    armazenamento.removeItem(CHAVE_SOMBRA);
+    return true;
+  }
   if (difere(sombra, gravado) && !guardarCopia(armazenamento, sombra, agora)) return false;
   if (lerProjeto(gravado)) gravarSombra(armazenamento, gravado);
   return true;
@@ -194,6 +202,8 @@ export function criarSincronia({
   let conflito = null; // o outro arquivo, enquanto a pessoa não escolhe
   let memoria = null; // projeto que não coube no aparelho
   let metaSolta = null; // meta que não coube no aparelho
+  let daMemoria = null; // { vv, hash } do que subiu da memória; nunca vai para o meta gravado
+  let falha = { hash: '', vezes: 0, ate: 0 }; // envio que falhou: tenta cada vez mais espaçado
   let fila = Promise.resolve();
   let timer = null;
   let estado = '';
@@ -236,13 +246,34 @@ export function criarSincronia({
   /** Anota no vetor uma mudança feita neste aparelho. Grava antes de qualquer rede (aba fechada no meio). */
   function anotar(meta) {
     const local = lerLocal(meta);
-    if (editado(meta, local)) {
+    const voltouAGravar = daMemoria && !memoria && local.projeto;
+    if (voltouAGravar) meta.vv = juntarVetores(meta.vv, daMemoria.vv);
+    if (voltouAGravar || editado(meta, local)) {
       meta.vv = { ...meta.vv, [meta.aparelho]: (meta.vv[meta.aparelho] || 0) + 1 };
       meta.hash = local.hash;
       meta.em = agora();
     }
+    if (voltouAGravar) daMemoria = null;
     gravarMeta(meta);
     return local;
+  }
+
+  /**
+   * O que não coube no aparelho sobe num arquivo à parte, sem anotar nada no meta: ao reabrir, o disco antigo não
+   * conta como edição e a conta vence.
+   */
+  async function enviarDaMemoria(meta) {
+    const local = lerLocal(meta);
+    if (!local.projeto || vazio(local.projeto) || (!daMemoria && local.hash === meta.hash)) return dizer('semEspaco');
+    if (daMemoria?.hash !== local.hash) {
+      const { projetos } = await nuvem.listar();
+      if (!projetos.some((p) => p.id === PROJETO)) await nuvem.salvarProjeto(PROJETO, { nome: 'Apartamento', tipo: TIPO_PROJETO });
+      const vv = { ...meta.vv, [`${meta.aparelho}~m`]: agora() };
+      const corpo = JSON.stringify({ ...(meta.extras || {}), versao: FORMATO, vv, em: agora(), projeto: local.projeto, ajustes: local.ajustes });
+      await nuvem.subir(PROJETO, `ap-${meta.aparelho}-m.json`, corpo, 'application/json');
+      daMemoria = { vv, hash: local.hash };
+    }
+    return dizer('soConta');
   }
 
   async function arquivosDaConta(remotos) {
@@ -295,7 +326,7 @@ export function criarSincronia({
   async function baixarCopia(nome) {
     let c;
     try { c = JSON.parse(await (await nuvem.baixar(PROJETO, nome)).blob.text()); } catch (e) { if (e?.codigo) throw e; return; }
-    if (typeof c?.texto === 'string') guardarCopia(armazenamento, c.texto, Number(c.quando) || agora());
+    if (typeof c?.texto === 'string') guardarCopia(armazenamento, c.texto, Number(c.quando) || agora(), { comoVeio: true });
   }
 
   /** Soma as cópias dos dois lados. A conta fica com as mais novas; no aparelho nada é apagado. */
@@ -327,7 +358,8 @@ export function criarSincronia({
   async function passo(tentativa = 0) {
     const sessao = nuvem.sessao();
     if (!sessao) { conflito = null; aoConflito(null); return dizer(memoria ? 'semEspaco' : 'local'); }
-    let meta = lerMeta();
+    if (!memoria && !protegerSombra(armazenamento, agora())) return dizer('semEspaco', 'Sem espaço para guardar uma cópia.');
+    const meta = lerMeta();
     // O projeto deste aparelho já é de outra conta: não mistura.
     if (meta.conta && meta.conta !== sessao.hash) return dizer('local', 'O projeto deste aparelho é de outra conta.');
     // Sem identidade gravada e relida, cada busca seria um "aparelho" novo: não envia.
@@ -335,9 +367,9 @@ export function criarSincronia({
       gravarMeta(meta);
       if (metaGravada()?.aparelho !== meta.aparelho) return dizer('semEspaco', 'Sem espaço neste navegador.');
     }
-    if (!memoria && !protegerSombra(armazenamento, agora())) return dizer('semEspaco', 'Sem espaço para guardar uma cópia.');
+    if (memoria) return nuvem.token() ? enviarDaMemoria(meta) : dizer('semEspaco', 'Sessão vencida. Toque para reconectar.');
     let local = anotar(meta);
-    if (!nuvem.token()) return dizer(memoria ? 'semEspaco' : 'local', 'Sessão vencida. Toque para reconectar.');
+    if (!nuvem.token()) return dizer('local', 'Sessão vencida. Toque para reconectar.');
 
     const { projetos } = await nuvem.listar();
     const remoto = projetos.find((p) => p.id === PROJETO);
@@ -351,7 +383,7 @@ export function criarSincronia({
     local = anotar(meta);
     const comConteudo = docs.filter((d) => !vazio(d.projeto));
     // Sem projeto aqui (ou só a sala vazia): a conta devolve o mais novo.
-    if (!memoria && (!local.projeto || vazio(local.projeto)) && comConteudo.length) {
+    if ((!local.projeto || vazio(local.projeto)) && comConteudo.length) {
       const maximos = comConteudo.filter((d) => !comConteudo.some((o) => compararVetores(o.vv, d.vv) === 'maior'));
       await adotar(meta, maximos.sort((a, b) => b.em - a.em)[0]);
       return passo(tentativa + 1);
@@ -372,7 +404,7 @@ export function criarSincronia({
 
     // Sem mudança própria (vetor vazio): a conta vale. Cópia antes se havia algo aqui.
     const adiante = comConteudo.filter((d) => compararVetores(d.vv, meta.vv) === 'maior').sort((a, b) => b.em - a.em)[0];
-    if (adiante && !memoria) {
+    if (adiante) {
       if (lerLocal(meta).hash !== local.hash && tentativa < 3) return passo(tentativa + 1);
       const trocaPlanta = local.projeto && local.projeto.plan?.id !== adiante.projeto.plan?.id;
       if ((!Object.keys(meta.vv).length || trocaPlanta) && local.projeto && !guardarCopia(armazenamento, local.texto, agora())) {
@@ -388,16 +420,23 @@ export function criarSincronia({
     const coberto = docs.some((d) => ['maior', 'igual'].includes(compararVetores(d.vv, meta.vv)));
     let pendente = false; // enviado há pouco, o índice ainda não mostra
     if (temMudanca && !coberto) {
-      if (local.hash === recusado) return dizer(memoria ? 'semEspaco' : 'local', 'Projeto grande demais para a conta.');
+      if (local.hash === recusado) return dizer('local', 'Projeto grande demais para a conta.');
       const chave = `${local.hash}|${estavel(meta.vv)}`;
       if (meta.enviado?.chave === chave && agora() - meta.enviado.em < REENVIO_MS) pendente = true;
-      else {
+      else if (falha.hash === local.hash && agora() < falha.ate) {
+        return dizer('local', 'O envio falhou. Tento de novo daqui a pouco.');
+      } else {
         try {
           await enviar(meta, local);
         } catch (e) {
           if (String(e?.message).includes('413')) recusado = local.hash;
+          else if (e?.codigo !== 'auth') {
+            const vezes = falha.hash === local.hash ? falha.vezes + 1 : 1;
+            falha = { hash: local.hash, vezes, ate: agora() + esperaReenvio(vezes) };
+          }
           throw e;
         }
+        falha = { hash: '', vezes: 0, ate: 0 };
         meta.enviado = { chave, em: agora() };
         gravarMeta(meta);
       }
@@ -408,7 +447,7 @@ export function criarSincronia({
     aoConflito(outro ? { aqui: meta.em, conta: outro.em } : null);
     if (outro) return dizer('conflito');
     // Se nem a anotação coube, o aparelho não está gravando: não diz "salvo".
-    if (memoria || metaSolta) return dizer(temMudanca && !pendente && memoria ? 'soConta' : 'semEspaco');
+    if (metaSolta) return dizer('semEspaco');
     if (pendente) return dizer('enviando');
     // Só diz "salvo" do que está mesmo na conta.
     if (!temMudanca && !comConteudo.length) return dizer('local', 'Nada mudado ainda.');

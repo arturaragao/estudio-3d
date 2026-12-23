@@ -20,7 +20,7 @@ import { planParaVista } from './scenarios.js?v=0.16.1';
 import { criarPainelCenarios } from './cenarios-ui.js?v=0.16.1';
 import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.16.1';
 import { planta2dSVG } from './planta2d.js?v=0.16.1';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.16.1';
+import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.16.1';
 import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.16.1';
 import { TIPO_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.16.1';
 import { criarEditorSitio } from './site-editor.js?v=0.16.1';
@@ -2107,6 +2107,7 @@ function agendarSubida(arquivos) {
   subidaTimer = setTimeout(subirPendentes, ESPERA_SUBIDA_MS);
 }
 
+let falhasSubida = 0;
 async function subirPendentes() {
   if (!subidaPendente.size || !nuvem.sessao()) return;
   if (!nuvem.token()) {
@@ -2131,13 +2132,14 @@ async function subirPendentes() {
       siteFiles.nuvem = { projeto: id, shas };
       await siteDbPut(siteFiles).catch((err) => registrarErro('pacote do sítio', err));
     }
+    falhasSubida = 0;
     nuvemVoltou();
     setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
     nuvemProjetos = (await nuvem.listar()).projetos.filter((p) => p.tipo !== TIPO_PROJETO);
   } catch (err) {
     for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
     clearTimeout(subidaTimer);
-    subidaTimer = setTimeout(subirPendentes, 30000); // falhou: tenta de novo sozinho
+    subidaTimer = setTimeout(subirPendentes, esperaReenvio(++falhasSubida)); // falhou: tenta de novo, cada vez mais espaçado
     avisoNuvem(err, 'nuvem: salvar');
   } finally {
     nuvemOcupada = false;

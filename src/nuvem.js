@@ -186,6 +186,11 @@ async function tokenGoogle({ prompt, hint }) {
   });
 }
 
+/** Espera antes de tentar de novo um envio que falhou `falhas` vezes: 30 s, 1, 2 e 5 min. */
+export const esperaReenvio = (falhas) => [30000, 60000, 120000, 300000][Math.min(Math.max(falhas, 1), 4) - 1];
+/** Prazo de uma gravação conforme o tamanho (conta internet a partir de 20 KB/s), para não abortar envio lento. */
+export const limiteEnvio = (corpo) => 120000 + Math.ceil((corpo?.size ?? corpo?.length ?? 0) / 20);
+
 // ---------- Fila de gravação ----------
 // O servidor reescreve um índice único a cada gravação: neste aparelho, Sítio e apartamento gravam um de cada vez.
 
@@ -285,7 +290,7 @@ export function criarNuvem({
     for (let tentativa = 0; ; tentativa++) {
       try {
         // gravação presa não pode segurar a fila para sempre
-        const signal = metodo === 'GET' ? undefined : globalThis.AbortSignal?.timeout?.(120000);
+        const signal = metodo === 'GET' ? undefined : globalThis.AbortSignal?.timeout?.(limiteEnvio(corpo));
         r = await f(montarUrl(base, ...caminho), { method: metodo, headers, body: corpo, signal });
       } catch {
         throw new ErroNuvem('rede', 'Nuvem indisponível agora');

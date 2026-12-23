@@ -43,9 +43,10 @@ export function listarCopias(armazem) {
 }
 
 /** Guarda e confere a leitura. Devolve a chave (a existente, se já houver cópia igual) ou null se não deu para gravar. */
-export function guardarCopia(armazem, texto, agora = Date.now()) {
+export function guardarCopia(armazem, texto, agora = Date.now(), { comoVeio = false } = {}) {
   try {
-    texto = comAjustes(armazem, texto);
+    // cópia baixada da conta fica como veio: com os ajustes daqui ela viraria outra e subiria de novo
+    if (!comoVeio) texto = comAjustes(armazem, texto);
     const igual = listarCopias(armazem).find((c) => semHora(armazem.getItem(c.chave)) === semHora(texto));
     if (igual) return igual.chave;
     let n = agora;
