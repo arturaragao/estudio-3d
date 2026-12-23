@@ -6,7 +6,7 @@
  * sobre a linha de uma parede; valem para todos os cômodos que dividem aquela parede.
  */
 
-import { surfaceFields } from './surfaces.js?v=0.18.1';
+import { surfaceFields } from './surfaces.js?v=0.20.0';
 
 export const PLAN_SCHEMA = 'estudio-3d/planta-v1';
 export const OPENING_KINDS = ['porta', 'janela', 'vao', 'porta-vidro'];
@@ -176,7 +176,7 @@ export function wallPieces(plan, room, side) {
   for (const g of gaps) {
     const op = g.opening;
     if (abertos.some((v) => (g.start + g.end) / 2 > v.start && (g.start + g.end) / 2 < v.end)) continue;
-    const sill = op.kind === 'janela' ? num(op.sill, 1.0) : 0;
+    const sill = op.kind === 'janela' ? num(op.sill, 1.0) : op.kind === 'vao' ? num(op.sill, 0) : 0; // vão pode ter peitoril
     const top = Math.min(H, sill + num(op.height, op.kind === 'janela' ? 1.2 : 2.1));
     // Com teto de telhado a janela pode ficar acima do pé-direito: o peitoril para em H.
     if (sill > 0.01) pieces.push({ start: g.start, end: g.end, y0: 0, y1: r3(room.teto === 'telhado' ? Math.min(sill, H) : sill) });
@@ -304,7 +304,7 @@ export function cleanRoom(r, i, ids = new Set()) {
  */
 export function walkStart(rooms, spawn = null) {
   const dentro = (r) => spawn && spawn.x > r.x + 0.1 && spawn.x < r.x + r.w - 0.1 && spawn.z > r.z + 0.1 && spawn.z < r.z + r.d - 0.1;
-  if (rooms.some(dentro)) return { eye: { x: spawn.x, z: spawn.z }, look: { x: spawn.x, z: r3(spawn.z - 1.3) } };
+  if (rooms.some(dentro)) return { eye: { x: spawn.x, z: spawn.z }, look: spawn.olhar || { x: spawn.x, z: r3(spawn.z - 1.3) } };
   const cobertos = rooms.filter((r) => !r.externo && !r.escada);
   const maior = (cobertos.length ? cobertos : rooms).reduce((a, r) => (!a || r.w * r.d > a.w * a.d ? r : a), null);
   if (!maior) return null;
@@ -361,7 +361,7 @@ export function sanitizePlan(raw) {
     height: Math.min(4, Math.max(2.2, num(raw.height, 2.6))),
     laje: r3(Math.min(0.4, Math.max(0.06, num(raw.laje, 0.12)))),
     wallT: Math.min(0.3, Math.max(0.06, num(raw.wallT, 0.14))),
-    spawn: raw.spawn && typeof raw.spawn === 'object' ? { x: num(raw.spawn.x), z: num(raw.spawn.z) } : null,
+    spawn: raw.spawn && typeof raw.spawn === 'object' ? { x: num(raw.spawn.x), z: num(raw.spawn.z), ...(raw.spawn.olhar ? { olhar: { x: num(raw.spawn.olhar.x), z: num(raw.spawn.olhar.z) } } : {}) } : null,
     rooms: rooms.slice(0, 40).map((r, i) => cleanRoom(r, i, ids)),
     openings: (Array.isArray(raw.openings) ? raw.openings : []).slice(0, 120)
       .filter((o) => OPENING_KINDS.includes(o.kind))
@@ -377,6 +377,8 @@ export function sanitizePlan(raw) {
         into: o.into ? String(o.into).slice(0, 40) : null,
         ...(o.fechada ? { fechada: true } : {}),
         ...(['start', 'end'].includes(o.aberta) ? { aberta: o.aberta } : {}), // porta de vidro: lado que fica livre
+        ...(/^#[0-9a-f]{6}$/i.test(o.cor || '') ? { cor: o.cor } : {}), // cor da moldura ou da folha
+        ...(Array.isArray(o.grade) ? { grade: [0, 1].map((i) => Math.min(8, Math.max(1, Math.round(num(o.grade[i], 1))))) } : {}), // vidro em quadrinhos [colunas, linhas]
         ...andarSe(o),
       })),
     lights: (Array.isArray(raw.lights) ? raw.lights : []).slice(0, 30)

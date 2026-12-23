@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.18.1';
+import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.20.0';
 
 const textureCache = new Map();
 
@@ -202,13 +202,55 @@ export function getSlatTexture(baseHex, repeatX = 1, repeatY = 1) {
   }, repeatX, repeatY);
 }
 
+/** Tábuas horizontais (8 por quadro) com a sombra da emenda. */
+const getLambriTexture = (base, repeatX, repeatY) => createCanvasTexture(`lambri-${base}`, (g, w, h) => {
+  const n = 8, lh = h / n;
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.05)' : i % 3 === 1 ? 'rgba(60,35,10,0.04)' : 'rgba(0,0,0,0)';
+    g.fillRect(0, i * lh, w, lh);
+    g.fillStyle = 'rgba(50,30,12,0.3)'; g.fillRect(0, i * lh, w, 2);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, i * lh + 2, w, 1.5);
+  }
+}, repeatX, repeatY);
+
+/** Cerâmica assentada a 45 graus: linhas nas duas diagonais, emendando nas bordas. */
+const getDiagonalTexture = (base, repeatX, repeatY) => createCanvasTexture(`diagonal-${base}`, (g, w) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 500; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.1)' : 'rgba(90,70,40,0.04)'; g.fillRect((i * 73) % w, (i * 137) % w, 2, 2); }
+  g.strokeStyle = 'rgba(120,108,90,0.34)'; g.lineWidth = 2; g.beginPath();
+  for (const k of [0, w, 2 * w]) { g.moveTo(k, 0); g.lineTo(k - w, w); g.moveTo(k - w, 0); g.lineTo(k, w); }
+  g.stroke();
+}, repeatX, repeatY);
+
+/** Pedra assentada em fiadas irregulares. */
+const getStoneTexture = (base, repeatX, repeatY) => createCanvasTexture(`pedra-${base}`, (g, w, h) => {
+  g.fillStyle = '#bdb8ad'; g.fillRect(0, 0, w, h);
+  const cor = new THREE.Color(base), fiada = h / 4;
+  for (let i = 0; i < 4; i++) {
+    for (let x = -(i % 3) * 23, k = i * 3; x < w; k++) {
+      const lw = 42 + ((k * 37) % 46), t = 0.82 + ((k * 53) % 40) / 100;
+      g.fillStyle = `#${cor.clone().multiplyScalar(t).getHexString()}`;
+      for (const dx of [0, w]) { g.beginPath(); g.roundRect(x + 3 + dx, i * fiada + 3, lw - 5, fiada - 5, 9); g.fill(); }
+      x += lw;
+    }
+  }
+}, repeatX, repeatY);
+
 /** Acabamento de uma face ou piso ({ m, c }). A textura repete em metros: a UV da malha precisa estar em metros. */
 export function createSurfaceMaterial({ m, c }) {
   const [u, v] = (surfaceMaterial(m) || SURFACE_MATERIALS[0]).tile;
-  const texturas = { madeira: getWoodTexture, porcelanato: getTileTexture, azulejo: getAzulejoParede, tijolo: getBrickTexture, ripado: getSlatTexture, cimento: getConcreteTexture };
+  const texturas = { madeira: getWoodTexture, porcelanato: getTileTexture, azulejo: getAzulejoParede, tijolo: getBrickTexture, ripado: getSlatTexture, cimento: getConcreteTexture, lambri: getLambriTexture, diagonal: getDiagonalTexture, pedra: getStoneTexture };
   if (!texturas[m]) return new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.9 });
-  const roughness = { porcelanato: 0.35, azulejo: 0.4, madeira: 0.55, ripado: 0.6 }[m] ?? 0.85;
-  return new THREE.MeshStandardMaterial({ map: texturas[m](c, 1 / u, 1 / v), roughness, metalness: 0.03 });
+  const roughness = { porcelanato: 0.35, diagonal: 0.35, azulejo: 0.4, madeira: 0.55, ripado: 0.6, lambri: 0.6 }[m] ?? 0.85;
+  const mat = new THREE.MeshStandardMaterial({ map: texturas[m](c, 1 / u, 1 / v), roughness, metalness: 0.03 });
+  if (m === 'lambri') { // parede e forro: mesma claridade rebatida da pintura, sem apagar as emendas
+    mat.emissive.set(0xffffff);
+    mat.emissiveMap = mat.map;
+    mat.emissiveIntensity = 0;
+    mat.userData.parede = true;
+  }
+  return mat;
 }
 
 export function createFloorMaterial(finish) {

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.18.1';
-import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.18.1';
-import { arestasDaUniao } from './arestas.js?v=0.18.1';
-import { fundir, linhas, recuarFaces } from './malhas.js?v=0.18.1';
-import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, degrausDe, wallPieces } from './floorplan.js?v=0.18.1';
-import { criarCasca } from './casca.js?v=0.18.1';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.20.0';
+import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.20.0';
+import { arestasDaUniao } from './arestas.js?v=0.20.0';
+import { fundir, linhas, recuarFaces } from './malhas.js?v=0.20.0';
+import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, degrausDe, wallPieces } from './floorplan.js?v=0.20.0';
+import { criarCasca } from './casca.js?v=0.20.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -41,6 +41,8 @@ export function buildPlan(plan, { contorno = true } = {}) {
   });
   const doorMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('#9c5f3b', 1, 2), roughness: 0.5 });
   const frameMat = new THREE.MeshStandardMaterial({ color: plan.esquadria || 0xf0f0ec, roughness: 0.6 });
+  const pintadas = new Map();
+  const pintado = (cor) => { if (!pintadas.has(cor)) pintadas.set(cor, new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55 })); return pintadas.get(cor); };
   const casca = criarCasca({ ...plan, rooms: plan.rooms.filter((r) => r.status !== 'remover') }, { contorno, baixa: BAIXA });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 });
   metalMat.userData.reflexo = 0.9;
@@ -193,11 +195,14 @@ export function buildPlan(plan, { contorno = true } = {}) {
           return edge.axis === 'x' ? muda([s1 - s0, y1 - y0, t1 - t0, s, (y0 + y1) / 2, t, mat]) : muda([t1 - t0, y1 - y0, s1 - s0, t, (y0 + y1) / 2, s, mat]);
         };
         const vidro = (s0, s1, y0, y1, t) => { const v = barra(s0, s1, y0, y1, t - 0.003, t + 0.003, glassMat); v.userData.linha = 0; };
-        /** Folha com moldura de alumínio branco e vidro. */
-        const folha = (s0, s1, y0, y1, t, travessa = null) => {
-          const e = 0.045, m = 0.017;
-          for (const [a, b] of [[s0, s0 + e], [s1 - e, s1]]) barra(a, b, y0, y1, t - m, t + m, frameMat);
-          for (const y of [y0, y1 - e, ...(travessa ? [travessa] : [])]) barra(s0 + e, s1 - e, y, y + e, t - m, t + m, frameMat);
+        /** Folha com moldura (alumínio branco ou a cor da abertura) e vidro; `grade` [colunas, linhas] divide o vidro. */
+        const folha = (s0, s1, y0, y1, t, travessa = null, mat = frameMat, grade = null) => {
+          const e = 0.045, m = 0.017, q = 0.011;
+          for (const [a, b] of [[s0, s0 + e], [s1 - e, s1]]) barra(a, b, y0, y1, t - m, t + m, mat);
+          for (const y of [y0, y1 - e, ...(travessa && !grade ? [travessa] : [])]) barra(s0 + e, s1 - e, y, y + e, t - m, t + m, mat);
+          const [cols, linhas] = grade || [1, 1];
+          for (let i = 1; i < cols; i++) { const a = s0 + e + ((s1 - s0 - 2 * e) * i) / cols; barra(a - q, a + q, y0 + e, y1 - e, t - 0.009, t + 0.009, mat); }
+          for (let j = 1; j < linhas; j++) { const y = y0 + e + ((y1 - y0 - 2 * e) * j) / linhas; barra(s0 + e, s1 - e, y - q, y + q, t - 0.009, t + 0.009, mat); }
           vidro(s0 + e, s1 - e, y0 + e, y1 - e, t);
         };
 
@@ -207,23 +212,25 @@ export function buildPlan(plan, { contorno = true } = {}) {
           const pos = place(g.start, g.end);
           const isOwner = side === 'n' || side === 'w'; // evita duplicar folha/vidro na parede dividida
           const drawsDoor = op.into ? op.into === room.id : isOwner || isExterior(fp, room, side);
+          const moldura = op.cor ? pintado(op.cor) : frameMat;
           if (op.kind === 'janela') {
-            box(detalhes, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, plan.esquadria ? frameMat : trimMat, { castShadow: false });
+            box(detalhes, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, op.cor ? moldura : plan.esquadria ? frameMat : trimMat, { castShadow: false });
             if (isOwner || isExterior(fp, room, side)) {
               const y0 = op.sill + 0.015, y1 = op.sill + op.height, meio = (g.start + g.end) / 2;
-              if (op.width < 0.8) folha(g.start, g.end, y0, y1, 0);
-              else { folha(g.start, meio + 0.025, y0, y1, 0.018); folha(meio - 0.025, g.end, y0, y1, -0.018); }
+              if (op.width < 0.8) folha(g.start, g.end, y0, y1, 0, null, moldura, op.grade);
+              else if (!op.grade || op.width < 2) { folha(g.start, meio + 0.025, y0, y1, 0.018, null, moldura, op.grade); folha(meio - 0.025, g.end, y0, y1, -0.018, null, moldura, op.grade); }
+              else { const n = Math.ceil(op.width / 0.9), l = (g.end - g.start) / n; for (let i = 0; i < n; i++) folha(g.start + i * l, g.start + (i + 1) * l, y0, y1, 0, null, moldura, op.grade); }
             }
           } else if (op.kind === 'porta-vidro' && (isOwner || isExterior(fp, room, side))) {
             // Duas folhas de correr; `aberta` deixa as duas de um lado e o vão livre do outro.
             const meio = (g.start + g.end) / 2, h = op.height;
-            for (const [a, b] of [[g.start, g.start + 0.04], [g.end - 0.04, g.end]]) barra(a, b, 0, h, -half, half, frameMat);
-            barra(g.start + 0.04, g.end - 0.04, h - 0.045, h, -half, half, frameMat);
+            for (const [a, b] of [[g.start, g.start + 0.04], [g.end - 0.04, g.end]]) barra(a, b, 0, h, -half, half, moldura);
+            barra(g.start + 0.04, g.end - 0.04, h - 0.045, h, -half, half, moldura);
             barra(g.start, g.end, 0, 0.018, -half, half, metalMat);
             const lados = op.aberta === 'start' ? [[meio, g.end - 0.04], [meio - 0.09, g.end - 0.13]] : op.aberta === 'end' ? [[g.start + 0.04, meio], [g.start + 0.13, meio + 0.09]] : [[g.start + 0.04, meio + 0.03], [meio - 0.03, g.end - 0.04]];
-            lados.forEach(([a, b], k) => folha(a, b, 0.02, h - 0.045, k ? 0.025 : -0.025, h * 0.48));
+            lados.forEach(([a, b], k) => folha(a, b, 0.02, h - 0.045, k ? 0.025 : -0.025, h * 0.48, moldura, op.grade));
           } else if (op.kind === 'porta' && drawsDoor) {
-            addDoor(group, detalhes, barra, edge, g, op, plan.esquadria && daParaFora(fp, edge, op) ? frameMat : doorMat);
+            addDoor(group, detalhes, barra, edge, g, op, vidro, plan.esquadria && daParaFora(fp, edge, op) ? frameMat : null);
           }
         }
 
@@ -280,7 +287,9 @@ export function buildPlan(plan, { contorno = true } = {}) {
       const madeira = ['balcao', 'aereo', 'torre', 'painel'].includes(f.kind);
       const mat = f.kind === 'azulejo'
         ? new THREE.MeshStandardMaterial({ map: getAzulejoTexture(), roughness: 0.4 })
-        : madeira
+        : f.kind === 'pedra'
+          ? createSurfaceMaterial({ m: 'pedra', c: f.color })
+          : madeira
           ? new THREE.MeshStandardMaterial({ map: getWoodTexture(f.color, 1, 2), roughness: 0.55 })
           : new THREE.MeshStandardMaterial({ color: new THREE.Color(f.color), roughness: f.kind === 'tampo' ? 0.35 : obra ? 0.9 : 0.6 });
       if (obra) { mat.emissive.copy(mat.color); mat.emissiveIntensity = 0; mat.userData.parede = true; }
@@ -291,6 +300,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
         const m = por(soltas, f.h, { structural: true, castShadow: f.kind !== 'azulejo', raio: f.kind === 'azulejo' ? 0 : f.kind === 'tampo' ? 0.004 : 0.01 });
         m.userData.linha = f.kind === 'azulejo' ? 0 : 40;
         if (f.kind === 'azulejo') uvEmMetros(m, [1 / 0.45, 1 / 0.3]);
+        if (f.kind === 'pedra') uvEmMetros(m); // a textura já repete por metro
         continue;
       }
       const peca = { alta: new THREE.Group(), corte: new THREE.Group(), caixas: { alta: [], corte: [] } };
@@ -341,13 +351,23 @@ export function buildPlan(plan, { contorno = true } = {}) {
   }
   contornar();
 
-  function addDoor(group, detalhes, barra, edge, g, op, batente) {
+  function addDoor(group, detalhes, barra, edge, g, op, vidro, esquadria) {
     const h = op.height, e = 0.035;
+    const mat = op.cor ? pintado(op.cor) : doorMat;
+    const batente = op.cor ? mat : esquadria || mat; // porta para fora segue a cor das esquadrias
     for (const [a, b] of [[g.start, g.start + e], [g.end - e, g.end]]) barra(a, b, 0, h, -half - 0.01, half + 0.01, batente);
     barra(g.start + e, g.end - e, h - e, h, -half - 0.01, half + 0.01, batente);
     const macaneta = (s) => { barra(s - 0.05, s + 0.05, 1.02, 1.04, half + 0.035, half + 0.055, metalMat); };
     if (op.fechada) {
-      barra(g.start + e, g.end - e, 0.005, h - e, half - 0.035, half, doorMat);
+      if (!op.grade) barra(g.start + e, g.end - e, 0.005, h - e, half - 0.035, half, mat);
+      else { // porta envidraçada: montantes, travessas, pinázios e vidro
+        const [cols, linhas] = op.grade, a = g.start + e, b = g.end - e, y0 = 0.22, y1 = h - e - 0.1, t0 = half - 0.035, q = 0.012;
+        barra(a, a + 0.09, 0.005, h - e, t0, half, mat); barra(b - 0.09, b, 0.005, h - e, t0, half, mat);
+        barra(a + 0.09, b - 0.09, 0.005, y0, t0, half, mat); barra(a + 0.09, b - 0.09, y1, h - e, t0, half, mat);
+        for (let i = 1; i < cols; i++) { const s = a + 0.09 + ((b - a - 0.18) * i) / cols; barra(s - q, s + q, y0, y1, t0, half, mat); }
+        for (let j = 1; j < linhas; j++) { const y = y0 + ((y1 - y0) * j) / linhas; barra(a + 0.09, b - 0.09, y - q, y + q, t0, half, mat); }
+        vidro(a + 0.09, b - 0.09, y0, y1, half - 0.018);
+      }
       macaneta(op.hinge === 'end' ? g.start + 0.12 : g.end - 0.12);
       return;
     }
@@ -358,7 +378,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
     const dir = op.hinge === 'end' ? -1 : 1;
     const n = edge.normal;
     const s = op.hinge === 'end' ? g.end - 0.02 : g.start + 0.02;
-    barra(s - 0.02, s + 0.02, 0.005, h - e, 0, leafLen, doorMat);
+    barra(s - 0.02, s + 0.02, 0.005, h - e, 0, leafLen, mat);
     const pts = [];
     for (let i = 0; i <= 16; i++) {
       const a = (i / 16) * (Math.PI / 2);

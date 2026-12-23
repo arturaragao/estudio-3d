@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { criarCasaPendente } from '../src/casa-conta.js';
 import { sanitizePlan } from '../src/floorplan.js';
 import { CHAVE_PROJETO, criarGuarda } from '../src/sincronia.js';
 import { arquivosDoSitio, arquivosMudados, ehVersao, nomeVersao } from '../src/nuvem.js';
@@ -18,6 +19,8 @@ const trecho = (de, ate) => {
 const funcao = (nome) => trecho(`function ${nome}(`, '\n}\n');
 
 const codigo = [
+  trecho('// [pendências da casa]', '// [/pendências da casa]'),
+  `async function iniciar(saved) {\n${trecho('    await pendentesProntas;\n    for (const [arquivo, pendente]', 'await applySiteFiles(saved, { save: false });\n')}    mostrarConflitoCasa();\n}`,
   trecho('// [casa do sítio]', '// [/casa do sítio]'),
   ...['abrirPlantaObjeto', 'saveToLocal', 'pushHistorySnapshot', 'restaurar', 'performUndo', 'agendarSubida'].map(funcao),
   `async ${funcao('abrirProjetoNuvem')}`,
@@ -31,7 +34,7 @@ const APARTAMENTO = JSON.stringify({ sceneName: 'Apartamento', plan: { id: 'apto
 const HOJE = planta('sitio-casa', 'Casa de hoje');
 const VA = planta('sitio-a', 'A · sótão');
 const VB = planta('sitio-casa', 'B · outra'); // mesmo id da casa de hoje de propósito
-const sha = (t) => createHash('sha1').update(t).digest('hex');
+const sha = (t) => createHash('sha256').update(t).digest('hex');
 const nome = (texto) => JSON.parse(texto).name;
 
 /** A conta falsa, a mesma para todos os aparelhos. */
@@ -43,27 +46,31 @@ function criarConta(inicial = { 'terreno.json': '{}', 'casa.json': HOJE, 'versao
 }
 
 /** Um aparelho: localStorage e IndexedDB próprios, já com o sítio da conta (`semConta`: pacote aberto do aparelho). */
-function aparelho(conta, { disco = null, pacote = null, semConta = false } = {}) {
+function aparelho(conta, { disco = null, banco = new Map(), semConta = false } = {}) {
   const armazem = disco || new Map([[CHAVE_PROJETO, APARTAMENTO]]);
   const localStorage = { getItem: (k) => armazem.get(k) ?? null, setItem: (k, v) => armazem.set(k, String(v)), removeItem: (k) => armazem.delete(k) };
-  const banco = { pacote };
+  const pacote = banco.get('pacote');
   const erros = [];
-  const rede = { aoBaixar: null };
-  const tela = () => ({ hidden: false, dataset: {}, replaceChildren() {}, click() {}, addEventListener() {}, setAttribute() {} });
+  const rede = { aoBaixar: null, fora: false };
+  const ligada = () => { if (rede.fora) throw new TypeError('sem internet'); };
+  const tela = () => ({ hidden: false, dataset: {}, style: {}, replaceChildren() {}, click() {}, addEventListener() {}, setAttribute() {}, append() {}, appendChild() {}, remove() {} });
   const nuvem = {
     sessao: () => ({}),
     token: () => 't',
     lembrarProjeto() {},
     salvarProjeto: async () => {},
-    listar: async () => { return { projetos: [conta.projeto()] }; },
-    baixar: async (_p, n) => { rede.aoBaixar?.(n); return { blob: new Blob([conta.arquivos.get(n)]) }; },
-    subir: async (_p, n, corpo) => { conta.arquivos.set(n, corpo); conta.envios.push(n); return { sha: sha(corpo) }; },
+    listar: async () => { ligada(); return { projetos: [conta.projeto()] }; },
+    baixar: async (_p, n) => { ligada(); rede.aoBaixar?.(n); return { blob: new Blob([conta.arquivos.get(n)]) }; },
+    subir: async (_p, n, corpo) => { ligada(); conta.arquivos.set(n, corpo); conta.envios.push(n); return { sha: sha(corpo) }; },
   };
   const env = {
     localStorage, CHAVE_PROJETO, sanitizePlan, ehVersao, nomeVersao, arquivosDoSitio, arquivosMudados, nuvem,
     guarda: criarGuarda(localStorage),
-    siteDbPut: async (v) => { banco.pacote = structuredClone(v); },
-    document: { getElementById: tela, querySelector: () => tela(), createElement: tela },
+    criarCasaPendente,
+    siteDbPut: async (v, k = 'pacote') => { if (v) banco.set(k, structuredClone(v)); else banco.delete(k); },
+    siteDbGet: async (k = 'pacote') => structuredClone(banco.get(k) ?? null),
+    siteDbChaves: async () => [...banco.keys()],
+    document: { getElementById: tela, querySelector: () => tela(), createElement: tela, body: tela() },
     window: {},
     setTimeout: (fn, ms) => { if (ms === 1000) fn(); return 0; }, // só a gravação no aparelho; a subida o teste chama
     clearTimeout: () => {},
@@ -82,7 +89,7 @@ function aparelho(conta, { disco = null, pacote = null, semConta = false } = {})
     let currentPlan = JSON.parse(localStorage.getItem(CHAVE_PROJETO)).plan, envMode = 'house', semGravar = false, selectedRoomId = null;
     let siteFiles = inicio;
     let sitePack = {}, sitePlanId = 'sitio-casa', plantaSitioSuja = false, plantaSitioUltimo = null, nuvemProjeto = 'sitio', nuvemProjetos = [];
-    let casaId = null, antesDaCasa = null, casaArquivo = 'casa.json', isRestoringHistory = false, sceneName = '';
+    let casaId = null, antesDaCasa = null, casaArquivo = 'casa.json', cartaoCasa = null, isRestoringHistory = false, sceneName = '';
     let subidaTimer = null, nuvemOcupada = false, falhasSubida = 0;
     const undoStack = [], redoStack = [], scanFalhou = new Set(), subidaPendente = new Map(), painelSitioArgs = [];
     const semHora = (s) => s, sceneTitleEl = {}, NOME_CAMADAS = 'camadas.json', ESPERA_SUBIDA_MS = 3000;
@@ -99,7 +106,9 @@ function aparelho(conta, { disco = null, pacote = null, semConta = false } = {})
     const ehProjeto = () => true, avisoNuvem = () => {}, esperaReenvio = () => 0, renderNuvemLista = () => {}, atualizarScan = () => {};
     ${codigo}
     return {
-      entrarNaCasa, sairDaCasa, performUndo, aplicarDaConta, subir: subirPendentes,
+      entrarNaCasa, sairDaCasa, performUndo, aplicarDaConta, subir: subirPendentes, escolherCasa,
+      iniciar: () => iniciar(siteFiles),
+      pendencia: (n) => pendentesCasa.get(n)?.atual() ?? null,
       sincronizar: () => abrirProjetoNuvem(env.projeto()),
       editar(n) { currentPlan = { ...currentPlan, name: n }; saveToLocal(); },
       get plano() { return currentPlan; },
@@ -108,7 +117,7 @@ function aparelho(conta, { disco = null, pacote = null, semConta = false } = {})
     };
   `);
   const a = fazer({ ...env, projeto: conta.projeto }, inicio);
-  return { app: a, disco: armazem, banco, erros, rede, recarregar: () => aparelho(conta, { disco: armazem, pacote: banco.pacote }) };
+  return { app: a, disco: armazem, banco, erros, rede, recarregar: () => aparelho(conta, { disco: armazem, banco }) };
 }
 const apartamento = (t) => assert.equal(t.disco.get(CHAVE_PROJETO), APARTAMENTO, 'o projeto do apartamento não muda');
 const versao = (t, n) => nome(t.app.arquivos.versoes[n]);
@@ -176,14 +185,43 @@ test('pacote aberto do aparelho com versões: entrar na conta mantém e sobe o q
   const conta = criarConta({ 'terreno.json': '{}', 'casa.json': HOJE, 'versao-b.json': planta('sitio-casa', 'B da conta') });
   const t = aparelho(conta, { semConta: true });
   await t.app.sincronizar();
-  // A versão que só existe aqui sobe; a que existe nos dois fica com a da conta.
+  // A versão que só existe aqui sobe; a que existe nos dois e é diferente espera a escolha.
   assert.equal(versao(t, 'versao-a.json'), 'A · sótão');
-  assert.equal(versao(t, 'versao-b.json'), 'B da conta');
+  assert.equal(versao(t, 'versao-b.json'), 'B · outra');
+  assert.equal(nome(t.app.pendencia('versao-b.json').outra.texto), 'B da conta');
   assert.deepEqual(t.app.fila, ['versao-a.json']);
-  assert.deepEqual(Object.keys(t.banco.pacote.versoes).sort(), ['versao-a.json', 'versao-b.json']);
+  assert.deepEqual(Object.keys(t.banco.get('pacote').versoes).sort(), ['versao-a.json', 'versao-b.json']);
   await t.app.subir();
   assert.equal(conta.arquivos.get('versao-a.json'), VA);
-  assert.equal(nome(conta.arquivos.get('versao-b.json')), 'B da conta');
+  assert.equal(nome(conta.arquivos.get('versao-b.json')), 'B da conta', 'nada sobe por cima sem a pessoa escolher');
+});
+
+for (const [qual, fica, guardada] of [['aqui', 'Editada sem conta', 'Da conta'], ['conta', 'Da conta', 'Editada sem conta']]) {
+  test(`versão editada antes de entrar na conta e diferente da conta, ficando com a de ${qual}`, async () => {
+    const conta = criarConta({ 'terreno.json': '{}', 'casa.json': HOJE, 'versao-a.json': planta('sitio-a', 'Da conta') });
+    const antes = aparelho(conta, { semConta: true });
+    antes.app.entrarNaCasa('plan', 'versao-a.json');
+    antes.app.editar('Editada sem conta');
+    const t = antes.recarregar();
+    await t.app.sincronizar();
+    await t.app.subir();
+    assert.equal(versao(t, 'versao-a.json'), 'Editada sem conta');
+    assert.equal(nome(conta.arquivos.get('versao-a.json')), 'Da conta');
+    await t.app.escolherCasa(qual, 'versao-a.json');
+    await t.app.subir();
+    assert.equal(nome(conta.arquivos.get('versao-a.json')), fica);
+    assert.equal(versao(t, 'versao-a.json'), fica);
+    assert.deepEqual(t.banco.get('casa-copias:versao-a.json').itens.map((c) => nome(c.texto)), [guardada]);
+  });
+}
+
+test('versão igual nos dois lados ao entrar na conta não pergunta nem sobe', async () => {
+  const conta = criarConta();
+  const t = aparelho(conta, { semConta: true });
+  await t.app.sincronizar();
+  assert.equal(t.app.pendencia('versao-a.json'), null);
+  assert.equal(t.app.pendencia('versao-b.json'), null);
+  assert.deepEqual(t.app.fila, []);
 });
 
 test('edição em "Hoje" durante o download de uma versão não volta ao texto velho', async () => {
@@ -238,6 +276,91 @@ test('conta: cada versão baixa só a sua; a que ainda vai subir daqui não é t
   assert.equal(nome(t.app.arquivos.planta), 'Casa de hoje');
   assert.equal(t.app.plano.name, 'A da conta', 'a versão aberta troca para a mais nova');
   apartamento(t);
+});
+
+const outros = (conta, ...menos) => assert.deepEqual(
+  Object.fromEntries([...conta.arquivos].filter(([n]) => !menos.includes(n))),
+  Object.fromEntries(Object.entries({ 'terreno.json': '{}', 'casa.json': HOJE, 'versao-a.json': VA, 'versao-b.json': VB }).filter(([n]) => !menos.includes(n))),
+  'os outros arquivos da conta não mudam');
+
+for (const [qual, fica, guardada] of [['aqui', 'B no celular', 'A no PC'], ['conta', 'A no PC', 'B no celular']]) {
+  test(`conflito em versão entre dois aparelhos, ficando com a de ${qual}`, async () => {
+    const conta = criarConta();
+    const pc = aparelho(conta), celular = aparelho(conta);
+    pc.app.entrarNaCasa('plan', 'versao-a.json');
+    pc.app.editar('A no PC');
+    await pc.app.subir();
+
+    celular.app.entrarNaCasa('plan', 'versao-a.json'); // ainda não viu a do PC
+    celular.app.editar('B no celular');
+    await celular.app.subir();
+    assert.equal(nome(conta.arquivos.get('versao-a.json')), 'A no PC', 'não passa por cima do outro');
+    assert.equal(nome(celular.app.pendencia('versao-a.json').outra.texto), 'A no PC');
+    assert.equal(versao(celular, 'versao-a.json'), 'B no celular');
+    assert.equal(celular.app.pendencia('casa.json'), null, 'versão não vai para o pendente do casa.json');
+    assert.ok(!celular.banco.has('casa-pendente'));
+
+    const depois = celular.recarregar(); // a pergunta sobrevive
+    await depois.app.iniciar();
+    await depois.app.sincronizar();
+    assert.ok(depois.app.pendencia('versao-a.json').outra);
+    assert.equal(versao(depois, 'versao-a.json'), 'B no celular');
+    assert.deepEqual(depois.app.fila, []);
+
+    await depois.app.escolherCasa(qual, 'versao-a.json');
+    await depois.app.subir();
+    assert.equal(nome(conta.arquivos.get('versao-a.json')), fica);
+    assert.equal(versao(depois, 'versao-a.json'), fica);
+    assert.equal(depois.app.pendencia('versao-a.json'), null);
+    assert.deepEqual(depois.banco.get('casa-copias:versao-a.json').itens.map((c) => nome(c.texto)), [guardada]);
+    assert.ok(!depois.banco.has('casa-copias') && !depois.banco.has('casa-pendente'));
+    outros(conta, 'versao-a.json');
+    apartamento(depois);
+  });
+}
+
+test('edição sem internet e recarregar: cada arquivo sobe o seu', async () => {
+  const conta = criarConta();
+  const t = aparelho(conta);
+  t.rede.fora = true;
+  t.app.entrarNaCasa('plan', 'versao-a.json');
+  t.app.editar('A sem rede');
+  await t.app.subir();
+  assert.ok(t.banco.has('casa-pendente:versao-a.json'));
+  assert.ok(!t.banco.has('casa-pendente'), 'versão não vai para o pendente do casa.json');
+
+  t.banco.get('pacote').versoes['versao-a.json'] = VA; // mesmo se o pacote do aparelho ficou para trás
+  const depois = t.recarregar();
+  await depois.app.iniciar();
+  assert.equal(versao(depois, 'versao-a.json'), 'A sem rede');
+  await depois.app.sincronizar();
+  assert.deepEqual(depois.app.fila, ['versao-a.json']);
+  await depois.app.subir();
+  assert.deepEqual(conta.envios, ['versao-a.json']);
+  assert.equal(nome(conta.arquivos.get('versao-a.json')), 'A sem rede');
+  assert.equal(depois.app.pendencia('versao-a.json'), null);
+  assert.equal(depois.banco.get('casa-pendente:versao-a.json').pendente, null, 'só sobra a marca do que foi substituído');
+  outros(conta, 'versao-a.json');
+  apartamento(depois);
+});
+
+test('pendência e cópia gravadas pela 0.19.0 são lidas sem perda', async () => {
+  const conta = criarConta();
+  const t = aparelho(conta);
+  const daqui = planta('sitio-casa', 'Mexida na 0.19.0');
+  t.banco.set('pacote', { terreno: '{}', planta: HOJE, camadas: null, versoes: {}, nuvem: { projeto: 'sitio', shas: { 'casa.json': sha(HOJE) } } });
+  t.banco.set('casa-pendente', { pendente: { projeto: 'sitio', texto: daqui, base: sha(HOJE) }, trocados: [] });
+  t.banco.set('casa-copias', { itens: [{ texto: planta('sitio-casa', 'Cópia antiga'), em: 1 }] });
+  const nova = t.recarregar();
+  await nova.app.iniciar();
+  assert.equal(nova.app.arquivos.planta, daqui);
+  await nova.app.sincronizar();
+  await nova.app.subir();
+  assert.equal(conta.arquivos.get('casa.json'), daqui);
+  assert.equal(nova.app.pendencia('casa.json'), null);
+  assert.deepEqual(nova.banco.get('casa-copias').itens.map((c) => nome(c.texto)), ['Cópia antiga']);
+  outros(conta, 'casa.json');
+  apartamento(nova);
 });
 
 test('nomes das versões', () => {

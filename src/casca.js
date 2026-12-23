@@ -4,12 +4,12 @@
  * Planta sem telhados, fachada, pilar ou guarda não ganha nada.
  */
 import * as THREE from 'three';
-import { canvasTexture, createSurfaceMaterial } from './materials.js?v=0.18.1';
-import { linhas } from './malhas.js?v=0.18.1';
-import { roomEdges } from './floorplan.js?v=0.18.1';
+import { canvasTexture, createSurfaceMaterial } from './materials.js?v=0.20.0';
+import { linhas } from './malhas.js?v=0.20.0';
+import { andarDe, roomEdges } from './floorplan.js?v=0.20.0';
 import {
-  ESPESSURA, aguasVisiveis, alturaEm, bochechas, bordasLivres, ehBorda, frontoes, paredeComTelhado, recortar, semJuntasEmT, todasAguas, area,
-} from './telhado.js?v=0.18.1';
+  ESPESSURA, aguasVisiveis, alturaEm, bochechas, bordasLivres, ehBorda, frontoes, paredeComTelhado, recortar, semiplanos, semJuntasEmT, subtrair, todasAguas, area,
+} from './telhado.js?v=0.20.0';
 
 const PELE = -0.012; // a fachada fica um pouco para fora da linha da parede, sem disputar face com ela
 const MADEIRA = '#7a4e2d';
@@ -185,6 +185,10 @@ export function criarCasca(plan, { contorno = true, baixa = 0.42 } = {}) {
     m.userData.parede = true;
     return m;
   });
+  // Acabamento do forro do cômodo (room.forro): sob o telhado muda a forma do teto, não o acabamento.
+  const acabamento = ({ m, c }) => uma(`forro-${m}-${c}`, () => Object.assign(createSurfaceMaterial({ m, c }), { side: THREE.DoubleSide }));
+  const comForro = plan.rooms.filter((r) => r.forro && (r.teto === 'telhado' || (r.externo
+    && !plan.rooms.some((o) => andarDe(o) > andarDe(r) && o.x < r.x + r.w && o.x + o.w > r.x && o.z < r.z + r.d && o.z + o.d > r.z))));
   const telha = (tipo) => padrao(`telha-${tipo}`, tipo === 'metal'
     ? { map: chapa('#737a81'), roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide }
     : { map: shingle('#514a45'), roughness: 0.92, side: THREE.DoubleSide });
@@ -308,7 +312,17 @@ export function criarCasca(plan, { contorno = true, baixa = 0.42 } = {}) {
       const em = ([x, z], baixo = 0) => [x, alturaEm(g, x, z) - baixo, z];
       for (const peca of semJuntasEmT(g.pecas)) {
         lote.face(telha(g.material), peca.map((p) => em(p)), peca.map(uv), [0, 1, 0]);
-        lote.face(forro(), peca.map((p) => em(p, ESPESSURA)), peca.map(([x, z]) => (emX ? [x, z] : [z, x])), [0, -1, 0]);
+        const porBaixo = (mat, poly) => lote.face(mat, poly.map((p) => em(p, ESPESSURA)), poly.map(([x, z]) => (emX ? [x, z] : [z, x])), [0, -1, 0]);
+        let resto = [peca];
+        for (const r of comForro) {
+          const lados = semiplanos(r.x, r.x + r.w, r.z, r.z + r.d);
+          for (const parte of resto) {
+            const dentro = lados.reduce((p, l) => (p.length ? recortar(p, l) : p), parte);
+            if (dentro.length >= 3 && area(dentro) > 1e-6) porBaixo(acabamento(r.forro), dentro);
+          }
+          resto = subtrair(resto, lados);
+        }
+        for (const parte of resto) porBaixo(forro(), parte);
         for (let i = 0; i < peca.length; i++) {
           const p = peca[i], q = peca[(i + 1) % peca.length];
           if (!ehBorda(plan, g, p, q)) continue;

@@ -4,7 +4,7 @@
  * `base` = altura da face de cima da telha na linha da parede do beiral; o forro fica ESPESSURA abaixo.
  * O que se vê é a união dos volumes: cada água é recortada pelas outras (polígonos convexos e semiplanos).
  */
-import { andarDe, floorY, openingsOnSide, roomEdges, vaosSemParede } from './floorplan.js?v=0.18.1';
+import { andarDe, floorY, openingsOnSide, roomEdges, vaosSemParede } from './floorplan.js?v=0.20.0';
 
 export const ESPESSURA = 0.2; // telha + forro
 const EPS = 1e-6;
@@ -215,7 +215,7 @@ export function tetoNoPonto(plan, lista, x, z, andar) {
 export function buracos(plan, eixo, linha) {
   return (plan.openings || []).filter((o) => Math.abs((eixo === 'x' ? o.z : o.x) - linha) <= 0.08).map((o) => {
     const meio = eixo === 'x' ? o.x : o.z;
-    const y = floorY(plan, andarDe(o)) + (o.kind === 'janela' ? o.sill ?? 1 : 0);
+    const y = floorY(plan, andarDe(o)) + (o.kind === 'janela' ? o.sill ?? 1 : o.kind === 'vao' ? o.sill ?? 0 : 0);
     return { s0: meio - o.width / 2, s1: meio + o.width / 2, y0: y, y1: y + (o.height ?? (o.kind === 'janela' ? 1.2 : 2.1)) };
   });
 }

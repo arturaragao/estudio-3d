@@ -2,6 +2,15 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.20.0 (23/12/2026): telhado, fachada e versões da casa
+- Contrato da planta: `teto: 'telhado'`, `grupo`, `degraus`, `mureta`, `guarda` no cômodo; `telhados`, `claraboias`, `fachada`, `esquadria` na planta; fixo `pilar-madeira`. Geometria pura em `telhado.js` (testável no Node), malhas em `casca.js`. `teto: 'telhado'` vence `forro` só na forma do teto; o acabamento do forro continua.
+- Versões da casa: `versao-<id>.json` no projeto da conta, abertas pelo mesmo modo Casa. `casa-conta.js` agora tem uma pendência e uma fila de cópias por arquivo; `casa.json` mantém as chaves da 0.19.0.
+- Corrigido junto: os dados do apartamento nunca recebem a planta da casa do sítio (defeito da 0.18.1).
+
+## v0.19.0 (23/12/2026): interior da casa de campo
+- A casa do sítio (casa.json da conta) abre por "Entrar na casa": o projeto que estava aberto não é regravado nem enviado enquanto se está dentro, e volta ao sair. casa.json só sobe com a casa aberta por esse caminho. Mudança ainda não confirmada na conta fica no aparelho (`casa-conta.js`): sobe ao reabrir; se outro aparelho mudou antes, a pessoa escolhe e a outra versão fica em cópia.
+- Genérico na planta: `forro` do cômodo (liso ou duas águas com caibros), materiais `lambri`, `diagonal` e `pedra`, `cor`/`grade` nas aberturas, vão com peitoril, `spawn.olhar`, fixo `pedra`.
+- Móveis rústicos procedurais em `moveis-apto.js`. Os dados da casa ficam fora do repositório.
 ## v0.18.1 (23/12/2026): quartos, banheiros, lavanderia e sacada
 - Migração só troca peça intocada, mantendo os ids; peça que a pessoa mexeu fica, com cópia de segurança antes.
 - Motor: móveis carregados em lote, cores lisas fundidas numa malha, e peça de parede some só com a parede das costas dela.
