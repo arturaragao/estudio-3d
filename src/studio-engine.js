@@ -23,9 +23,9 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.14.0';
-import { disposeCachedTextures } from './materials.js?v=0.14.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.14.0';
+} from './geometry.js?v=0.14.1';
+import { disposeCachedTextures } from './materials.js?v=0.14.1';
+import { buildSiteTerrain } from './site-terrain.js?v=0.14.1';
 
 /** Celular ou tela pequena: resolução, sombra e refinamento menores. */
 const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);

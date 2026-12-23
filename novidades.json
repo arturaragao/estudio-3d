@@ -1,0 +1,22 @@
+{
+  "versoes": [
+    { "v": "0.14.1", "data": "22/12/2026", "itens": [
+      { "t": "Versão visível", "como": "O selo no canto mostra a versão aberta e avisa quando sai outra." }
+    ] },
+    { "v": "0.14.0", "data": "22/12/2026", "itens": [
+      { "t": "Trocar móvel", "como": "Clique num móvel e use Trocar por. Ao arrastar, ele encosta na parede e nos vizinhos." },
+      { "t": "Pintar parede ou piso", "como": "Clique na parede ou no piso e escolha material e cor. Muda só naquela face." },
+      { "t": "Planta com medidas", "como": "Aba Planta, botão Planta 2D. Dá para baixar em PNG ou SVG." },
+      { "t": "Desfazer e refazer", "como": "Setas no alto, ou Ctrl+Z e Ctrl+Y." }
+    ] }
+  ],
+  "emConstrucao": [
+    "Sala e cozinha com o visual aprovado",
+    "Casa e jardim do sítio em 3D",
+    "Novo visual do Estúdio, para escolher entre 8 propostas",
+    "Andares, escada e edição de paredes e cômodos",
+    "Foto de um móvel vira móvel, com material por parte",
+    "Catálogo de plantas, gramas e britas",
+    "Perguntar e pedir mudanças para a IA dentro do site"
+  ]
+}

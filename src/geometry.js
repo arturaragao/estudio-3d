@@ -470,7 +470,7 @@ export function computeSunPosition(lat, lon, month, hour, giro = 0) {
 export function serializeProject(state) {
   const payload = {
     schema: 'estudio-3d/v1',
-    version: '0.14.0',
+    version: '0.14.1',
     savedAt: new Date().toISOString(),
     sceneName: String(state.sceneName || 'Sala Exemplo'),
     city: state.city === 'itajai' ? 'itajai' : 'blumenau',

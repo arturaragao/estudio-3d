@@ -25,6 +25,9 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - `colab/video-para-splat.ipynb` v1 (não rodado ainda): quadros nítidos → 8 vistas por quadro 360 → pycolmap sequencial → gsplat `simple_trainer.py --save_ply` → `.ply` no Drive.
 - URL: `luz=noite`, `foto=1`.
 
+## v0.14.1 (22/12/2026)
+- Selo de versão no canto e folha "O que há de novo" (`src/novidades.js` lê `version.json` e `novidades.json`). A cada versão, atualizar `novidades.json`: o teste cobra.
+
 ## Próximos passos
 1. Ajustar o esboço com as medidas de trena.
 2. Notebook Colab: vídeo 360 (.insv exportado em equirretangular) → quadros nítidos → alinhamento → Gaussian splat `.spz` na escala da trena, aberto por cima da planta.

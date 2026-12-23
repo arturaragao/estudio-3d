@@ -1,3 +1,4 @@
+import { iniciarNovidades } from './novidades.js?v=0.14.1';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -2653,3 +2654,5 @@ passo('cmdk', () => {
 });
 
 window.__estudioReady = true;
+
+iniciarNovidades();
