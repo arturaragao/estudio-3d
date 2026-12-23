@@ -4,12 +4,12 @@
  * Planta sem telhados, fachada, pilar ou guarda não ganha nada.
  */
 import * as THREE from 'three';
-import { canvasTexture, createSurfaceMaterial } from './materials.js?v=0.20.0';
-import { linhas } from './malhas.js?v=0.20.0';
-import { andarDe, roomEdges } from './floorplan.js?v=0.20.0';
+import { canvasTexture, createSurfaceMaterial } from './materials.js?v=0.20.1';
+import { linhas } from './malhas.js?v=0.20.1';
+import { andarDe, roomEdges } from './floorplan.js?v=0.20.1';
 import {
   ESPESSURA, aguasVisiveis, alturaEm, bochechas, bordasLivres, ehBorda, frontoes, paredeComTelhado, recortar, semiplanos, semJuntasEmT, subtrair, todasAguas, area,
-} from './telhado.js?v=0.20.0';
+} from './telhado.js?v=0.20.1';
 
 const PELE = -0.012; // a fachada fica um pouco para fora da linha da parede, sem disputar face com ela
 const MADEIRA = '#7a4e2d';
@@ -310,7 +310,9 @@ export function criarCasca(plan, { contorno = true, baixa = 0.42 } = {}) {
       const esc = Math.hypot(1, g.a, g.b);
       const uv = ([x, z]) => (emX ? [x, z * esc] : [z, x * esc]);
       const em = ([x, z], baixo = 0) => [x, alturaEm(g, x, z) - baixo, z];
-      for (const peca of semJuntasEmT(g.pecas)) {
+      // Quatro águas: as águas vizinhas também emprestam vértices, para o espigão não abrir risco.
+      const irmas = plan.telhados[g.indice].tipo === 'quatro-aguas' ? visiveis.filter((o) => o !== g && o.indice === g.indice).flatMap((o) => o.pecas) : [];
+      for (const peca of semJuntasEmT([...g.pecas, ...irmas]).slice(0, g.pecas.length)) {
         lote.face(telha(g.material), peca.map((p) => em(p)), peca.map(uv), [0, 1, 0]);
         const porBaixo = (mat, poly) => lote.face(mat, poly.map((p) => em(p, ESPESSURA)), poly.map(([x, z]) => (emX ? [x, z] : [z, x])), [0, -1, 0]);
         let resto = [peca];

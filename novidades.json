@@ -1,6 +1,16 @@
 {
   "versoes": [
     {
+      "v": "0.20.1",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Telhado de quatro águas",
+          "como": "A planta da casa agora aceita telhado caindo para os quatro lados, com cumeeira, claraboias e empena onde um lado ficar sem água."
+        }
+      ]
+    },
+    {
       "v": "0.20.0",
       "data": "23/12/2026",
       "itens": [

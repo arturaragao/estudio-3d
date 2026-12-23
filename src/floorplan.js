@@ -6,7 +6,7 @@
  * sobre a linha de uma parede; valem para todos os cômodos que dividem aquela parede.
  */
 
-import { surfaceFields } from './surfaces.js?v=0.20.0';
+import { surfaceFields } from './surfaces.js?v=0.20.1';
 
 export const PLAN_SCHEMA = 'estudio-3d/planta-v1';
 export const OPENING_KINDS = ['porta', 'janela', 'vao', 'porta-vidro'];
@@ -86,6 +86,20 @@ export function planArea(plan) {
   return r3((plan.rooms || []).reduce((acc, r) => acc + roomArea(r), 0));
 }
 
+/** Ponto mais alto de um telhado de quatro águas (a altura é a menor entre as águas presentes). */
+function cumeDeQuatroAguas({ w, d, aguas }) {
+  const par = (a, b, vao) => {
+    if (a && b) {
+      const i = a.inclinacao + b.inclinacao;
+      const s = i ? Math.min(vao, Math.max(0, (b.base - a.base + b.inclinacao * vao) / i)) : 0;
+      return Math.min(a.base + a.inclinacao * s, b.base + b.inclinacao * (vao - s));
+    }
+    const u = a || b;
+    return u ? u.base + u.inclinacao * vao : Infinity;
+  };
+  return Math.min(par(aguas.w, aguas.e, w), par(aguas.n, aguas.s, d));
+}
+
 export function planBounds(plan) {
   const rooms = plan.rooms || [];
   if (rooms.length === 0) return { minX: -2.5, maxX: 2.5, minY: 0, maxY: plan.height || 2.6, minZ: -2, maxZ: 2 };
@@ -100,7 +114,8 @@ export function planBounds(plan) {
     maxZ = Math.max(maxZ, r.z + r.d);
   }
   const top = rooms.some((r) => andarDe(r) === 1) ? floorY(plan, 1) : 0;
-  const cumes = (plan.telhados || []).map((t) => t.base + (t.tipo === 'uma-agua' ? 0 : (t.inclinacao * (t.eixo === 'z' ? t.w : t.d)) / 2));
+  const cumes = (plan.telhados || []).map((t) => (t.tipo === 'quatro-aguas' ? cumeDeQuatroAguas(t)
+    : t.base + (t.tipo === 'uma-agua' ? 0 : (t.inclinacao * (t.eixo === 'z' ? t.w : t.d)) / 2)));
   return { minX, maxX, minY: 0, maxY: Math.max(top + (plan.height || 2.6), ...cumes), minZ, maxZ };
 }
 
@@ -238,10 +253,29 @@ const entre = (v, min, max, padrao) => r3(Math.min(max, Math.max(min, num(v, pad
 const hex = (v) => /^#[0-9a-f]{6}$/i.test(v || '');
 const cleanDegrau = (d) => ({ x: r3(num(d?.x)), z: r3(num(d?.z)), w: entre(d?.w, 0.05, 10, 0.27), d: entre(d?.d, 0.05, 10, 1), h: entre(d?.h, 0.02, 8, 0.18) });
 
+/** Telhado de quatro águas: cada lado com água tem a sua base e inclinação; sem água, empena (com frontão opcional). */
+function cleanQuatroAguas(t, i) {
+  const lados = SIDE_KEYS.filter((k) => t.aguas[k] && typeof t.aguas[k] === 'object');
+  return {
+    id: String(t.id || `t${i + 1}`).slice(0, 40),
+    nome: String(t.nome || `Telhado ${i + 1}`).slice(0, 40),
+    x: r3(num(t.x)),
+    z: r3(num(t.z)),
+    w: entre(t.w, 0.5, 40, 4),
+    d: entre(t.d, 0.5, 40, 4),
+    beiral: Object.fromEntries(SIDE_KEYS.map((k) => [k, entre(t.beiral?.[k], 0, 2, 0)])),
+    material: t.material === 'metal' ? 'metal' : 'shingle',
+    tipo: 'quatro-aguas',
+    aguas: Object.fromEntries(lados.map((k) => [k, { base: entre(t.aguas[k].base, 0, 20, 2.8), inclinacao: entre(t.aguas[k].inclinacao, 0, 3, 0.4) }])),
+    frontao: Object.fromEntries(SIDE_KEYS.map((k) => [k, !lados.includes(k) && ['madeira', 'aberto'].includes(t.frontao?.[k]) ? t.frontao[k] : null])),
+  };
+}
+
 /** Telhados, claraboias, fachada e esquadria: só entram na planta quando vierem nela. */
 function cleanCasca(raw) {
   const out = {};
-  const telhados = (Array.isArray(raw.telhados) ? raw.telhados : []).slice(0, 12).filter((t) => t && typeof t === 'object').map((t, i) => ({
+  const temAgua = (t) => SIDE_KEYS.some((k) => t.aguas?.[k] && typeof t.aguas[k] === 'object');
+  const telhados = (Array.isArray(raw.telhados) ? raw.telhados : []).slice(0, 12).filter((t) => t && typeof t === 'object' && (t.tipo !== 'quatro-aguas' || temAgua(t))).map((t, i) => (t.tipo === 'quatro-aguas' ? cleanQuatroAguas(t, i) : {
     id: String(t.id || `t${i + 1}`).slice(0, 40),
     nome: String(t.nome || `Telhado ${i + 1}`).slice(0, 40),
     x: r3(num(t.x)),
@@ -259,7 +293,7 @@ function cleanCasca(raw) {
   }));
   if (telhados.length) out.telhados = telhados;
   const claraboias = (Array.isArray(raw.claraboias) ? raw.claraboias : []).slice(0, 24)
-    .filter((c) => c && SIDE_KEYS.includes(c.lado) && telhados.some((t) => t.id === String(c.telhado)))
+    .filter((c) => c && SIDE_KEYS.includes(c.lado) && telhados.some((t) => t.id === String(c.telhado) && (!t.aguas || t.aguas[c.lado])))
     .map((c) => ({ telhado: String(c.telhado), lado: c.lado, pos: r3(num(c.pos)), altura: entre(c.altura, 0, 10, 1), largura: entre(c.largura, 0.2, 3, 0.8), comprimento: entre(c.comprimento, 0.2, 4, 1.2) }));
   if (claraboias.length) out.claraboias = claraboias;
   const pele = (p) => (p && hex(p.c) && /^[a-z-]{1,20}$/.test(p.m || '') ? { m: p.m, c: p.c.toLowerCase() } : null);

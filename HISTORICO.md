@@ -2,6 +2,9 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.20.1 (23/12/2026): telhado de quatro águas
+- Novo tipo em `plan.telhados`: `tipo: 'quatro-aguas'` com `aguas: {n,s,w,e}` (cada uma `{base, inclinacao}`; lado sem água vira empena) e `frontao` por lado sem água. A altura é a menor entre as águas presentes; a união com os outros telhados segue a regra de sempre (vale o mais alto). Planta sem o tipo novo não muda.
+
 ## v0.20.0 (23/12/2026): telhado, fachada e versões da casa
 - Contrato da planta: `teto: 'telhado'`, `grupo`, `degraus`, `mureta`, `guarda` no cômodo; `telhados`, `claraboias`, `fachada`, `esquadria` na planta; fixo `pilar-madeira`. Geometria pura em `telhado.js` (testável no Node), malhas em `casca.js`. `teto: 'telhado'` vence `forro` só na forma do teto; o acabamento do forro continua.
 - Versões da casa: `versao-<id>.json` no projeto da conta, abertas pelo mesmo modo Casa. `casa-conta.js` agora tem uma pendência e uma fila de cópias por arquivo; `casa.json` mantém as chaves da 0.19.0.

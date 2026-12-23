@@ -1,11 +1,11 @@
 // jardim-ui.js — telas do caderno do jardim: ficha da planta (espécie, plantio, notas, cuidados, fotos, histórico),
 // aba Jardim (crescimento, o que fazer agora, gramas, plantas), calendário do mês e comparação de fotos.
-import { ESPECIES, GRAMAS } from './jardim-catalogo.js?v=0.20.0';
+import { ESPECIES, GRAMAS } from './jardim-catalogo.js?v=0.20.1';
 import {
   ALVOS, LIMITES, MESES, TAREFAS, agrupar, bomParaPlantar, buscarEspecies, crescer, dataDaFoto, diaDe, especie, especieDaPlanta, esperado, fase, idade,
   idsVigentes, lerData, limparJpeg, mostrarData, nomesDasFontes, novaAnotacao, outraVersao, porteAdulto, registros, seguranca, somarDias, tarefasDoMes, valor,
-} from './jardim-dados.js?v=0.20.0';
-import { TEXTOS_JARDIM, criarBanco, criarJardimSync } from './jardim-sync.js?v=0.20.0';
+} from './jardim-dados.js?v=0.20.1';
+import { TEXTOS_JARDIM, criarBanco, criarJardimSync } from './jardim-sync.js?v=0.20.1';
 
 const $ = (id) => document.getElementById(id);
 const num = (v, d = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d });
