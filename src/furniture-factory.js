@@ -1,23 +1,37 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { REAL_MODELS } from './geometry.js?v=0.14.1';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.14.1';
+import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.15.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.15.0';
+import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.15.0';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.15.0';
 
 const realCache = new Map();
+/** Ângulo a partir do qual uma dobra do modelo ganha linha. */
+const ANGULO = { 'sofa-capa': 78, 'cadeira-concha': 66 };
+/** No sofá só a estrutura ganha linha: nas almofadas o contorno viraria rabisco. */
+const COM_LINHA = { 'sofa-capa': (o) => ['cfd2d4', 'a7aec2', 'lateral'].includes(o.material.name) };
+let aoCarregar = () => {};
+/** Avisa quando um modelo .glb troca o provisório (a cena precisa ser redesenhada). */
+export function quandoCarregar(fn) { aoCarregar = fn; }
 /** Modelo fiel (.glb do 3D Builds) no lugar do bloco genérico, que fica só até carregar ou se falhar. */
 function buildRealModel(spec, real, w, d, h) {
   const group = buildRealisticFurniture({ ...spec, kind: real.fallback, elevation: 0 });
   const url = new URL(`../${real.file}`, import.meta.url).href;
-  if (!realCache.has(url)) realCache.set(url, new GLTFLoader().loadAsync(url).catch((e) => { realCache.delete(url); throw e; }));
+  if (!realCache.has(url)) realCache.set(url, new GLTFLoader().loadAsync(url).then((gltf) => {
+    refinarModelo(spec.kind, gltf.scene);
+    gltf.arestas = arestasDoGrupo(gltf.scene, ANGULO[spec.kind] || 52, COM_LINHA[spec.kind]);
+    return gltf;
+  }).catch((e) => { realCache.delete(url); throw e; }));
   realCache.get(url).then((gltf) => {
     const tinted = group.children.find((c) => c.userData.isPrimaryTint)?.material;
     const ref = tinted || group.children.find((c) => c.isMesh)?.material;
     const model = gltf.scene.clone(true);
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     model.scale.set(w / size.x, h / size.y, d / size.z);
+    if (gltf.arestas.length) model.add(linhas(gltf.arestas));
     model.traverse((n) => {
       n.userData.furnitureId = group.userData.furnitureId;
-      if (!n.isMesh) return;
+      if (!n.isMesh || n.userData.contorno) return;
       n.geometry = n.geometry.clone();
       n.material = n.material.clone();
       n.castShadow = n.receiveShadow = true;
@@ -28,9 +42,11 @@ function buildRealModel(spec, real, w, d, h) {
         if (n.userData.isPrimaryTint) n.material.color.copy(tinted ? tinted.color : new THREE.Color(spec.color || `#${real.tint}`));
       }
     });
+    recuarFaces(model);
     group.clear();
     group.add(model);
     group.userData.realModel = true;
+    aoCarregar(group);
   }).catch((e) => console.warn('Modelo real não carregou, fica o genérico:', e));
   return group;
 }
@@ -45,6 +61,14 @@ export function buildRealisticFurniture(spec) {
   const color = spec.color || '#8fa6bc';
   const kind = spec.kind || 'box';
   if (REAL_MODELS[kind]) return buildRealModel(spec, REAL_MODELS[kind], w, d, h);
+
+  const noAlto = (g) => {
+    const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : WALL_LIFT[kind] || 0;
+    if (lift) g.children.forEach((c) => { c.position.y += lift; });
+    g.userData.elevation = lift;
+    return g;
+  };
+  if (temMovelApto(kind)) return noAlto(buildMovelApto({ ...spec, kind, color, width: w, depth: d, height: h, name: spec.name || '' }));
 
   const group = new THREE.Group();
   const mainColor = new THREE.Color(color);
@@ -502,12 +526,5 @@ export function buildRealisticFurniture(spec) {
   }
 
   // Peças de parede ficam na altura certa (spec.elevation em metros a partir do chão até a base da peça).
-  const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : WALL_LIFT[kind] || 0;
-  if (lift) group.children.forEach((c) => { c.position.y += lift; });
-  group.userData.elevation = lift;
-
-  return group;
+  return noAlto(contornar(group));
 }
-
-/** Altura padrão da base das peças de parede (m). */
-export const WALL_LIFT = { tv: 1.05, quadro: 1.35, espelho: 0.8 };

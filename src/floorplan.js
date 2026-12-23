@@ -6,7 +6,7 @@
  * sobre a linha de uma parede; valem para todos os cômodos que dividem aquela parede.
  */
 
-import { surfaceFields } from './surfaces.js?v=0.14.1';
+import { surfaceFields } from './surfaces.js?v=0.15.0';
 
 export const PLAN_SCHEMA = 'estudio-3d/planta-v1';
 export const OPENING_KINDS = ['porta', 'janela', 'vao', 'porta-vidro'];
@@ -297,6 +297,8 @@ export function sanitizePlan(raw) {
         sill: r3(Math.max(0, num(o.sill, o.kind === 'janela' ? 1.0 : 0))),
         hinge: o.hinge === 'end' ? 'end' : 'start',
         into: o.into ? String(o.into).slice(0, 40) : null,
+        ...(o.fechada ? { fechada: true } : {}),
+        ...(['start', 'end'].includes(o.aberta) ? { aberta: o.aberta } : {}), // porta de vidro: lado que fica livre
         ...andarSe(o),
       })),
     lights: (Array.isArray(raw.lights) ? raw.lights : []).slice(0, 30)
@@ -308,6 +310,9 @@ export function sanitizePlan(raw) {
         len: r3(Math.min(6, Math.max(0.5, num(l.len, 2)))),
         axis: l.axis === 'z' ? 'z' : 'x',
         drop: r3(Math.min(1.5, Math.max(0.2, num(l.drop, 0.85)))),
+        ...(num(l.spots) > 0 ? { spots: Math.min(12, Math.round(num(l.spots))) } : {}),
+        ...(l.mira ? { mira: { x: r3(num(l.mira.x)), z: r3(num(l.mira.z)) } } : {}),
+        ...(l.canopla ? { canopla: { x: r3(num(l.canopla.x)), z: r3(num(l.canopla.z)) } } : {}),
         room: l.room ? String(l.room).slice(0, 40) : null,
         ...andarSe(l),
       })),
@@ -317,14 +322,18 @@ export function sanitizePlan(raw) {
       name: String(f.name || 'Bloco fixo').slice(0, 40),
       x: r3(num(f.x)),
       z: r3(num(f.z)),
-      w: r3(Math.max(0.05, num(f.w, 0.6))),
-      d: r3(Math.max(0.05, num(f.d, 0.6))),
+      w: r3(Math.max(0.005, num(f.w, 0.6))),
+      d: r3(Math.max(0.005, num(f.d, 0.6))),
       h: r3(Math.max(0.02, num(f.h, 0.9))),
       y: r3(Math.max(0, num(f.y, 0))),
       color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#c9c2b8',
       ...andarSe(f),
     })),
   };
+  if (num(raw.rev) > 0) clean.rev = num(raw.rev); // revisão do preset já aplicada
+  if (['moveis', 'planta'].includes(raw.salaPendente)) clean.salaPendente = raw.salaPendente; // sala nova oferecida, ainda não aceita
+  if (raw.foco) clean.foco = { x: r3(num(raw.foco.x)), z: r3(num(raw.foco.z)) }; // centro da vista inicial
+  if (num(raw.giroSol)) clean.giroSol = ((num(raw.giroSol) % 360) + 360) % 360;
   const cenarios = sanitizeScenarios(raw.cenarios, ids);
   if (cenarios.length) clean.cenarios = cenarios;
   return clean;

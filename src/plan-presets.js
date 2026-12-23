@@ -1,32 +1,39 @@
 /**
  * Plantas prontas. "Apto 2 quartos" segue a planta de aprovação (cotas e tabela de esquadrias),
- * com pé-direito 2,70 m e bancada da cozinha 2,03 m medidos no local.
+ * com pé-direito 2,70 m medido no local; sala e cozinha conciliadas com o vídeo 360.
  * Coordenadas no eixo das paredes, em metros: x para a direita da planta, z para baixo (sacada embaixo).
  * Cotas que não fecharam na foto da planta estão em PLAN_PENDING.
  */
+import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.15.0';
+import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.15.0';
+import { sobrepostos } from './geometry.js?v=0.15.0';
+
 export const PLAN_PRESETS = {
   'apto-2q': {
     id: 'apto-2q',
     name: 'Apto 2 quartos',
-    note: 'Montado pela planta (pé-direito 2,70 m, bancada 2,03 m). Toque num cômodo para mudar medidas, portas e cores.',
+    note: 'Montado pela planta e pelo vídeo (pé-direito 2,70 m). Toque num cômodo para mudar medidas, portas e cores.',
     height: 2.7,
     wallT: 0.12,
-    spawn: { x: 8.0, z: 5.6 },
+    spawn: { x: 7.45, z: 5.6 },
+    foco: { x: 7.4, z: 2.95 }, // a vista inicial abre na sala com cozinha
+    rev: 15,
+    giroSol: 158, // azimute (graus) para onde aponta o alto da planta (-z)
     rooms: [
       { id: 'servico', name: 'Área de serviço', x: 3.48, z: 0, w: 1.85, d: 1.66, wall: 'neve', floor: 'wood-light' },
-      { id: 'cozinha', name: 'Cozinha', x: 5.33, z: 0, w: 4.33, d: 2.0, wall: 'neve', floor: 'wood-light' },
+      { id: 'cozinha', name: 'Cozinha', x: 5.33, z: 0, w: 4.07, d: 2.0, wall: 'neve', floor: 'assoalho' },
       { id: 'banho-suite', name: 'Banheiro da suíte', x: 0, z: 1.66, w: 2.68, d: 1.41, wall: 'neve', floor: 'porcelain' },
       { id: 'banho-social', name: 'Banheiro social', x: 2.68, z: 1.66, w: 2.65, d: 1.41, wall: 'neve', floor: 'porcelain' },
-      { id: 'jantar', name: 'Sala de jantar', x: 5.33, z: 2.0, w: 4.33, d: 2.11, wall: 'neve', floor: 'wood-light' },
-      { id: 'circulacao', name: 'Circulação', x: 3.65, z: 3.07, w: 1.68, d: 1.04, wall: 'neve', floor: 'wood-light' },
+      { id: 'jantar', name: 'Sala de jantar', x: 5.33, z: 2.0, w: 4.07, d: 2.11, wall: 'neve', floor: 'assoalho' },
+      { id: 'circulacao', name: 'Circulação', x: 3.65, z: 3.07, w: 1.68, d: 1.04, wall: 'neve', floor: 'assoalho' },
       { id: 'dorm-casal', name: 'Dormitório casal (suíte)', x: 0, z: 3.07, w: 3.65, d: 3.33, wall: 'neve', floor: 'wood-light' },
-      { id: 'estar', name: 'Sala de estar', x: 6.4, z: 4.11, w: 3.26, d: 1.89, wall: 'neve', floor: 'wood-light' },
+      { id: 'estar', name: 'Sala de estar', x: 6.4, z: 4.11, w: 3.0, d: 2.03, wall: 'neve', floor: 'assoalho' },
       { id: 'dorm-01', name: 'Dormitório 01', x: 3.65, z: 4.11, w: 2.75, d: 3.18, wall: 'neve', floor: 'wood-light' },
-      { id: 'sacada', name: 'Sacada', x: 6.4, z: 6.0, w: 3.26, d: 1.4, wall: 'marinho', floor: 'wood-light' },
+      { id: 'sacada', name: 'Sacada', x: 6.4, z: 6.14, w: 3.0, d: 1.4, wall: 'marinho', floor: 'wood-light' },
     ],
     openings: [
-      { id: 'porta-entrada', kind: 'porta', x: 9.05, z: 0, width: 0.8, height: 2.1, into: 'cozinha' },
-      { id: 'vao-servico-cozinha', kind: 'vao', x: 5.33, z: 0.45, width: 0.8, height: 2.1 },
+      { id: 'porta-entrada', kind: 'porta', x: 8.8, z: 0, width: 0.8, height: 2.1, into: 'cozinha', fechada: true },
+      { id: 'vao-servico-cozinha', kind: 'vao', x: 5.33, z: 0.99, width: 0.74, height: 2.25 },
       { id: 'jan-servico', kind: 'janela', x: 3.48, z: 0.83, width: 1.2, height: 1.0, sill: 1.3 },
       { id: 'jan-banho-social', kind: 'janela', x: 3.1, z: 1.66, width: 0.5, height: 0.5, sill: 1.8 },
       { id: 'jan-banho-suite', kind: 'janela', x: 0, z: 2.37, width: 0.6, height: 0.6, sill: 1.7 },
@@ -35,70 +42,112 @@ export const PLAN_PRESETS = {
       { id: 'porta-dorm-casal', kind: 'porta', x: 3.65, z: 3.5, width: 0.7, height: 2.1, into: 'dorm-casal' },
       { id: 'porta-dorm-01', kind: 'porta', x: 4.12, z: 4.11, width: 0.7, height: 2.1, into: 'dorm-01' },
       { id: 'vao-circ-jantar', kind: 'vao', x: 5.33, z: 3.59, width: 1.04, height: 2.7 },
-      { id: 'vao-cozinha-jantar', kind: 'vao', x: 7.495, z: 2.0, width: 4.33, height: 2.7 },
-      { id: 'vao-jantar-estar', kind: 'vao', x: 8.03, z: 4.11, width: 3.26, height: 2.7 },
-      { id: 'porta-sacada', kind: 'porta-vidro', x: 7.75, z: 6.0, width: 1.5, height: 2.3 },
-      { id: 'jan-sacada', kind: 'janela', x: 8.03, z: 7.4, width: 3.0, height: 1.4, sill: 1.0 },
+      { id: 'vao-cozinha-jantar', kind: 'vao', x: 7.365, z: 2.0, width: 4.07, height: 2.7 },
+      { id: 'vao-jantar-estar', kind: 'vao', x: 7.9, z: 4.11, width: 3.0, height: 2.7 },
+      { id: 'porta-sacada', kind: 'porta-vidro', x: 7.905, z: 6.14, width: 1.57, height: 2.3, aberta: 'start' },
+      { id: 'jan-sacada', kind: 'janela', x: 7.9, z: 7.54, width: 2.8, height: 1.4, sill: 1.0 },
       { id: 'jan-dorm-01', kind: 'janela', x: 5.05, z: 7.29, width: 1.2, height: 1.2, sill: 1.1 },
       { id: 'jan-dorm-casal', kind: 'janela', x: 0, z: 4.48, width: 1.5, height: 1.2, sill: 1.1 },
     ],
-    // Luminárias vistas nos vídeos: trilhos pretos com spots na cozinha e na sala, pendente sobre a mesa.
+    // Luminárias do vídeo: três trilhos pretos com 4 spots e dois pendentes de vidro âmbar.
     lights: [
-      { kind: 'trilho', x: 6.6, z: 0.9, len: 2.0, axis: 'x', room: 'cozinha' },
-      { kind: 'trilho', x: 8.0, z: 5.05, len: 1.6, axis: 'z', room: 'estar' },
-      { kind: 'pendente', x: 7.9, z: 3.0, drop: 0.85, room: 'jantar' },
+      { kind: 'trilho', x: 6.78, z: 0.73, len: 1.97, axis: 'x', spots: 4, mira: { x: 0, z: -0.35 }, room: 'cozinha' },
+      { kind: 'trilho', x: 8.94, z: 4.87, len: 1.38, axis: 'z', spots: 4, mira: { x: -0.25, z: 0 }, room: 'estar' },
+      { kind: 'trilho', x: 5.05, z: 3.49, len: 2.04, axis: 'x', spots: 4, mira: { x: 0, z: -0.1 }, room: 'circulacao' },
+      { kind: 'pendente', x: 7.78, z: 1.96, drop: 0.45, canopla: { x: 7.26, z: 2.51 }, room: 'jantar' },
+      { kind: 'pendente', x: 7.81, z: 4.93, drop: 0.41, room: 'estar' },
       { kind: 'plafon', x: 4.4, z: 0.83, room: 'servico' },
       { kind: 'plafon', x: 1.34, z: 2.37, room: 'banho-suite' },
       { kind: 'plafon', x: 4.0, z: 2.37, room: 'banho-social' },
-      { kind: 'plafon', x: 4.49, z: 3.59, room: 'circulacao' },
       { kind: 'plafon', x: 1.82, z: 4.73, room: 'dorm-casal' },
       { kind: 'plafon', x: 5.02, z: 5.7, room: 'dorm-01' },
-      { kind: 'plafon', x: 8.0, z: 6.7, room: 'sacada' },
+      { kind: 'plafon', x: 7.9, z: 6.84, room: 'sacada' },
     ],
-    // Peças fixas vistas nos vídeos: cozinha planejada em madeira, granito preto, torre de forno e micro-ondas.
     fixtures: [
-      { id: 'balcao-cozinha', kind: 'balcao', name: 'Balcão da cozinha (2,03 m)', x: 5.39, z: 0.06, w: 2.03, d: 0.6, h: 0.88, color: '#7a5a43' },
-      { id: 'tampo-cozinha', kind: 'tampo', name: 'Bancada de granito', x: 5.39, z: 0.06, w: 2.03, d: 0.62, h: 0.03, y: 0.88, color: '#1c1f23' },
-      { id: 'aereo-cozinha', kind: 'aereo', name: 'Armário aéreo', x: 5.39, z: 0.06, w: 2.03, d: 0.35, h: 0.7, y: 1.55, color: '#7a5a43' },
-      { id: 'torre-forno', kind: 'torre', name: 'Torre de forno e micro-ondas', x: 7.45, z: 0.06, w: 0.62, d: 0.62, h: 2.2, color: '#7a5a43' },
-      { id: 'geladeira', kind: 'eletro', name: 'Geladeira', x: 5.43, z: 1.72, w: 0.68, d: 0.7, h: 1.8, color: '#c3c7cc' },
+      // Alvenaria e placas: ficam presas. Marcenaria, eletros e bancada são móveis (dá para mover e trocar).
+      { id: 'pilar-entrada', kind: 'parede', name: 'Pilar entre a torre e a entrada', x: 8.22, z: 0.06, w: 0.14, d: 0.77, h: 2.7, color: '#f6f4ef' },
+      { id: 'coluna-cozinha', kind: 'parede', name: 'Coluna no canto do fogão', x: 5.39, z: 0.06, w: 0.37, d: 0.08, h: 2.7, color: '#f6f4ef' },
+      { id: 'azulejo-cozinha', kind: 'azulejo', name: 'Azulejo branco da bancada', x: 5.76, z: 0.06, w: 1.7, d: 0.005, h: 0.95, y: 0.88, color: '#f3f3f0' },
+      { id: 'meio-placa', kind: 'placa', name: 'Parede do meio, placas brancas', x: 6.38, z: 1.36, w: 0.05, d: 1.22, h: 2.7, color: '#f1f1ee' },
+      { id: 'meio-divisa', kind: 'parede', name: 'Parede do meio, atrás da geladeira', x: 5.39, z: 2.05, w: 0.99, d: 0.1, h: 2.7, color: '#f1f1ee' },
+      { id: 'meio-lateral', kind: 'parede', name: 'Parede do meio, lateral do armário', x: 5.39, z: 2.15, w: 0.14, d: 0.43, h: 2.7, color: '#f1f1ee' },
+      { id: 'meio-azulejo', kind: 'parede', name: 'Parede do meio, lateral da geladeira', x: 6.27, z: 1.36, w: 0.11, d: 0.69, h: 2.7, color: '#f3f3f0' },
+      { id: 'meio-alto', kind: 'parede', name: 'Parede do meio, sobre a geladeira', x: 5.39, z: 1.38, w: 0.88, d: 0.67, h: 0.46, y: 2.24, color: '#f1f1ee' },
+      { id: 'meio-verga', kind: 'parede', name: 'Parede do meio, sobre o armário', x: 5.53, z: 2.15, w: 0.85, d: 0.43, h: 0.14, y: 2.56, color: '#f1f1ee' },
+      { id: 'nicho-geladeira', kind: 'painel', name: 'Lateral de madeira da geladeira', x: 5.45, z: 1.36, w: 0.05, d: 0.69, h: 2.24, color: '#9b8470' },
       { id: 'tanque', kind: 'eletro', name: 'Tanque', x: 3.54, z: 0.06, w: 0.58, d: 0.55, h: 0.88, color: '#e9ebee' },
       { id: 'maquina-lavar', kind: 'eletro', name: 'Máquina de lavar', x: 4.18, z: 0.06, w: 0.6, d: 0.62, h: 0.85, color: '#eef0f2' },
-      { id: 'painel-tv', kind: 'painel', name: 'Painel ripado da TV', x: 6.46, z: 4.25, w: 0.04, d: 1.65, h: 2.4, y: 0.05, color: '#8b7b6a' },
-      { id: 'pia-sacada', kind: 'eletro', name: 'Gabinete com pia (sacada)', x: 8.95, z: 6.06, w: 0.65, d: 0.55, h: 0.88, color: '#f1f1ee' },
-      { id: 'tampo-sacada', kind: 'tampo', name: 'Tampo de granito (sacada)', x: 8.95, z: 6.06, w: 0.65, d: 0.57, h: 0.03, y: 0.88, color: '#1c1f23' },
+      { id: 'pia-sacada', kind: 'eletro', name: 'Gabinete com pia (sacada)', x: 8.69, z: 6.2, w: 0.65, d: 0.55, h: 0.88, color: '#f1f1ee' },
+      { id: 'tampo-sacada', kind: 'tampo', name: 'Tampo de granito (sacada)', x: 8.69, z: 6.2, w: 0.65, d: 0.57, h: 0.03, y: 0.88, color: '#1c1f23' },
       { id: 'vaso-suite', kind: 'eletro', name: 'Vaso', x: 1.3, z: 1.75, w: 0.38, d: 0.62, h: 0.42, color: '#f4f4f2' },
       { id: 'pia-suite', kind: 'eletro', name: 'Gabinete da pia', x: 1.95, z: 1.72, w: 0.6, d: 0.45, h: 0.85, color: '#f4f4f2' },
       { id: 'vaso-social', kind: 'eletro', name: 'Vaso', x: 3.95, z: 1.75, w: 0.38, d: 0.62, h: 0.42, color: '#f4f4f2' },
       { id: 'pia-social', kind: 'eletro', name: 'Gabinete da pia', x: 4.6, z: 1.72, w: 0.6, d: 0.45, h: 0.85, color: '#f4f4f2' },
     ],
-    // Móveis, plantas e decoração principais vistos no vídeo 360 (21/12/2026); posições aproximadas, todos movíveis.
+    // Tudo o que aparece no vídeo 360, cada peça separada. Sala e cozinha medidas no vídeo (erro típico de 3 a 5 cm).
     furniture: [
+      { name: 'Balcão da cozinha', kind: 'balcao-gavetoes', width: 2.08, depth: 0.56, height: 0.85, x: 6.43, z: 0.34, rotY: 0, color: '#9b8470', status: 'keep' },
+      { name: 'Bancada de granito com cuba', kind: 'bancada-granito', width: 2.08, depth: 0.58, height: 0.03, x: 6.43, z: 0.35, rotY: 0, color: '#24272b', status: 'keep', elevation: 0.85 },
+      { name: 'Torneira da cozinha', kind: 'torneira', width: 0.12, depth: 0.2, height: 0.29, x: 7.15, z: 0.2, rotY: 0, color: '#d3d6da', status: 'keep', elevation: 0.88 },
+      { name: 'Cooktop de vidro 4 bocas', kind: 'cooktop', width: 0.6, depth: 0.46, height: 0.04, x: 6.02, z: 0.35, rotY: 0, color: '#0d0f12', status: 'keep', elevation: 0.88 },
+      { name: 'Coifa inox', kind: 'coifa', width: 0.6, depth: 0.46, height: 0.95, x: 6.02, z: 0.29, rotY: 0, color: '#cfd2d5', status: 'keep', elevation: 1.67 },
+      { name: 'Armário aéreo com vidro branco', kind: 'aereo-vidro', width: 1.01, depth: 0.3, height: 0.84, x: 6.965, z: 0.21, rotY: 0, color: '#9b8470', status: 'keep', elevation: 1.42 },
+      { name: 'Torre de madeira dos fornos', kind: 'torre-fornos', width: 0.75, depth: 0.54, height: 2.31, x: 7.845, z: 0.33, rotY: 0, color: '#9b8470', status: 'keep' },
+      { name: 'Forno embutido', kind: 'forno', width: 0.64, depth: 0.07, height: 0.58, x: 7.845, z: 0.635, rotY: 0, color: '#d3d6da', status: 'keep', elevation: 0.72 },
+      { name: 'Micro-ondas embutido', kind: 'microondas', width: 0.69, depth: 0.07, height: 0.5, x: 7.845, z: 0.635, rotY: 0, color: '#d3d6da', status: 'keep', elevation: 1.34 },
+      { name: 'Pote de utensílios', kind: 'utensilios', width: 0.1, depth: 0.1, height: 0.3, x: 5.66, z: 0.24, rotY: 0, color: '#1b1d20', status: 'keep', elevation: 0.88 },
+      { name: 'Escorredor com pratos', kind: 'escorredor', width: 0.3, depth: 0.27, height: 0.27, x: 6.7, z: 0.25, rotY: 0, color: '#eceae4', status: 'keep', elevation: 0.88 },
+      { name: 'Geladeira inox com ímãs', kind: 'geladeira', width: 0.71, depth: 0.68, height: 1.78, x: 5.885, z: 1.68, rotY: Math.PI, color: '#a7a29b', status: 'keep' },
+      { name: 'Armário sobre a geladeira', kind: 'armario-alto', width: 0.77, depth: 0.66, height: 0.4, x: 5.885, z: 1.71, rotY: Math.PI, color: '#9b8470', status: 'keep', elevation: 1.82 },
+      { name: 'Armário do corredor (vidro e branco)', kind: 'armario-vidro', width: 0.87, depth: 0.42, height: 2.56, x: 5.965, z: 2.37, rotY: 0, color: '#f0f0ec', status: 'keep' },
+      { name: 'Garrafas e copos do armário', kind: 'garrafas', width: 0.74, depth: 0.1, height: 0.23, x: 5.965, z: 2.46, rotY: 0, color: '#0d0f12', status: 'keep', elevation: 2.18 },
+      { name: 'Porta-retrato do armário', kind: 'porta-retrato', width: 0.15, depth: 0.04, height: 0.2, x: 5.88, z: 2.38, rotY: 0, color: '#b9914a', status: 'keep', elevation: 0.95 },
+      { name: 'Imagem religiosa em concha', kind: 'concha', width: 0.12, depth: 0.06, height: 0.14, x: 6.06, z: 2.38, rotY: 0, color: '#efece4', status: 'keep', elevation: 0.95 },
+      { name: 'Difusor de varetas', kind: 'difusor', width: 0.05, depth: 0.05, height: 0.25, x: 6.27, z: 2.38, rotY: 0, color: '#1b1d20', status: 'keep', elevation: 0.95 },
+      { name: 'Tapete da cozinha', kind: 'tapete-borda', width: 0.6, depth: 1.8, height: 0.012, x: 6.75, z: 0.98, rotY: Math.PI / 2, color: '#a9adb2', status: 'keep' },
+      { name: 'Mesa de jantar', kind: 'mesa-toalha', width: 1.25, depth: 0.84, height: 0.76, x: 7.28, z: 1.95, rotY: Math.PI / 2, color: '#ece6da', status: 'keep' },
+      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 7.9, z: 2.24, rotY: -1.451, color: '#e4decf', status: 'keep' },
+      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 7.72, z: 1.62, rotY: -1.691, color: '#e4decf', status: 'keep' },
+      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 6.8, z: 1.63, rotY: Math.PI / 2, color: '#e4decf', status: 'keep' },
+      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 6.8, z: 2.33, rotY: 1.671, color: '#e4decf', status: 'keep' },
+      { name: 'Estrela decorativa', kind: 'estrela', width: 0.32, depth: 0.03, height: 0.32, x: 6.447, z: 1.93, rotY: Math.PI / 2, color: '#f4f2ea', status: 'keep', elevation: 1.81 },
+      { name: 'Interfone', kind: 'interfone', width: 0.09, depth: 0.05, height: 0.22, x: 6.457, z: 1.44, rotY: Math.PI / 2, color: '#f4f4f2', status: 'keep', elevation: 1.29 },
+      { name: 'Espelho grande', kind: 'espelho', width: 0.94, depth: 0.02, height: 1.82, x: 9.33, z: 2.08, rotY: -Math.PI / 2, color: '#d6dde3', status: 'keep', elevation: 0.85 },
+      { name: 'Carrinho de metal (sapateira)', kind: 'carrinho-metal', width: 0.79, depth: 0.34, height: 0.74, x: 9.16, z: 2.06, rotY: -Math.PI / 2, color: '#26282b', status: 'keep' },
+      { name: 'Árvore de madeira do carrinho', kind: 'arvore-madeira', width: 0.18, depth: 0.03, height: 0.26, x: 9.18, z: 2.14, rotY: -Math.PI / 2, color: '#6d4a36', status: 'keep', elevation: 0.74 },
+      { name: 'Arranhador dos gatos', kind: 'arranhador', width: 0.46, depth: 0.46, height: 0.99, x: 9.08, z: 1.33, rotY: 0, color: '#474c59', status: 'keep' },
+      { name: 'Arranhador de sisal do pilar', kind: 'arranhador-parede', width: 0.12, depth: 0.06, height: 0.49, x: 8.29, z: 0.87, rotY: 0, color: '#d8c9a4', status: 'keep', elevation: 0.19 },
+      { name: 'Alimentador dos gatos', kind: 'alimentador', width: 0.19, depth: 0.19, height: 0.3, x: 9.2, z: 2.985, rotY: 0, color: '#f2f2ef', status: 'keep' },
+      { name: 'Fonte de água dos gatos', kind: 'fonte', width: 0.2, depth: 0.2, height: 0.18, x: 8.99, z: 3.17, rotY: 0, color: '#f2f2ef', status: 'keep' },
+      { name: 'Tapete dos gatos', kind: 'tapete-borda', width: 0.4, depth: 0.62, height: 0.012, x: 9.1, z: 3.08, rotY: 0, color: '#3d5266', status: 'keep' },
+      { name: 'Palmeira em vaso claro', kind: 'palmeira', width: 0.5, depth: 0.5, height: 0.75, x: 9.08, z: 3.53, rotY: 0, color: '#cfcbc3', status: 'keep' },
+      { name: 'Mesa lateral redonda', kind: 'mesa-redonda', width: 0.41, depth: 0.41, height: 0.62, x: 8.58, z: 3.64, rotY: 0, color: '#7a4a2c', status: 'keep' },
+      { name: 'Árvore de Natal', kind: 'arvore-natal-mesa', width: 0.24, depth: 0.24, height: 0.52, x: 8.63, z: 3.6, rotY: 0, color: '#c4283a', status: 'keep', elevation: 0.62 },
+      { name: 'Arranhador cacto', kind: 'cacto', width: 0.3, depth: 0.3, height: 0.58, x: 8.2, z: 3.66, rotY: 0, color: '#3f8f55', status: 'keep' },
+      { name: 'Toca preta dos gatos', kind: 'toca', width: 0.55, depth: 0.5, height: 0.28, x: 5.8, z: 3, rotY: 0.4, color: '#232427', status: 'keep' },
+      { name: 'Sofá com capa e almofadas', kind: 'sofa-capa', width: 2.04, depth: 1.33, height: 0.9, x: 8.67, z: 4.91, rotY: -Math.PI / 2, color: '#aebccd', status: 'keep' },
+      { name: 'Painel de madeira da TV', kind: 'painel-liso', width: 2.02, depth: 0.07, height: 2.25, x: 6.495, z: 5.06, rotY: Math.PI / 2, color: '#66574f', status: 'keep' },
+      { name: 'Rack branco', kind: 'rack-sala', width: 2, depth: 0.45, height: 0.45, x: 6.755, z: 4.99, rotY: Math.PI / 2, color: '#f0f0ec', status: 'keep' },
+      { name: 'Porta-retrato dourado do rack', kind: 'porta-retrato', width: 0.16, depth: 0.04, height: 0.22, x: 6.64, z: 5.62, rotY: Math.PI / 2, color: '#c9a24a', status: 'keep', elevation: 0.45 },
+      { name: 'Planta do rack', kind: 'planta-pequena', width: 0.22, depth: 0.22, height: 0.18, x: 6.75, z: 5.3, rotY: 0, color: '#dfe3e0', status: 'keep', elevation: 0.45 },
+      { name: 'TV da sala', kind: 'tv-articulada', width: 1.23, depth: 0.05, height: 0.69, x: 6.64, z: 5.11, rotY: 1.471, color: '#1b1d20', status: 'keep', elevation: 0.99 },
+      { name: 'Prateleira do painel', kind: 'prateleira', width: 1.02, depth: 0.2, height: 0.07, x: 6.63, z: 5.52, rotY: Math.PI / 2, color: '#f0f0ec', status: 'keep', elevation: 1.75 },
+      { name: 'Porta-retratos da prateleira', kind: 'quadrinho', width: 0.15, depth: 0.02, height: 0.2, x: 6.62, z: 5.62, rotY: Math.PI / 2, color: '#b9a88f', status: 'keep', elevation: 1.82 },
+      { name: 'Quadrinho com frase', kind: 'quadrinho-frase', width: 0.17, depth: 0.02, height: 0.24, x: 6.62, z: 5.35, rotY: Math.PI / 2, color: '#f4f2ee', status: 'keep', elevation: 1.82 },
+      { name: 'Planta pendente', kind: 'planta-pendente', width: 0.26, depth: 0.2, height: 0.18, x: 6.64, z: 5.93, rotY: Math.PI / 2, color: '#5d8a55', status: 'keep', elevation: 1.82 },
+      { name: 'Ar-condicionado da sala', kind: 'ar', width: 0.85, depth: 0.22, height: 0.29, x: 6.57, z: 4.93, rotY: Math.PI / 2, color: '#f4f4f2', status: 'keep', elevation: 2.32 },
+      { name: 'Cortina da sacada', kind: 'cortina-presa', width: 1.88, depth: 0.08, height: 2.5, x: 7.94, z: 5.99, rotY: Math.PI, color: '#b7c0cb', status: 'keep' },
+      { name: 'Quadro de fotos', kind: 'quadro-fotos', width: 1.05, depth: 0.03, height: 0.58, x: 5.61, z: 4.035, rotY: Math.PI, color: '#2b2b2d', status: 'keep', elevation: 1.3 },
+      { name: 'Peixe de madeira com terço', kind: 'peixe', width: 0.27, depth: 0.03, height: 0.7, x: 8.376, z: 0.37, rotY: Math.PI / 2, color: '#5b3424', status: 'keep', elevation: 1.1 },
+      { name: 'Meia da porta', kind: 'meia', width: 0.16, depth: 0.03, height: 0.34, x: 8.7, z: 0.09, rotY: 0, color: '#1d1d20', status: 'keep', elevation: 1.35 },
+      { name: 'Quadros de energia', kind: 'quadro-luz', width: 0.6, depth: 0.03, height: 0.4, x: 9.325, z: 0.36, rotY: -Math.PI / 2, color: '#f2f1ec', status: 'keep', elevation: 1.4 },
+      { name: 'Câmera da parede', kind: 'camera', width: 0.06, depth: 0.08, height: 0.1, x: 9.3, z: 3.65, rotY: -Math.PI / 2, color: '#222428', status: 'keep', elevation: 1.02 },
+      { name: 'Arandela de quadrinhos', kind: 'arandela', width: 0.22, depth: 0.05, height: 0.16, x: 9.315, z: 4.72, rotY: -Math.PI / 2, color: '#8a5a38', status: 'keep', elevation: 1.98 },
+      { name: 'Cadeira giratória', kind: 'cadeira', width: 0.55, depth: 0.55, height: 0.9, x: 8.94, z: 6.99, rotY: -Math.PI / 2, color: '#3c3f44', status: 'keep' },
+      { name: 'Condensadora do ar', kind: 'box', width: 0.8, depth: 0.32, height: 0.55, x: 6.62, z: 6.84, rotY: Math.PI / 2, color: '#eef0f1', status: 'keep', elevation: 1.9 },
+      { name: 'Caixa de areia', kind: 'box', width: 0.55, depth: 0.42, height: 0.25, x: 6.78, z: 7.19, rotY: 0, color: '#9a9ea3', status: 'keep' },
+      { name: 'Tapete da sacada', kind: 'tapete', width: 0.6, depth: 0.9, height: 0.01, x: 7.8, z: 7.14, rotY: 0, color: '#bdb7ad', status: 'keep' },
       { name: 'Armário alto (vassoureiro)', kind: 'armario', width: 0.45, depth: 0.5, height: 2.2, x: 3.79, z: 1.33, rotY: Math.PI, color: '#8a6a52', status: 'keep' },
-      { name: 'Tapete da cozinha', kind: 'tapete', width: 0.6, depth: 1.8, height: 0.01, x: 6.35, z: 1.02, rotY: Math.PI / 2, color: '#a9adb2', status: 'keep' },
-      { name: 'Mesa de jantar', kind: 'mesa-toalha', width: 1.47, depth: 0.87, height: 0.76, x: 7.9, z: 3.0, rotY: 0, color: '#ece6da', status: 'keep' },
-      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 7.55, z: 2.38, rotY: 0, color: '#e4decf', status: 'keep' },
-      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 8.25, z: 2.38, rotY: 0, color: '#e4decf', status: 'keep' },
-      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 7.55, z: 3.62, rotY: Math.PI, color: '#e4decf', status: 'keep' },
-      { name: 'Cadeira de jantar', kind: 'cadeira-concha', width: 0.55, depth: 0.56, height: 0.79, x: 8.25, z: 3.62, rotY: Math.PI, color: '#e4decf', status: 'keep' },
-      { name: 'Espelho grande', kind: 'espelho', width: 1.2, depth: 0.02, height: 1.5, x: 9.59, z: 2.97, rotY: -Math.PI / 2, color: '#d6dde3', status: 'keep', elevation: 0.7 },
-      { name: 'Carrinho sapateira', kind: 'carrinho', width: 0.75, depth: 0.38, height: 0.65, x: 9.41, z: 2.97, rotY: -Math.PI / 2, color: '#3a3d42', status: 'keep' },
-      { name: 'Arranhador dos gatos', kind: 'box', width: 0.5, depth: 0.5, height: 1.05, x: 9.32, z: 2.33, rotY: 0, color: '#7d7f82', status: 'keep' },
-      { name: 'Ventilador de coluna', kind: 'ventilador', width: 0.42, depth: 0.42, height: 1.25, x: 6.0, z: 3.8, rotY: 0, color: '#3a3d42', status: 'keep' },
-      { name: 'Sofá com capa e manta', kind: 'sofa-capa', width: 2.2, depth: 0.95, height: 0.9, x: 9.125, z: 4.85, rotY: -Math.PI / 2, color: '#aebccd', status: 'keep' },
-      { name: 'Rack branco', kind: 'rack-nicho', width: 2.0, depth: 0.4, height: 0.4, x: 6.72, z: 5.0, rotY: Math.PI / 2, color: '#efeeeb', status: 'keep' },
-      { name: 'TV da sala', kind: 'tv', width: 1.12, depth: 0.06, height: 0.65, x: 6.53, z: 5.0, rotY: Math.PI / 2, color: '#2b2e33', status: 'keep', elevation: 1.05 },
-      { name: 'Ar-condicionado da sala', kind: 'box', width: 0.85, depth: 0.22, height: 0.28, x: 6.6, z: 5.0, rotY: Math.PI / 2, color: '#f4f4f2', status: 'keep', elevation: 2.25 },
-      { name: 'Cortina da sacada', kind: 'cortina', width: 2.1, depth: 0.1, height: 2.4, x: 7.6, z: 5.88, rotY: Math.PI, color: '#e9e6e1', status: 'keep' },
-      { name: 'Mesa lateral', kind: 'mesa-centro', width: 0.4, depth: 0.4, height: 0.55, x: 9.38, z: 3.545, rotY: 0, color: '#a07c5b', status: 'keep' },
-      { name: 'Árvore de Natal', kind: 'arvore-natal', width: 0.35, depth: 0.35, height: 0.6, x: 9.38, z: 3.545, rotY: 0, color: '#ecd174', status: 'keep', elevation: 0.55 },
-      { name: 'Planta de chão', kind: 'planta', width: 0.45, depth: 0.45, height: 0.65, x: 8.95, z: 3.45, rotY: 0, color: '#d9cbbb', status: 'keep' },
-      { name: 'Planta do painel', kind: 'planta', width: 0.3, depth: 0.25, height: 0.6, x: 6.6, z: 5.75, rotY: Math.PI / 2, color: '#e6dccf', status: 'keep', elevation: 1.85 },
-      { name: 'Cadeira giratória', kind: 'cadeira', width: 0.55, depth: 0.55, height: 0.9, x: 9.2, z: 6.85, rotY: -Math.PI / 2, color: '#3c3f44', status: 'keep' },
-      { name: 'Condensadora do ar', kind: 'box', width: 0.8, depth: 0.32, height: 0.55, x: 6.62, z: 6.7, rotY: Math.PI / 2, color: '#eef0f1', status: 'keep', elevation: 1.9 },
-      { name: 'Caixa de areia', kind: 'box', width: 0.55, depth: 0.42, height: 0.25, x: 6.78, z: 7.05, rotY: 0, color: '#9a9ea3', status: 'keep' },
-      { name: 'Tapete da sacada', kind: 'tapete', width: 0.6, depth: 0.9, height: 0.01, x: 7.8, z: 7.0, rotY: 0, color: '#bdb7ad', status: 'keep' },
-      { name: 'Quadro de fotos', kind: 'quadro', width: 1.0, depth: 0.03, height: 0.65, x: 4.85, z: 4.04, rotY: Math.PI, color: '#2b2b2d', status: 'keep', elevation: 1.3 },
       { name: 'Passadeira do corredor', kind: 'tapete', width: 0.6, depth: 1.4, height: 0.01, x: 4.49, z: 3.59, rotY: Math.PI / 2, color: '#d3ccc0', status: 'keep' },
       { name: 'Espelho do banheiro social', kind: 'espelho', width: 0.8, depth: 0.02, height: 1.15, x: 4.6, z: 1.73, rotY: 0, color: '#d6dde3', status: 'keep', elevation: 1.0 },
       { name: 'Tapete do box', kind: 'tapete', width: 0.45, depth: 0.65, height: 0.01, x: 3.2, z: 2.6, rotY: 0, color: '#2f3135', status: 'keep' },
@@ -142,17 +191,20 @@ const APTO_SKETCH = {
  * Mantém posição, giro, cor e status que a pessoa tenha mudado; o resto da lista não é tocado.
  */
 export function upgradeSavedFurniture(planId, furniture) {
-  const preset = planId === 'apto-2q' ? PLAN_PRESETS[planId].furniture : null;
-  if (!preset) return furniture;
+  if (planId !== 'apto-2q') return furniture;
   const untouchedSketch = furniture.length === 6 && furniture.every((f) => {
     const at = APTO_SKETCH[f.name];
     return at && Math.abs(f.x - at[0]) < 0.02 && Math.abs(f.z - at[1]) < 0.02;
   });
-  if (untouchedSketch) return preset.map((f) => ({ ...f }));
+  return untouchedSketch ? APTO_014.furniture.map((f) => ({ ...f })) : modelosFieis(furniture);
+}
+
+/** Só troca o modelo genérico pelo fiel, peça por peça: não acrescenta nem tira nada. */
+function modelosFieis(furniture) {
   return furniture.map((f) => {
     const old = APTO_OLD_FURNITURE.find((o) => o.name === f.name && o.kind === f.kind);
     if (!old || f.isCustomGlb) return f;
-    const targets = preset.filter((p) => p.name === (old.to || old.name));
+    const targets = APTO_014.furniture.filter((p) => p.name === (old.to || old.name));
     if (targets.length === 0) return f;
     const slot = old.at.findIndex(([x, z]) => Math.abs(f.x - x) < 0.02 && Math.abs(f.z - z) < 0.02);
     const target = targets[Math.min(Math.max(slot, 0), targets.length - 1)];
@@ -165,12 +217,212 @@ export function upgradeSavedFurniture(planId, furniture) {
   });
 }
 
-/** Medidas que a foto da planta não deixou fechar; conferir com trena. */
+/** Peça de fábrica da 0.14.0 → a que entra no lugar (null: não aparece no vídeo, sai). As outras mantêm o nome. */
+const SUCESSOR = {
+  'Carrinho sapateira': 'Carrinho de metal (sapateira)', 'Ventilador de coluna': null, 'Sofá com capa e manta': 'Sofá com capa e almofadas',
+  'Mesa lateral': 'Mesa lateral redonda', 'Planta de chão': 'Palmeira em vaso claro', 'Planta do painel': 'Planta pendente',
+};
+/** Peça nova que só faz sentido sobre (ou junto de) outra: entra só se a de baixo não foi mexida. */
+const APOIO = {
+  'Árvore de madeira do carrinho': 'Carrinho sapateira', 'Porta-retrato dourado do rack': 'Rack branco', 'Planta do rack': 'Rack branco',
+  'Árvore de Natal': 'Mesa lateral',
+};
+/** Peças fixas que a 0.15.0 criou (as outras já existiam). */
+const OBRA_NOVA = /^(pilar-entrada|coluna-cozinha|azulejo-cozinha|meio-|nicho-)/;
+const perto = (a, b, tol) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < tol;
+const giroIgual = (a, b) => Math.abs(Math.sin((a - b) / 2)) < 0.01;
+const intacto = (f, o) => f.name === o.name && f.kind === o.kind && !f.isCustomGlb && perto(f.x, o.x, 0.02) && perto(f.z, o.z, 0.02)
+  && giroIgual(f.rotY || 0, o.rotY || 0) && ['width', 'depth', 'height', 'elevation'].every((k) => perto(f[k], o[k], 0.011))
+  && String(f.color).toLowerCase() === o.color && (f.status || 'keep') === o.status;
+
+/**
+ * Projeto salvo antes da 0.15.0: leva a sala e a cozinha para as medidas e peças do vídeo.
+ * Só troca o que está exatamente como saiu de fábrica. Roda uma vez só (marca `rev` na planta). `aviso`:
+ *  - 'sala-nova': atualizou;
+ *  - 'moveis': não dá para saber o que a pessoa apagou (lista vazia ou curta). Nada muda; fica `salaPendente` e a tela
+ *    oferece colocar os móveis (chamar de novo com `forcar`);
+ *  - 'planta': paredes, portas ou janelas da sala foram mexidas. Nada muda; a tela oferece abrir a sala nova à parte;
+ *  - ausente: nada a fazer.
+ */
+export function atualizarProjeto(plan, furniture = [], { forcar = false } = {}) {
+  const novo = plan?.id === 'apto-2q' ? PLAN_PRESETS[plan.id] : null;
+  if (!novo || (plan.rev >= novo.rev && !(forcar && plan.salaPendente))) return { plan, furniture };
+  const lista = furniture || [];
+  if (intactoDa03(plan, lista)) {
+    return { plan: structuredClone(novo), furniture: structuredClone(novo.furniture), aviso: 'sala-nova' };
+  }
+  const fieis = modelosFieis(lista); // blocos genéricos já com o modelo fiel, no lugar em que estavam
+  const adiar = (motivo) => ({ plan: { ...structuredClone(plan), rev: novo.rev, salaPendente: motivo }, furniture: lista, aviso: motivo });
+  if (!salaDeFabrica(plan, novo)) return adiar('planta');
+
+  const doEsboco = veioDoEsboco(lista);
+  // Da 0.6 em diante eram 41 peças: com menos da metade delas, a pessoa pode ter esvaziado de propósito.
+  const conhecidas = APTO_014.furniture.length - faltam(fieis);
+  if (!forcar && !doEsboco && conhecidas < APTO_014.furniture.length / 2) return adiar('moveis');
+
+  const p = { ...structuredClone(plan), rev: novo.rev, giroSol: novo.giroSol, foco: { ...novo.foco } };
+  delete p.salaPendente;
+  const salas = new Set(APTO_014.rooms.map((r) => r.id));
+  for (const r of p.rooms) {
+    const n = novo.rooms.find((x) => x.id === r.id);
+    if (salas.has(r.id)) Object.assign(r, { x: n.x, z: n.z, w: n.w, d: n.d });
+    if (n.floor === 'assoalho' && r.floor === 'wood-light' && !r.floorSkin) r.floor = n.floor;
+  }
+  p.openings = p.openings.map((o) => {
+    const mudou = APTO_014.openings.some((v) => v.id === o.id);
+    return mudou ? { ...o, ...novo.openings.find((n) => n.id === o.id) } : o;
+  });
+  // Luzes e peças fixas: só as da sala e da cozinha; as dos outros cômodos podem ter mudado com eles.
+  const daSala = (l) => salas.has(l.room) || l.room === 'circulacao';
+  const existe = (l) => p.rooms.some((r) => r.id === l.room);
+  p.lights = p.lights?.length
+    ? [...structuredClone(novo.lights.filter(daSala)), ...p.lights.filter((l) => !daSala(l))]
+    : structuredClone(novo.lights.filter(existe)); // a 0.4 não tinha luminárias
+  const entram = novo.fixtures.filter((f) => OBRA_NOVA.test(f.id) || (f.x > 6.4 && f.z > 6));
+  const saem = new Set([...APTO_014.fixtures, ...entram.map((f) => f.id)]);
+  p.fixtures = [...structuredClone(entram), ...(p.fixtures || []).filter((f) => !saem.has(f.id))];
+  return { plan: p, furniture: trocarMoveis(p, lista, fieis, novo, doEsboco, forcar), aviso: 'sala-nova' };
+}
+
+/** A sala e a cozinha estão com as paredes, portas e janelas de fábrica, e nada novo encosta nelas? */
+function salaDeFabrica(plan, novo) {
+  const salas = APTO_014.rooms.map((r) => r.id);
+  // A limpeza preenche os campos que faltam do mesmo jeito dos dois lados.
+  const fabrica = sanitizePlan({ rooms: APTO_014.rooms, openings: APTO_014.openings }).openings;
+  const atual = sanitizePlan(plan);
+  const igual = (x, v, campos) => x && campos.every((k) => (typeof v[k] === 'number' ? perto(x[k], v[k], 0.006) : (x[k] ?? null) === (v[k] ?? null)));
+  const doPreset = new Set(novo.openings.map((o) => o.id));
+  return APTO_014.rooms.every((r) => igual(atual.rooms.find((x) => x.id === r.id), r, ['x', 'z', 'w', 'd']))
+    && fabrica.every((v) => igual(atual.openings.find((o) => o.id === v.id), v, ['kind', 'x', 'z', 'width', 'height', 'sill', 'hinge', 'into']))
+    && atual.rooms.every((r) => novo.rooms.some((n) => n.id === r.id)) // cômodo novo pode estar encostado na sala
+    && !salas.some((id) => openingsOfRoom(atual, id).some(({ opening: o }) => !doPreset.has(o.id))) // abertura criada numa parede que andaria
+    && !(plan.cenarios || []).some((c) => [...(c.remove || []), ...(c.altera || []).map((a) => a.id)].some((id) => salas.includes(id)));
+}
+
+/** Esboço de seis peças (0.4 e 0.5): nenhuma peça estranha e ao menos uma que só ele tinha, com a medida dele. */
+function veioDoEsboco(lista) {
+  return lista.length > 0 && lista.length <= ESBOCO.length
+    && lista.every((f) => ESBOCO.some((e) => e.nomes.includes(f.name)))
+    && lista.some((f) => ESBOCO.some((e) => e.so && e.nomes.includes(f.name) && perto(f.width, e.so[0], 0.011) && perto(f.depth, e.so[1], 0.011)));
+}
+
+/** Quantas peças de fábrica da 0.14.0 não estão mais na lista (pelo nome). */
+function faltam(lista) {
+  const nomes = lista.map((f) => f.name);
+  return APTO_014.furniture.filter((o) => { const i = nomes.indexOf(o.name); if (i >= 0) nomes.splice(i, 1); return i < 0; }).length;
+}
+
+const CONJUNTO = ['Mesa de jantar', 'Cadeira de jantar'];
+
+function trocarMoveis(p, lista, fieis, novo, doEsboco, forcar) {
+  const sobra = structuredClone(novo.furniture);
+  const pegar = (nome) => { const k = sobra.findIndex((f) => f.name === nome); return k < 0 ? null : sobra.splice(k, 1)[0]; };
+  // Fábrica de onde o projeto saiu: o esboço de seis peças ou a lista completa (0.6 em diante).
+  const fabrica = doEsboco
+    ? ESBOCO.map((e) => ({ nome: e.vira, vira: e.vira, igual: (f) => noLugar(f, e) }))
+    : APTO_014.furniture.map((o, k) => ({
+      nome: o.name, vira: o.name in SUCESSOR ? SUCESSOR[o.name] : o.name,
+      igual: (f) => [o, ...(ANTES_014[k] || []).map((a) => ({ ...o, ...a }))].some((v) => intacto(f, v)),
+    }));
+  // Cada peça da pessoa: `nova` é a que entra no lugar; sem `nova`, a dela fica (`sai`: não existe no vídeo).
+  const usados = new Set();
+  const pecas = fieis.map((f, n) => {
+    const k = fabrica.findIndex((o, q) => !usados.has(q) && (o.igual(f) || o.igual(lista[n])));
+    if (k < 0) return { dela: acomodar(f), mexida: true };
+    usados.add(k);
+    const nova = fabrica[k].vira && pegar(fabrica[k].vira);
+    return { dela: acomodar(f), nova: nova ? { ...f, ...nova, id: f.id } : null, sai: !fabrica[k].vira };
+  });
+  // O que sobrou da fábrica foi mexido ou apagado: a peça nova equivalente não entra por cima.
+  // No pedido da pessoa ("Colocar os móveis"), só fica de fora o que ela já tem.
+  const tocados = new Set();
+  fabrica.forEach((o, k) => {
+    if (usados.has(k)) return;
+    const tem = pecas.some((q) => q.mexida && q.dela.name === o.nome);
+    if (forcar && !tem) return;
+    tocados.add(o.nome);
+    if (o.vira) pegar(o.vira);
+  });
+
+  // Mesa e cadeiras andam juntas: se a pessoa mexeu em alguma, o conjunto fica onde ela pôs.
+  const doConjunto = pecas.filter((q) => CONJUNTO.includes(q.dela.name));
+  const mesa = doConjunto.find((q) => q.dela.name === CONJUNTO[0]);
+  const semMesa = !doEsboco && doConjunto.length > 0 && !mesa; // apagou a mesa: as cadeiras não andam sozinhas
+  if (semMesa || doConjunto.some((q) => q.mexida)) {
+    const lugares = mesa?.mexida ? cadeirasEmVolta(mesa.dela, pecas.filter((q) => q.nova && !CONJUNTO.includes(q.dela.name)).map((q) => q.nova)) : [];
+    for (const q of doConjunto) {
+      if (q.mexida || q === mesa) { q.nova = null; continue; }
+      const v = lugares.shift();
+      q.nova = null;
+      if (v) q.dela = { ...q.dela, x: v.x, z: v.z, rotY: v.rotY };
+    }
+    while (pegar(CONJUNTO[1]));
+    // O esboço não tinha cadeiras: entram em volta de onde a mesa está.
+    if (doEsboco && mesa) pecas.push(...lugares.map((v) => ({ dela: v, mexida: true })));
+  }
+
+  // Peça nova que bateria numa que ficou: a pessoa continua com a dela, no lugar em que estava.
+  const fica = (q) => !q.nova && !q.sai;
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    const paradas = pecas.filter(fica).map((q) => q.dela);
+    for (const q of pecas) {
+      if (q.nova && paradas.some((m) => sobrepostos(m, q.nova))) { q.nova = null; mudou = true; }
+    }
+  }
+  const paradas = pecas.filter(fica).map((q) => q.dela);
+  const cabe = (f) => p.rooms.some((r) => f.x > r.x && f.x < r.x + r.w && f.z > r.z && f.z < r.z + r.d);
+  const entram = sobra.filter((f) => {
+    const cozinha = f.x > 5.33 && f.z < 2.6 && f.x < 8.3 && !CONJUNTO.includes(f.name); // eram peças fixas: sempre entram
+    return cozinha || (cabe(f) && !tocados.has(APOIO[f.name]) && !paradas.some((m) => sobrepostos(m, f)));
+  });
+  return [...pecas.filter((q) => !q.sai).map((q) => q.nova || q.dela), ...entram];
+}
+
+const noLugar = (f, e) => e.nomes.includes(f.name) && !f.isCustomGlb && perto(f.x, e.x, 0.02) && perto(f.z, e.z, 0.02)
+  && giroIgual(f.rotY || 0, e.rotY) && (f.status || 'keep') === 'keep' && CORES_ESBOCO.has(String(f.color).toLowerCase());
+/** Cores com que o esboço saía, antes e depois da troca pelos modelos fiéis. */
+const CORES_ESBOCO = new Set(['#d9d4cc', '#f1f0ec', '#c4aa8c', '#d8d2c8', '#e7e4df', '#c8b69d', ...APTO_014.furniture.map((f) => f.color)]);
+
+function intactoDa03(plan, lista) {
+  const r = plan.rooms || [];
+  return r.length === PLANTA_03.rooms.length && lista.length === PLANTA_03.furniture.length
+    && PLANTA_03.rooms.every(([id, x, z, w, d]) => r.some((q) => q.id === id && perto(q.x, x, 0.006) && perto(q.z, z, 0.006) && perto(q.w, w, 0.006) && perto(q.d, d, 0.006)))
+    && PLANTA_03.furniture.every(([nome, x, z]) => lista.some((f) => f.name === nome && perto(f.x, x, 0.02) && perto(f.z, z, 0.02)));
+}
+
+/** Quatro cadeiras nos lados compridos da mesa; mais para baixo do tampo quando esbarrariam em algo. */
+function cadeirasEmVolta(mesa, obstaculos) {
+  const cadeira = PLAN_PRESETS['apto-2q'].furniture.find((f) => f.name === 'Cadeira de jantar');
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const c = Math.cos(mesa.rotY || 0);
+  const s = Math.sin(mesa.rotY || 0);
+  return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
+    const x = a * mesa.width * 0.24;
+    const em = (folga) => {
+      const z = b * (mesa.depth / 2 + folga);
+      return { ...cadeira, x: r3(mesa.x + x * c + z * s), z: r3(mesa.z - x * s + z * c), rotY: r3((mesa.rotY || 0) + (b < 0 ? 0 : Math.PI)) };
+    };
+    return [0.12, 0.06, 0].map(em).find((v) => !obstaculos.some((o) => sobrepostos(v, o))) || em(0.12);
+  });
+}
+
+/** Peça que a pessoa mexeu: fica onde está; só acompanha a parede que mudou de lugar (sala mais estreita, sacada adiante). */
+function acomodar(f) {
+  const s = Math.abs(Math.sin(f.rotY || 0));
+  const c = Math.abs(Math.cos(f.rotY || 0));
+  const meia = ((f.width || 0) * c + (f.depth || 0) * s) / 2;
+  if (!(f.x > 6.4 && f.z < 7.54)) return f;
+  const x = f.x + meia > 9.34 ? Math.round((9.34 - meia) * 1000) / 1000 : f.x;
+  const z = f.z > 6 ? Math.round((f.z + 0.14) * 1000) / 1000 : f.z;
+  return x === f.x && z === f.z ? f : { ...f, x, z };
+}
+
+/** Medidas que ainda precisam de trena. */
 export const PLAN_PENDING = {
   'apto-2q': [
-    'Largura da sala (3,15 m na cota de cima) e do Dormitório 01 (2,62 m na de baixo): as duas cadeias de cotas diferem 24 cm.',
-    'Comprimento da sala de jantar + estar: usei 5,34 m da frente da bancada até a porta da sacada.',
+    'Largura da sala, da parede da TV à do sofá: usei 2,88 m (vídeo). A planta tem duas cadeias de cotas que diferem 24 cm; a outra daria 3,14 m.',
+    'Comprimento, da frente da bancada até a porta da sacada: usei 5,44 m (vídeo); pela planta daria 5,30 m.',
     'Sacada: 2,28 × 1,34 m mais o nicho da pia à direita (incluí o nicho na sacada).',
-    'Posição exata da porta de entrada e da geladeira.',
   ],
 };

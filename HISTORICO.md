@@ -25,6 +25,14 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - `colab/video-para-splat.ipynb` v1 (não rodado ainda): quadros nítidos → 8 vistas por quadro 360 → pycolmap sequencial → gsplat `simple_trainer.py --save_ply` → `.ply` no Drive.
 - URL: `luz=noite`, `foto=1`.
 
+## v0.15.0 (22/12/2026)
+- Sala e cozinha do apto pelas medidas do vídeo; marcenaria e eletros deixaram de ser peças fixas e viraram móveis (`src/moveis-apto.js`). Medidas pendentes de trena em `PLAN_PENDING`.
+- Visual: `src/refino.js` soma passadas com a câmera parada (sol, céu e uma lâmpada por vez); em movimento, luz simples. `src/malhas.js` funde por material e desenha o contorno; `src/arestas.js` tira o risco das emendas. Extrusão sem chanfro perde as tampas no three 0.175: usar chanfro de tamanho zero.
+- `giroSol: 158` na planta: azimute para onde aponta o alto do desenho.
+- Projeto antigo (`atualizarProjeto`): só troca o que está como saiu de fábrica (`src/apto-antigo.js`). Paredes ou aberturas da sala mexidas, ou lista curta demais para saber o que foi apagado: nada muda e a aba Explorar oferece (`salaPendente`). Sempre com cópia antes (`src/copias.js`, uma chave por cópia); sem cópia, não atualiza.
+- Mesa e cadeiras são um conjunto: mexeu em uma, ficam todas onde a pessoa pôs.
+- Controles de scan (Splat, Malha) só aparecem com scan carregado.
+
 ## v0.14.1 (22/12/2026)
 - Selo de versão no canto e folha "O que há de novo" (`src/novidades.js` lê `version.json` e `novidades.json`). A cada versão, atualizar `novidades.json`: o teste cobra.
 

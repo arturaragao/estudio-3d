@@ -3,27 +3,36 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.14.1';
-import { buildPlan } from './plan-builder.js?v=0.14.1';
-import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.14.1';
-import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.14.1';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.14.1';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.14.1';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.14.1';
+import { buildDemoRoom } from './demo-room.js?v=0.15.0';
+import { buildPlan } from './plan-builder.js?v=0.15.0';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.15.0';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.15.0';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.15.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.15.0';
+import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.15.0';
+import { ajustarContorno } from './malhas.js?v=0.15.0';
+import { Refino } from './refino.js?v=0.15.0';
 import {
   CITIES,
   REFORM_STATUS,
-  checkCollision,
-  isTuckedChair,
+  WALL_LIFT,
+  sobrepostos,
   clampFurnitureToRoom,
   computeSunPosition,
   distance3D,
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.14.1';
-import { disposeCachedTextures } from './materials.js?v=0.14.1';
-import { buildSiteTerrain } from './site-terrain.js?v=0.14.1';
+} from './geometry.js?v=0.15.0';
+import { disposeCachedTextures } from './materials.js?v=0.15.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.15.0';
+
+/** Celular ou tela pequena: resolução, sombra e refinamento menores. */
+const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
+/** Acima desta altura a peça vira tracejado na vista de cima. */
+const ALTO = 1.2;
+/** Altura do corte das paredes na vista de cima (a mesma do plan-builder). */
+const CORTE = 1.36;
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -41,27 +50,19 @@ export class StudioEngine {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVE ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.autoUpdate = false; // a sombra só é refeita quando algo muda
+    this.sombraSuja = true;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xe8eff5);
 
     // Ambiente PBR realista (leve, com fallback seguro para GPUs antigas)
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const roomEnv = new RoomEnvironment();
-      this.envRT = pmrem.fromScene(roomEnv, 0.04);
-      this.scene.environment = this.envRT.texture;
-      roomEnv.dispose();
-      pmrem.dispose();
-    } catch {
-      this.envRT = null;
-    }
+    this._criarAmbiente();
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 160);
     this.camera.position.set(4.6, 3.8, 5.2);
@@ -85,18 +86,29 @@ export class StudioEngine {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(LEVE ? 1024 : 2048, LEVE ? 1024 : 2048);
     this.sunLight.shadow.camera.near = 0.5;
     this.sunLight.shadow.camera.far = 45;
     this.sunLight.shadow.camera.left = -8;
     this.sunLight.shadow.camera.right = 8;
     this.sunLight.shadow.camera.top = 8;
     this.sunLight.shadow.camera.bottom = -8;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.0002;
+    this.sunLight.shadow.normalBias = 0.014;
     this.scene.add(this.sunLight);
+    // Claridade de preenchimento, sem sombra, do lado da câmera inicial.
+    this.enche = new THREE.DirectionalLight(0xfffdf9, 1);
+    this.enche.position.set(9, 12, 11);
+    this.scene.add(this.enche);
+    // Chão invisível que só recebe a sombra da maquete.
+    this.chao = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.16, depthWrite: false }));
+    this.chao.position.y = -0.064;
+    this.chao.receiveShadow = true;
+    this.chao.raycast = () => {};
+    this.scene.add(this.chao);
 
     this.grid = new THREE.GridHelper(16, 16, 0x9eb2c4, 0xcbd5df);
-    this.grid.position.y = 0.002;
+    this.grid.position.y = -0.066; // embaixo do piso, para não riscar os cômodos
     this.scene.add(this.grid);
 
     this.roomGroup = new THREE.Group();
@@ -149,6 +161,7 @@ export class StudioEngine {
     this.roomMeta = { name: 'Sala Exemplo', width: 5.2, depth: 4.1, height: 2.7 };
     this.doorSwing = null;
     this.wallGroups = [];
+    this.muros = [];
     this.demoController = null;
     this.planData = null;
     this.planView = { ...VISTA_PADRAO }; // andar e cenário mostrados (a planta guardada continua a base)
@@ -179,6 +192,10 @@ export class StudioEngine {
     this.suppressStateChange = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.keysPressed = new Set();
+    this.refino = new Refino(this, { leve: LEVE });
+    this.tracejados = new THREE.Group();
+    this.scene.add(this.tracejados);
+    quandoCarregar((g) => { this._ambientar(g); this.invalidar(); });
 
     this._bindEvents();
     this.loadDemoRoom();
@@ -187,7 +204,69 @@ export class StudioEngine {
     this._animate();
   }
 
+  /** Algo na cena mudou: refaz a sombra e recomeça o refinamento. */
+  invalidar() {
+    this.sombraSuja = true;
+    this.refino?.reiniciar();
+  }
+
+  /** Metal e vidro refletem o ambiente com a força de cada material. */
+  _ambientar(raiz) {
+    const k = this.lightMode === 'noite' ? 0.22 : this.lightMode === 'tarde' ? 0.6 : 1;
+    raiz.traverse((o) => {
+      if (!o.isMesh || o.userData.contorno) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m.userData.reflexo && this.envRT) { m.envMap = this.envRT.texture; m.envMapIntensity = m.userData.reflexo * k; }
+        if (m.userData.parede) m.emissiveIntensity = this.modoLuz.parede * (this.cameraMode === 'walk' ? 1.35 : 1);
+      }
+    });
+  }
+
+  /** Trilhos e pendentes somem só na vista de cima; plafon precisa do teto: aparece só no passeio. */
+  _mostrarLuminarias() {
+    for (const c of this.planLights?.corpos || []) c.visible = this.cameraMode === 'walk' || (this.cameraMode !== 'top' && !c.userData.plafons);
+  }
+
+  get modoLuz() {
+    return LIGHT_MODES[this.lightMode] || LIGHT_MODES.dia;
+  }
+
+  /** Liga ou desliga a sombra das paredes e tetos. */
+  obra(sombra) {
+    for (const m of this.muros || []) m.castShadow = sombra;
+  }
+
+  /** Mapa de reflexos do ambiente (vive na placa de vídeo: refeito se ela reiniciar). */
+  _criarAmbiente() {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const roomEnv = new RoomEnvironment();
+      this.envRT = pmrem.fromScene(roomEnv, 0.04);
+      this.scene.environment = this.envRT.texture;
+      roomEnv.dispose();
+      pmrem.dispose();
+    } catch {
+      this.envRT = null;
+    }
+  }
+
   _bindEvents() {
+    // A placa reiniciou (driver, suspensão, memória): o que estava desenhado se perdeu.
+    this._onContexto = () => {
+      this.refino.esquecer();
+      this._criarAmbiente();
+      this._ambientar(this.roomGroup);
+      this._ambientar(this.furnitureGroup);
+      this.invalidar();
+    };
+    this.canvas.addEventListener('webglcontextrestored', this._onContexto);
+    // Qualquer gesto da pessoa volta ao desenho normal; parada, a cena refina.
+    this._onGesto = (e) => {
+      if (e.type === 'pointermove' && !e.buttons && !this.transformControls.object) return;
+      this.invalidar();
+    };
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'change', 'input', 'keydown', 'keyup', 'wheel']) window.addEventListener(t, this._onGesto, { capture: true, passive: true });
+
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
 
@@ -355,6 +434,19 @@ export class StudioEngine {
   // ---------- CLIQUE E ARRASTO NA CENA ----------
   /** O que está sob o ponteiro: { type: 'furniture'|'wall'|'floor', ... } ou null. Parede visível esconde o que está atrás. */
   _pick(e) {
+    const baixo = this._pickMalha(e);
+    if (baixo?.type === 'furniture' || this.cameraMode !== 'top') return baixo;
+    // Vista de cima: peça do alto (tracejada) responde onde não há móvel embaixo.
+    for (const f of this.furnitureItems) {
+      if (!f.tracejado || !f.mesh.visible) continue;
+      const pt = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.4), new THREE.Vector3());
+      const b = pt && getOrientedFootprintBox(f);
+      if (b && pt.x > b.minX && pt.x < b.maxX && pt.z > b.minZ && pt.z < b.maxZ) return { type: 'furniture', id: f.id, point: pt };
+    }
+    return baixo;
+  }
+
+  _pickMalha(e) {
     this._updatePointer(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const alvos = [];
@@ -365,7 +457,7 @@ export class StudioEngine {
       let visivel = true;
       for (let p = o; p; p = p.parent) visivel = visivel && p.visible;
       // Linhas, marcas de cenário e paredes em modo fantasma não seguram o clique.
-      if (!visivel || !o.isMesh || (o.material?.transparent && o.material.depthWrite === false)) continue;
+      if (!visivel || !o.isMesh || o.userData.contorno || (o.material?.transparent && o.material.depthWrite === false)) continue;
       const u = o.userData;
       if (u.furnitureId) return { type: 'furniture', id: u.furnitureId, point: h.point };
       if (u.isWall && u.roomId && u.side) return { type: 'wall', roomId: u.roomId, side: u.side };
@@ -560,10 +652,60 @@ export class StudioEngine {
   setAutoCutaway(enabled) {
     this.autoCutaway = Boolean(enabled);
     if (!this.autoCutaway) {
-      this.wallGroups.forEach((wg) => {
-        wg.group.visible = true;
-      });
+      this._paredes(() => 'alta');
     }
+  }
+
+  /** Altura de cada parede: 'alta', 'baixa' (entre a câmera e a cena) ou 'corte' (vista de cima). */
+  _paredes(escolher) {
+    let mudou = false;
+    for (const wg of this.wallGroups) {
+      const modo = escolher(wg);
+      if (wg.modo === modo) continue;
+      mudou = true;
+      wg.modo = modo;
+      if (!wg.baixa) { wg.group.visible = modo !== 'baixa'; continue; } // Sala Exemplo: some inteira
+      wg.group.visible = modo === 'alta';
+      wg.baixa.visible = modo === 'baixa';
+      wg.corte.visible = modo === 'corte';
+    }
+    if (!mudou) return;
+    this.demoController?.contornar?.();
+    this._pecasDeParede();
+    this.invalidar();
+  }
+
+  /** Peça pendurada em parede abaixada sai da frente; na vista de cima, a que fica no alto vira tracejado. */
+  _pecasDeParede() {
+    for (const c of [...this.tracejados.children]) { this.tracejados.remove(c); this._disposeObject(c); }
+    const cima = this.cameraMode === 'top' && Boolean(this.planData);
+    const baixas = this.wallGroups.filter((wg) => wg.modo === 'baixa' && wg.face);
+    const pts = [];
+    for (const f of this.furnitureItems) {
+      const base = f.elevation ?? WALL_LIFT[f.kind] ?? 0;
+      const sel = f.id === this.selectedFurnitureId;
+      const b = getOrientedFootprintBox(f);
+      // De cima, peça alta é achatada até a altura do corte: não tomba para fora da parede com a perspectiva.
+      const topo = base + f.height;
+      f.mesh.scale.y = cima && base < ALTO && topo > CORTE ? CORTE / topo : 1;
+      const naBaixa = (base > 0.42 || f.kind.startsWith('cortina')) && baixas.some(({ face }) => {
+        const [m, t] = face.eixo === 'x' ? [b.effW, f.z] : [b.effD, f.x];
+        return Math.abs(Math.abs(f[face.eixo] - face.pos) - m / 2) < 0.1 && t > face.de && t < face.ate;
+      });
+      f.tracejado = cima && base >= ALTO && !sel;
+      const some = f.tracejado || (naBaixa && !sel);
+      for (const c of f.mesh.children) c.visible = !some;
+      if (!f.tracejado || !f.mesh.visible) continue;
+      const c = Math.cos(f.rotY), s = Math.sin(f.rotY), w = f.width / 2, d = Math.max(f.depth, 0.04) / 2;
+      const q = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [f.x + x * c + z * s, f.z - x * s + z * c]);
+      q.forEach(([x, z], i) => { const [x2, z2] = q[(i + 1) % 4]; pts.push(new THREE.Vector3(x, 1.4, z), new THREE.Vector3(x2, 1.4, z2)); });
+    }
+    if (!pts.length) return;
+    const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x5b6070, dashSize: 0.055, gapSize: 0.045, depthTest: false }));
+    l.computeLineDistances();
+    l.renderOrder = 4;
+    l.raycast = () => {};
+    this.tracejados.add(l);
   }
 
   setComparisonMode(mode) {
@@ -585,7 +727,9 @@ export class StudioEngine {
         this._applyStatusVisual(item, isBefore);
       }
     }
+    this._pecasDeParede();
     this._applyClipEffectsOnly();
+    this.invalidar();
   }
 
   setEnvironmentMode(mode, plateau) {
@@ -599,7 +743,13 @@ export class StudioEngine {
     this.measureGroup.visible = !isSite;
     this.grid.visible = !isSite && this.gridVisible;
     this.siteGroup.visible = isSite;
+    this.chao.visible = this.enche.visible = this.tracejados.visible = !isSite;
     this.scene.fog = null;
+    this.renderer.toneMapping = isSite ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+    if (isSite) this.renderer.toneMappingExposure = 1.06;
+    if (isSite && this.envRT) this.scene.environmentIntensity = 1;
+    this.sunLight.color.set(isSite ? 0xfff5e4 : this.modoLuz.solCor);
+    this.invalidar();
 
     if (isSite) {
       this.transformControls.detach();
@@ -618,7 +768,7 @@ export class StudioEngine {
       this.sunLight.shadow.camera.top = 8;
       this.sunLight.shadow.camera.bottom = -8;
       this.sunLight.shadow.camera.far = 45;
-      this.sunLight.shadow.normalBias = 0;
+      this.sunLight.shadow.normalBias = 0.014;
       this.sunLight.shadow.camera.updateProjectionMatrix();
       if (this._sunArgs) this.updateSun(...this._sunArgs);
       this.setCameraMode(this.cameraMode);
@@ -732,12 +882,14 @@ export class StudioEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.refino?.reiniciar();
   }
 
   setTheme(isDark) {
     this._isDarkTheme = Boolean(isDark);
     this.scene.background = new THREE.Color(isDark ? 0x0e1318 : (LIGHT_MODES[this.lightMode] || LIGHT_MODES.dia).bg);
     this.grid.material.color?.setHex(isDark ? 0x2b3947 : 0xcbd5df);
+    this.invalidar();
   }
 
   setGridVisible(visible) {
@@ -764,7 +916,7 @@ export class StudioEngine {
     this._verMoveis();
     const ghost = mode === 'ghost';
     this.roomGroup.traverse((obj) => {
-      if (!obj.isMesh || !obj.material) return;
+      if (!obj.isMesh || !obj.material || obj.userData.contorno) return;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach((m) => {
         m.wireframe = mode === 'wire';
@@ -779,6 +931,7 @@ export class StudioEngine {
         m.needsUpdate = true;
       });
     });
+    this.invalidar();
   }
 
   clearPlanSplat() {
@@ -813,6 +966,13 @@ export class StudioEngine {
   setCameraMode(mode) {
     this.cameraMode = mode;
     if (this.ceilings) this.ceilings.visible = mode === 'walk';
+    this._mostrarLuminarias();
+    ajustarContorno({ noite: this.lightMode === 'noite', vista: mode });
+    this.obra(mode === 'walk');
+    if (this.envMode !== 'site') this._applyLightLevels();
+    if (mode === 'walk') this._paredes(() => 'alta');
+    this._pecasDeParede();
+    this.invalidar();
     if (this.envMode === 'site') {
       this._frameSite();
       this.controls.update();
@@ -827,11 +987,14 @@ export class StudioEngine {
       this.camera.position.set(fit.walk.eye.x, fit.y + 1.65, fit.walk.eye.z);
       this.controls.target.set(fit.walk.look.x, fit.y + 1.55, fit.walk.look.z);
       this.controls.maxPolarAngle = Math.PI * 0.85;
-      this.wallGroups.forEach((wg) => {
-        wg.group.visible = true;
-      });
     } else {
       // Planta de vários cômodos: vista mais alta e de lado, para as paredes não esconderem os móveis.
+      const foco = fit.y === 0 && this.planData?.foco;
+      if (foco) {
+        this._enquadrarFoco(foco);
+        if (this.splatPlanId) this._applyClipEffectsOnly();
+        return;
+      }
       if (this.planData) this.camera.position.set(fit.cx + fit.size * 0.85, fit.y + fit.size * 1.05, fit.cz + fit.size * 0.3);
       else this.camera.position.set(fit.cx + fit.size * 0.885, fit.size * 0.73, fit.cz + fit.size);
       this.controls.target.set(fit.cx, fit.y + 0.85, fit.cz);
@@ -839,6 +1002,20 @@ export class StudioEngine {
     }
     this.controls.update();
     if (this.splatPlanId) this._applyClipEffectsOnly();
+  }
+
+  /** Vista inicial no cômodo principal, deslocada para a parte da tela que o painel não cobre. */
+  _enquadrarFoco({ x, z }) {
+    const largo = this.camera.aspect > 1;
+    const k = largo ? 1.05 : 1.75;
+    this.controls.target.set(x, 0.7, z);
+    this.camera.position.set(x + 5.9 * k, 0.7 + 5.9 * k, z + 4.5 * k);
+    this.camera.lookAt(this.controls.target);
+    const desvio = new THREE.Vector3(largo ? 1.1 : 0, largo ? 0 : -2.4, 0).applyQuaternion(this.camera.quaternion);
+    this.camera.position.add(desvio);
+    this.controls.target.add(desvio);
+    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.update();
   }
 
   getCameraPose() {
@@ -856,7 +1033,8 @@ export class StudioEngine {
   }
 
   captureScreenshot() {
-    this.renderer.render(this.scene, this.camera);
+    if (this._podeRefinar() && this.refino.pronto) this.refino.apresentar();
+    else this._desenhar();
     return this.canvas.toDataURL('image/png');
   }
 
@@ -977,6 +1155,10 @@ export class StudioEngine {
     this.doorSwing = null;
     this.sunCenter.set(built.meta.center.x, 0, built.meta.center.z);
     this.wallGroups = built.wallGroups;
+    this.muros = [];
+    built.root.traverse((o) => { if (o.isMesh && !o.userData.contorno && (o.userData.isWall || o.userData.obra || o.userData.tampa || this.ceilings === o.parent)) this.muros.push(o); });
+    this.obra(this.cameraMode === 'walk');
+    this._ambientar(built.root);
     this.rayTargets = built.structuralMeshes;
     this.demoClippables = [];
     this.setMeshMode(this.meshMode);
@@ -985,7 +1167,12 @@ export class StudioEngine {
     this._applyClipEffectsOnly();
     this._rebuildPlanSelection();
     this._rebuildSurfaceSelection();
+    this._mostrarLuminarias();
+    this.ceilings.visible = this.cameraMode === 'walk';
     this.setLightingMode(this.lightMode);
+    if (this._sunArgs) this.updateSun(...this._sunArgs);
+    this._pecasDeParede();
+    this.invalidar();
     if (opts.clearAll) this._notifyStateChange();
     return built.meta;
   }
@@ -1340,7 +1527,7 @@ export class StudioEngine {
             const tex = m[key];
             if (tex && !tex.userData?.isCached) tex.dispose?.();
           }
-          m.dispose?.();
+          if (!m.userData?.compartilhado) m.dispose?.();
         });
       }
       if (node.dispose) node.dispose();
@@ -1664,6 +1851,8 @@ export class StudioEngine {
       child.userData.furnitureId = id;
     });
 
+    this._ambientar(mesh);
+
     const boxHelper = new THREE.BoxHelper(mesh, 0x2c6b9e);
     boxHelper.visible = false;
 
@@ -1702,8 +1891,11 @@ export class StudioEngine {
   }
 
   selectFurniture(id) {
+    const troca = this.selectedFurnitureId !== id;
     this.selectedFurnitureId = id;
     if (id) this.selectedClipId = null;
+    if (troca && !this.suppressStateChange) this._pecasDeParede();
+    this.invalidar();
 
     for (const item of this.furnitureItems) {
       const sel = item.id === id;
@@ -1772,15 +1964,17 @@ export class StudioEngine {
     const st = REFORM_STATUS[item.status];
     if (!st) return;
     item.mesh.traverse((node) => {
-      if (!node.isMesh || !node.material) return;
+      if (!node.isMesh || !node.material || node.userData.contorno) return;
+      // Vidro e cúpula voltam à própria transparência quando a peça deixa de ser "demolir".
+      const o = (node.material.userData.original ||= { transparent: node.material.transparent, opacity: node.material.opacity });
       if (item.status === 'demolish' && !forceSolid) {
         if (node.userData.isPrimaryTint) node.material.color.set(st.color);
         node.material.transparent = true;
         node.material.opacity = 0.45;
       } else {
         if (node.userData.isPrimaryTint) node.material.color.set(item.color);
-        node.material.transparent = false;
-        node.material.opacity = 1;
+        node.material.transparent = o.transparent;
+        node.material.opacity = o.opacity;
       }
     });
   }
@@ -1833,36 +2027,22 @@ export class StudioEngine {
 
 
   _updateCollisions() {
-    const boxes = this.furnitureItems.map((f) => getOrientedFootprintBox(f));
-    // Faixa de altura de cada peça: tapete no chão e peça de parede acima de outra não contam como batida.
-    const faixa = this.furnitureItems.map((f) => {
-      const base = f.elevation ?? WALL_LIFT[f.kind] ?? 0;
-      return [base, base + f.height];
-    });
-    const plano = (f) => f.height <= 0.03;
-    for (let i = 0; i < this.furnitureItems.length; i++) {
-      let hit = false;
-      for (let j = 0; j < this.furnitureItems.length; j++) {
-        if (i === j || plano(this.furnitureItems[i]) || plano(this.furnitureItems[j])) continue;
-        if (faixa[i][0] >= faixa[j][1] - 0.01 || faixa[j][0] >= faixa[i][1] - 0.01) continue;
-        if (isTuckedChair(this.furnitureItems[i], this.furnitureItems[j])) continue;
-        if (checkCollision(boxes[i], boxes[j])) {
-          hit = true;
-          break;
-        }
-      }
-      const item = this.furnitureItems[i];
+    const L = this.furnitureItems;
+    L.forEach((item, i) => {
+      const hit = L.some((o, j) => i !== j && sobrepostos(item, o));
       item.colliding = hit;
       item.boxHelper.material.color.setHex(hit ? 0xc4727e : 0x2c6b9e);
       item.boxHelper.visible = (hit || item.id === this.selectedFurnitureId) && item.mesh.visible;
-      item.boxHelper.update();
-    }
+      if (item.boxHelper.visible) item.boxHelper.update();
+    });
+    if (this.cameraMode === 'top' && !this.suppressStateChange) this._pecasDeParede();
+    this.invalidar();
   }
 
   // ---------- SOL E SOMBRAS ----------
   updateSun(cityKey, month, hour) {
     const city = CITIES[cityKey] || CITIES.blumenau;
-    const sun = computeSunPosition(city.lat, city.lon, month, hour);
+    const sun = computeSunPosition(city.lat, city.lon, month, hour, this.envMode === 'site' ? 0 : this.planData?.giroSol || 0);
     this._sunArgs = [cityKey, month, hour];
     const dist = this.envMode === 'site' ? this._siteSunDist || 36 : 14;
     const c = this.envMode === 'site' ? new THREE.Vector3() : this.sunCenter;
@@ -1872,7 +2052,7 @@ export class StudioEngine {
       c.z + sun.direction.z * dist
     );
     this.sunLight.target.position.copy(c);
-    this._sunBase = { sun: sun.isDaylight ? 1.45 : 0.15, hemi: sun.isDaylight ? 0.65 : 0.35 };
+    this._sunBase = { dia: sun.isDaylight, sun: sun.isDaylight ? 1.45 : 0.15, hemi: sun.isDaylight ? 0.65 : 0.35 };
     this._applyLightLevels();
     return sun;
   }
@@ -1884,17 +2064,31 @@ export class StudioEngine {
   }
 
   _applyLightLevels() {
-    const m = LIGHT_MODES[this.lightMode] || LIGHT_MODES.dia;
-    const base = this._sunBase || { sun: 1.45, hemi: 0.65 };
+    const m = this.modoLuz;
+    const base = this._sunBase || { dia: true, sun: 1.45, hemi: 0.65 };
     const house = this.envMode !== 'site';
-    this.sunLight.intensity = base.sun * (house ? m.sun : 1);
-    this.hemiLight.intensity = house ? m.hemi * (base.hemi / 0.65) : base.hemi;
+    const dentro = this.cameraMode === 'walk';
     if (house) {
-      this.renderer.toneMappingExposure = m.exposure;
+      this.sunLight.intensity = m.sun * (base.dia ? 1 : 0);
+      this.sunLight.color.set(m.solCor);
+      this.hemiLight.color.set(this.lightMode === 'noite' ? 0x9fb0d8 : 0xeef2f6);
+      this.hemiLight.groundColor.set(this.lightMode === 'noite' ? 0x5d5650 : 0xcfcabf);
+      this.hemiLight.intensity = m.hemi * (base.dia || this.lightMode === 'noite' ? 1 : 0.55);
+      this.enche.intensity = m.enche * (dentro ? 0.35 : 1);
+      this.renderer.toneMappingExposure = m.exposure * (dentro ? 1.2 : 1);
       if (this.scene.background?.isColor && !this._isDarkTheme) this.scene.background.set(m.bg);
-      if (this.envRT) this.scene.environmentIntensity = this.lightMode === 'noite' ? 0.03 : m.hemi / 0.65 * 0.9 + 0.1;
+      if (this.envRT) this.scene.environmentIntensity = m.env;
+      ajustarContorno({ noite: this.lightMode === 'noite', vista: this.cameraMode });
+    } else {
+      this.sunLight.intensity = base.sun;
+      this.hemiLight.color.set(0xf6f9fc);
+      this.hemiLight.groundColor.set(0xc8c0b4);
+      this.hemiLight.intensity = base.hemi;
     }
     this.planLights?.setLevel(house ? m.interior : 0);
+    this._ambientar(this.roomGroup);
+    this._ambientar(this.furnitureGroup);
+    this.invalidar();
   }
 
   // ---------- SERIALIZAÇÃO ----------
@@ -1964,27 +2158,22 @@ export class StudioEngine {
 
   // ---------- AUTO-CUTAWAY & RÓTULOS 3D ----------
   _updateAutoCutaway() {
-    if (!this.autoCutaway || this.cameraMode === 'walk' || this.envMode === 'site') return;
-    if (this.wallGroups.length === 0) return;
-
+    if (this.envMode === 'site' || this.wallGroups.length === 0) return;
     if (this.cameraMode === 'top') {
-      this.wallGroups.forEach((wg) => {
-        wg.group.visible = true;
-      });
+      this._paredes((wg) => (wg.corte ? 'corte' : 'alta'));
       return;
     }
-
+    if (!this.autoCutaway || this.cameraMode === 'walk') {
+      this._paredes(() => 'alta');
+      return;
+    }
     const toCam = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
     toCam.y = 0;
     if (toCam.lengthSq() < 0.01) return;
     toCam.normalize();
-
-    for (const wg of this.wallGroups) {
-      // Se a normal interna da parede aponta na mesma direção que o vetor até a câmera,
-      // a parede está atrás da cena; se aponta contra (dot < -0.25), está entre a câmera e o centro.
-      const dot = wg.normal.dot(toCam);
-      wg.group.visible = dot > -0.22;
-    }
+    // Se a normal interna da parede aponta para a câmera, ela está atrás da cena; se aponta contra, está na frente e abaixa.
+    // Parede da porta da varanda vista de fora: os dois lados abaixam, senão a metade de lá tampa a sala.
+    this._paredes((wg) => { const lado = wg.normal.dot(toCam); return lado < -0.22 || (wg.varanda && lado > 0.22) ? 'baixa' : 'alta'; });
   }
 
   _updateLabelsOverlay() {
@@ -2084,8 +2273,11 @@ export class StudioEngine {
     };
     [this.grid, this.planSelGroup, this.measureGroup, this.clipGroup, this.splatGroup].forEach(hide);
     hide(this.transformControls.getHelper ? this.transformControls.getHelper() : this.transformControls);
+    hide(this.chao);
+    hide(this.tracejados);
     this.scene.traverse((o) => {
-      if (o.isLine || o.isLineSegments || o.isBox3Helper || o.type === 'BoxHelper') hide(o);
+      if (o.isMesh && !o.userData.contorno) for (const m of [o.material].flat()) if (m.userData.parede) m.emissiveIntensity = 0;
+      if (o.isLine || o.isLineSegments || o.userData.contorno || o.isBox3Helper || o.type === 'BoxHelper') hide(o);
     });
     const sky = new mod.GradientEquirectTexture(128);
     sky.topColor.set(this.lightMode === 'noite' ? 0x0b1220 : this.lightMode === 'tarde' ? 0xf3c9a0 : 0xbfd8ef);
@@ -2103,7 +2295,7 @@ export class StudioEngine {
       image: null,
     };
     this.scene.environment = sky;
-    this.scene.environmentIntensity = this.lightMode === 'noite' ? 0.05 : m.hemi + 0.35;
+    this.scene.environmentIntensity = this.lightMode === 'noite' ? 0.05 : this.lightMode === 'tarde' ? 0.67 : 1;
     this.scene.background = sky;
     this.controls.enabled = false;
     this.labelsEl?.replaceChildren();
@@ -2123,6 +2315,7 @@ export class StudioEngine {
     this.scene.background = pt.prevBg;
     pt.sky.dispose();
     this.controls.enabled = true;
+    this._applyLightLevels();
   }
 
   _animate() {
@@ -2165,13 +2358,55 @@ export class StudioEngine {
 
     this.controls.update();
     this._updateAutoCutaway();
+    this._cameraMudou();
+    if (this._podeRefinar()) {
+      if (performance.now() - (this._conferiu || 0) > 700) this._conferirCena();
+      if (this.refino.passo()) return;
+    }
     this._updateLabelsOverlay();
+    this._desenhar();
+  }
+
+  _desenhar() {
+    if (this.sombraSuja || this.envMode === 'site') { this.renderer.shadowMap.needsUpdate = true; this.sombraSuja = false; }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** O refinamento vale para a casa; com scan na tela ou no sítio fica o desenho normal. */
+  _podeRefinar() {
+    return this.envMode === 'house' && this.refino.ligado && !(this.splatMesh && this.splatGroup.visible);
+  }
+
+  _cameraMudou() {
+    this.camera.updateMatrixWorld();
+    const a = [...this.camera.matrixWorld.elements, this.camera.fov, this.camera.aspect];
+    if (this._camAnterior && a.every((v, i) => Math.abs(v - this._camAnterior[i]) < 1e-5)) return;
+    this._camAnterior = a;
+    this.refino.reiniciar();
+  }
+
+  /** Rede de segurança: mudança que não veio de um gesto (nuvem, modelo carregado) também redesenha. */
+  _conferirCena() {
+    this._conferiu = performance.now();
+    let soma = 0;
+    let i = 0;
+    for (const raiz of [this.roomGroup, this.furnitureGroup, this.measureGroup, this.clipGroup, this.planSelGroup, this.surfaceGroup]) {
+      raiz.traverseVisible((o) => {
+        const e = o.matrixWorld.elements;
+        const c = o.material?.color;
+        soma += ((++i * 0.37) % 1 + 0.5) * (e[12] + e[13] * 3 + e[14] * 7 + e[0] * 11 + e[10] * 5 + (c ? c.r + c.g * 2 + c.b * 3 : 0) + (o.material?.opacity ?? 0));
+      });
+    }
+    if (this._soma !== undefined && Math.abs(soma - this._soma) > 1e-6) this.invalidar();
+    this._soma = soma;
   }
 
   dispose() {
     cancelAnimationFrame(this._raf);
     window.removeEventListener('resize', this._onResize);
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'change', 'input', 'keydown', 'keyup', 'wheel']) window.removeEventListener(t, this._onGesto, { capture: true });
+    this.canvas.removeEventListener('webglcontextrestored', this._onContexto);
+    this.refino.dispose();
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('pointerdown', this._onPlanPointerDown, { capture: true });
     this.canvas.removeEventListener('pointermove', this._onPlanPointerMove);

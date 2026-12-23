@@ -1,10 +1,17 @@
 import * as THREE from 'three';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.14.1';
-import { createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.14.1';
-import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.14.1';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.15.0';
+import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.15.0';
+import { arestasDaUniao } from './arestas.js?v=0.15.0';
+import { fundir, linhas, recuarFaces } from './malhas.js?v=0.15.0';
+import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, stairSteps, wallPieces } from './floorplan.js?v=0.15.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
+
+/** Alturas de parede: a que ficaria entre a câmera e a cena abaixa; na vista de cima todas são cortadas e finas. */
+const BAIXA = 0.42;
+const CORTE = 1.36;
+const FINA = 0.0275; // meia espessura no corte
 
 /**
  * Constrói a planta de vários cômodos em 3D com a mesma interface da Sala Exemplo
@@ -16,7 +23,7 @@ const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINIS
  * Cômodos com status (vindos de um cenário): 'construir'/'alterado' ganham piso de destaque leve;
  * 'remover' vira um bloco vermelho translúcido, sem paredes.
  */
-export function buildPlan(plan) {
+export function buildPlan(plan, { contorno = true } = {}) {
   const root = new THREE.Group();
   root.name = plan.name || 'Planta';
   const H = plan.height;
@@ -28,10 +35,15 @@ export function buildPlan(plan) {
 
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xcbe2f0, transparent: true, opacity: 0.28, roughness: 0.06, metalness: 0.05,
+    color: 0xbcd8e4, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
   });
-  const doorMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('#b4703f', 1, 2), roughness: 0.5 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.4, metalness: 0.5 });
+  const doorMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('#ad6c42', 1, 2), roughness: 0.5 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.6 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 });
+  metalMat.userData.reflexo = 0.9;
+  const topoMat = new THREE.MeshStandardMaterial({ color: 0xd9d4cb, roughness: 0.9 });
+  const corteMat = new THREE.MeshBasicMaterial({ color: 0x23262d });
+  const fixas = []; // alvenaria fora das paredes dos cômodos (pilar, coluna, placas)
   const arcMat = new THREE.LineBasicMaterial({ color: 0x7da1b8, transparent: true, opacity: 0.55 });
   const novoMat = new THREE.MeshBasicMaterial({ color: 0x8fd1b0, transparent: true, opacity: 0.35, depthWrite: false });
   const removeMat = new THREE.MeshBasicMaterial({ color: 0xe05a4f, transparent: true, opacity: 0.22, depthWrite: false });
@@ -68,7 +80,11 @@ export function buildPlan(plan) {
       m.renderOrder = 2;
     }
     for (const room of fp.rooms) {
-      const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(findWall(room.wall).color), roughness: 0.9 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(findWall(room.wall).color), roughness: 0.95 });
+      wallMat.emissive.copy(wallMat.color); // claridade rebatida; o motor dá a força conforme a hora
+      wallMat.emissiveIntensity = 0;
+      wallMat.userData.parede = true;
+      const emMetros = (id) => findFloor(id).type === 'assoalho';
       let floorMat = room.floorSkin ? createSurfaceMaterial(room.floorSkin) : createFloorMaterial(findFloor(room.floor));
       const roomGroup = new THREE.Group();
       roomGroup.name = room.name;
@@ -78,7 +94,8 @@ export function buildPlan(plan) {
       const floorMesh = box(roomGroup, room.w, slab, room.d, room.x + room.w / 2, -slab / 2, room.z + room.d / 2, floorMat, {
         structural: true, isFloor: true, castShadow: false, label: room.name, roomId: room.id,
       });
-      if (room.floorSkin) uvEmMetros(floorMesh);
+      const uvPadrao = floorMesh.geometry.attributes.uv.clone();
+      if (room.floorSkin || emMetros(room.floor)) uvEmMetros(floorMesh);
       if (room.status === 'construir' || room.status === 'alterado') {
         const mark = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), novoMat);
         mark.rotation.x = -Math.PI / 2;
@@ -99,16 +116,36 @@ export function buildPlan(plan) {
         group.name = `${room.id}-${side}`;
         roomGroup.add(group);
         const normal = new THREE.Vector3(edge.normal.x, 0, edge.normal.z);
-        wallGroups.push({ key: `${room.id}-${side}`, group, normal, roomId: room.id });
+        const baixa = new THREE.Group();
+        const corte = new THREE.Group();
+        baixa.visible = corte.visible = false;
+        roomGroup.add(baixa, corte);
+        const wg = {
+          key: `${room.id}-${side}`, group, baixa, corte, normal, roomId: room.id, modo: 'alta', caixas: { alta: [], baixa: [], corte: [] },
+          face: { eixo: edge.axis === 'x' ? 'z' : 'x', pos: edge.line + (edge.normal.x || edge.normal.z) * half, de: edge.from, ate: edge.to, y: floorInfo.y },
+        };
+        wallGroups.push(wg);
+        // Lado da varanda na parede da porta de vidro: abaixa quando a varanda está entre a câmera e a sala.
+        const vizinho = fp.rooms.find((r) => r !== room && openingsOfRoom(fp, r.id).some(({ opening: o }) => o.kind === 'porta-vidro' && openingsOnSide(fp, room, side).some((g) => g.opening.id === o.id)));
+        wg.varanda = Boolean(vizinho) && room.w * room.d < vizinho.w * vizinho.d;
+        const detalhes = new THREE.Group(); // portas, janelas e rodapés: somem junto com a parede
 
         // Centro da espessura: meia parede para dentro do cômodo.
         const offX = edge.normal.x * (half / 2);
         const offZ = edge.normal.z * (half / 2);
-        const place = (start, end) => {
+        const place = (start, end, esp = half) => {
           const mid = edge.from + (start + end) / 2;
+          const k = esp / half;
           return edge.axis === 'x'
-            ? { x: mid, z: edge.line + offZ, w: end - start, d: half }
-            : { x: edge.line + offX, z: mid, w: half, d: end - start };
+            ? { x: mid, z: edge.line + offZ * k, w: end - start, d: esp }
+            : { x: edge.line + offX * k, z: mid, w: esp, d: end - start };
+        };
+        const tampa = (g, pos, y, mat) => {
+          const t = new THREE.Mesh(new THREE.PlaneGeometry(pos.w, pos.d), mat);
+          t.rotation.x = -Math.PI / 2;
+          t.position.set(pos.x, y + 0.002, pos.z);
+          t.userData.tampa = true;
+          g.add(t);
         };
 
         // Acabamento só nesta face: o material vai no lado de dentro do bloco (ordem do BoxGeometry: +x -x +y -y +z -z).
@@ -126,7 +163,32 @@ export function buildPlan(plan) {
             structural: true, isWall: true, roomId: room.id, side,
           });
           if (skinMat) uvEmMetros(wall);
+          for (const [modo, g, topo, esp, mat] of [['alta', group, Infinity, half, topoMat], ['baixa', baixa, BAIXA, half, topoMat], ['corte', corte, CORTE, FINA, corteMat]]) {
+            const y1 = Math.min(p.y1, topo);
+            if (y1 - p.y0 < 0.005) continue;
+            const q = place(p.start, p.end, esp);
+            if (g !== group) {
+              const m = box(g, q.w, y1 - p.y0, q.d, q.x, (p.y0 + y1) / 2, q.z, pieceMat, { isWall: true, roomId: room.id, side });
+              if (skinMat) uvEmMetros(m);
+            }
+            if (p.y1 >= topo || p.y1 === H || room.externo) tampa(g, q, y1, mat);
+            wg.caixas[modo].push({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, z0: q.z - q.d / 2, z1: q.z + q.d / 2, y0: p.y0 + floorInfo.y, y1: y1 + floorInfo.y });
+          }
         }
+        const muda = (a) => { const m = box(detalhes, ...a); m.userData.linha = 40; return m; };
+        // Peça ao longo da parede: s0..s1 no comprimento, y0..y1 na altura, t0..t1 atravessando (a partir do eixo).
+        const barra = (s0, s1, y0, y1, t0, t1, mat) => {
+          const s = edge.from + (s0 + s1) / 2, t = edge.line + ((t0 + t1) / 2) * (edge.normal.x || edge.normal.z);
+          return edge.axis === 'x' ? muda([s1 - s0, y1 - y0, t1 - t0, s, (y0 + y1) / 2, t, mat]) : muda([t1 - t0, y1 - y0, s1 - s0, t, (y0 + y1) / 2, s, mat]);
+        };
+        const vidro = (s0, s1, y0, y1, t) => { const v = barra(s0, s1, y0, y1, t - 0.003, t + 0.003, glassMat); v.userData.linha = 0; };
+        /** Folha com moldura de alumínio branco e vidro. */
+        const folha = (s0, s1, y0, y1, t, travessa = null) => {
+          const e = 0.045, m = 0.017;
+          for (const [a, b] of [[s0, s0 + e], [s1 - e, s1]]) barra(a, b, y0, y1, t - m, t + m, frameMat);
+          for (const y of [y0, y1 - e, ...(travessa ? [travessa] : [])]) barra(s0 + e, s1 - e, y, y + e, t - m, t + m, frameMat);
+          vidro(s0 + e, s1 - e, y0 + e, y1 - e, t);
+        };
 
         // Detalhes das aberturas (cada cômodo desenha a metade dele; vidro e porta só uma vez).
         for (const g of openingsOnSide(fp, room, side)) {
@@ -135,23 +197,22 @@ export function buildPlan(plan) {
           const isOwner = side === 'n' || side === 'w'; // evita duplicar folha/vidro na parede dividida
           const drawsDoor = op.into ? op.into === room.id : isOwner || isExterior(fp, room, side);
           if (op.kind === 'janela') {
-            box(group, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, trimMat, { structural: true, castShadow: false });
+            box(detalhes, pos.w, 0.03, pos.d + 0.04, pos.x, op.sill, pos.z, trimMat, { castShadow: false });
             if (isOwner || isExterior(fp, room, side)) {
-              const glassW = edge.axis === 'x' ? pos.w : 0.02;
-              const glassD = edge.axis === 'x' ? 0.02 : pos.d;
-              const gx = edge.axis === 'x' ? pos.x : edge.line;
-              const gz = edge.axis === 'x' ? edge.line : pos.z;
-              box(group, glassW, op.height, glassD, gx, op.sill + op.height / 2, gz, glassMat, { castShadow: false, receiveShadow: false });
+              const y0 = op.sill + 0.015, y1 = op.sill + op.height, meio = (g.start + g.end) / 2;
+              if (op.width < 0.8) folha(g.start, g.end, y0, y1, 0);
+              else { folha(g.start, meio + 0.025, y0, y1, 0.018); folha(meio - 0.025, g.end, y0, y1, -0.018); }
             }
           } else if (op.kind === 'porta-vidro' && (isOwner || isExterior(fp, room, side))) {
-            const gx = edge.axis === 'x' ? pos.x : edge.line;
-            const gz = edge.axis === 'x' ? edge.line : pos.z;
-            box(group, edge.axis === 'x' ? pos.w : 0.02, op.height, edge.axis === 'x' ? 0.02 : pos.d, gx, op.height / 2, gz, glassMat, {
-              castShadow: false, receiveShadow: false,
-            });
-            box(group, edge.axis === 'x' ? 0.04 : 0.05, op.height, edge.axis === 'x' ? 0.05 : 0.04, gx, op.height / 2, gz, frameMat, { castShadow: false });
+            // Duas folhas de correr; `aberta` deixa as duas de um lado e o vão livre do outro.
+            const meio = (g.start + g.end) / 2, h = op.height;
+            for (const [a, b] of [[g.start, g.start + 0.04], [g.end - 0.04, g.end]]) barra(a, b, 0, h, -half, half, frameMat);
+            barra(g.start + 0.04, g.end - 0.04, h - 0.045, h, -half, half, frameMat);
+            barra(g.start, g.end, 0, 0.018, -half, half, metalMat);
+            const lados = op.aberta === 'start' ? [[meio, g.end - 0.04], [meio - 0.09, g.end - 0.13]] : op.aberta === 'end' ? [[g.start + 0.04, meio], [g.start + 0.13, meio + 0.09]] : [[g.start + 0.04, meio + 0.03], [meio - 0.03, g.end - 0.04]];
+            lados.forEach(([a, b], k) => folha(a, b, 0.02, h - 0.045, k ? 0.025 : -0.025, h * 0.48));
           } else if (op.kind === 'porta' && drawsDoor) {
-            addDoor(group, edge, g, op, pos);
+            addDoor(group, detalhes, barra, edge, g, op);
           }
         }
 
@@ -160,20 +221,39 @@ export function buildPlan(plan) {
           const pos = place(s.start, s.end);
           const rx = edge.axis === 'x' ? pos.x : edge.line + edge.normal.x * (half + 0.01);
           const rz = edge.axis === 'x' ? edge.line + edge.normal.z * (half + 0.01) : pos.z;
-          box(group, edge.axis === 'x' ? pos.w : 0.02, 0.08, edge.axis === 'x' ? 0.02 : pos.d, rx, 0.04, rz, trimMat, {
+          box(detalhes, edge.axis === 'x' ? pos.w : 0.02, 0.08, edge.axis === 'x' ? 0.02 : pos.d, rx, 0.04, rz, trimMat, {
             castShadow: false,
           });
+        }
+        recuarFaces(detalhes);
+        // Na vista de cima portas e janelas são cortadas na mesma altura das paredes.
+        const cortados = new THREE.Group();
+        for (const m of detalhes.children) {
+          const { width, height, depth } = m.geometry.parameters;
+          const y0 = m.position.y - height / 2;
+          const h = Math.min(height, CORTE - y0);
+          if (h > 0.003) box(cortados, width, h, depth, m.position.x, y0 + h / 2, m.position.z, m.material).userData.linha = m.userData.linha;
+        }
+        for (const [pai, rascunho] of [[group, detalhes], [corte, cortados]]) {
+          const juntos = fundir(rascunho);
+          if (!contorno) for (const c of [...juntos.children]) if (c.userData.contorno) c.removeFromParent();
+          juntos.traverse((o) => { if (o.isMesh && !o.userData.contorno) { o.userData.roomId = room.id; o.userData.side = side; o.userData.isWall = o.material === trimMat; } });
+          pai.add(juntos);
         }
       }
 
       roomCtl.set(room.id, {
         setWall(id) {
           wallMat.color.set(findWall(id).color);
+          wallMat.emissive.copy(wallMat.color);
           room.wall = id;
         },
         setFloor(id) {
           const next = createFloorMaterial(findFloor(id));
           floorMesh.material = next;
+          floorMesh.geometry.attributes.uv.copy(uvPadrao);
+          if (emMetros(id)) uvEmMetros(floorMesh);
+          floorMesh.geometry.attributes.uv.needsUpdate = true;
           delete room.floorSkin;
           floorMat.dispose();
           floorMat = next;
@@ -182,27 +262,88 @@ export function buildPlan(plan) {
       });
     }
 
-    // Peças fixas (marcenaria, eletros) como blocos simples, no andar delas.
+    // Peças fixas, no andar delas. Pilar e placas entram no mesmo contorno das paredes e são cortados na vista de cima.
+    const soltas = new THREE.Group();
     for (const f of fp.fixtures || []) {
-      const mat = f.kind === 'balcao' || f.kind === 'aereo' || f.kind === 'torre' || f.kind === 'painel'
-        ? new THREE.MeshStandardMaterial({ map: getWoodTexture(f.color, 1, 2), roughness: 0.55 })
-        : new THREE.MeshStandardMaterial({ color: new THREE.Color(f.color), roughness: f.kind === 'tampo' ? 0.2 : 0.6 });
-      box(floorGroup, f.w, f.h, f.d, f.x + f.w / 2, (f.y || 0) + f.h / 2, f.z + f.d / 2, mat, { structural: true, label: f.name });
+      const obra = f.kind === 'parede' || f.kind === 'placa';
+      const madeira = ['balcao', 'aereo', 'torre', 'painel'].includes(f.kind);
+      const mat = f.kind === 'azulejo'
+        ? new THREE.MeshStandardMaterial({ map: getAzulejoTexture(), roughness: 0.4 })
+        : madeira
+          ? new THREE.MeshStandardMaterial({ map: getWoodTexture(f.color, 1, 2), roughness: 0.55 })
+          : new THREE.MeshStandardMaterial({ color: new THREE.Color(f.color), roughness: f.kind === 'tampo' ? 0.35 : obra ? 0.9 : 0.6 });
+      if (obra) { mat.emissive.copy(mat.color); mat.emissiveIntensity = 0; mat.userData.parede = true; }
+      const y = f.y || 0;
+      const por = (pai, h, opts) => box(pai, f.w, h, f.d, f.x + f.w / 2, y + h / 2, f.z + f.d / 2, mat, { label: f.name, ...opts });
+      if (!obra) {
+        const m = por(soltas, f.h, { structural: true, castShadow: f.kind !== 'azulejo' });
+        m.userData.linha = f.kind === 'azulejo' ? 0 : 40;
+        if (f.kind === 'azulejo') uvEmMetros(m, [1 / 0.45, 1 / 0.3]);
+        continue;
+      }
+      const peca = { alta: new THREE.Group(), corte: new THREE.Group(), caixas: { alta: [], corte: [] } };
+      for (const [modo, topo, cor] of [['alta', Infinity, topoMat], ['corte', CORTE, corteMat]]) {
+        const h = Math.min(f.h, topo - y);
+        if (h < 0.005) continue;
+        const m = por(peca[modo], h, { structural: modo === 'alta' });
+        m.userData.obra = true;
+        const t = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.d), cor);
+        t.rotation.x = -Math.PI / 2; t.position.set(f.x + f.w / 2, y + h + 0.002, f.z + f.d / 2); t.userData.tampa = true;
+        peca[modo].add(t);
+        peca.caixas[modo].push({ x0: f.x, x1: f.x + f.w, z0: f.z, z1: f.z + f.d, y0: y + floorInfo.y, y1: y + h + floorInfo.y });
+        if (f.kind === 'placa') for (const g of [0.31, 0.885, 1.45, 2.035, 2.61]) { // frisos entre as placas
+          if (g > h) continue;
+          const r = new THREE.Mesh(new THREE.BoxGeometry(f.w + 0.002, 0.008, f.d), corteMat);
+          r.position.set(f.x + f.w / 2, g, f.z + f.d / 2); peca[modo].add(r);
+        }
+      }
+      peca.corte.visible = false;
+      floorGroup.add(peca.alta, peca.corte);
+      fixas.push(peca);
     }
+    if (contorno) {
+      const pts = [];
+      for (const m of soltas.children) if (m.userData.linha) pts.push(...caixaEmLinhas(m));
+      if (pts.length) soltas.add(linhas(pts));
+    }
+    recuarFaces(soltas);
+    floorGroup.add(soltas);
   }
+  recuarFaces(root);
 
-  function addDoor(group, edge, g, op, pos) {
-    // Folha da porta aberta a 90°, com arco no piso (zona livre para ergonomia).
-    const hingeLocal = op.hinge === 'end' ? g.end : g.start;
-    const hingeAlong = edge.from + hingeLocal;
+  // Contorno das paredes: refeito quando muda a altura de alguma delas (sem risco nas emendas).
+  let tracos = null;
+  let feito = '';
+  function contornar() {
+    const cima = wallGroups.some((wg) => wg.modo === 'corte');
+    const chave = wallGroups.map((wg) => wg.modo[0]).join('');
+    for (const p of fixas) { p.alta.visible = !cima; p.corte.visible = cima; }
+    if (!contorno || chave === feito) return;
+    feito = chave;
+    if (tracos) { tracos.removeFromParent(); tracos.geometry.dispose(); tracos = null; }
+    const pts = arestasDaUniao([...wallGroups.flatMap((wg) => wg.caixas[wg.modo]), ...fixas.flatMap((p) => p.caixas[cima ? 'corte' : 'alta'])]);
+    if (pts.length) root.add(tracos = linhas(pts));
+  }
+  contornar();
+
+  function addDoor(group, detalhes, barra, edge, g, op) {
+    const h = op.height, e = 0.035;
+    for (const [a, b] of [[g.start, g.start + e], [g.end - e, g.end]]) barra(a, b, 0, h, -half - 0.01, half + 0.01, doorMat); // batente
+    barra(g.start + e, g.end - e, h - e, h, -half - 0.01, half + 0.01, doorMat);
+    const macaneta = (s) => { barra(s - 0.05, s + 0.05, 1.02, 1.04, half + 0.035, half + 0.055, metalMat); };
+    if (op.fechada) {
+      barra(g.start + e, g.end - e, 0.005, h - e, half - 0.035, half, doorMat);
+      macaneta(op.hinge === 'end' ? g.start + 0.12 : g.end - 0.12);
+      return;
+    }
+    // Folha aberta a 90°, com arco no piso (zona livre para ergonomia).
+    const hingeAlong = edge.from + (op.hinge === 'end' ? g.end : g.start);
     const hinge = edge.axis === 'x' ? { x: hingeAlong, z: edge.line } : { x: edge.line, z: hingeAlong };
     const leafLen = g.end - g.start;
     const dir = op.hinge === 'end' ? -1 : 1;
     const n = edge.normal;
-    const leafCenter = { x: hinge.x + n.x * leafLen / 2, z: hinge.z + n.z * leafLen / 2 };
-    box(group, n.x !== 0 ? leafLen : 0.04, op.height, n.z !== 0 ? leafLen : 0.04, leafCenter.x, op.height / 2, leafCenter.z, doorMat, {
-      label: `Porta (${leafLen.toFixed(2)} m)`,
-    });
+    const s = op.hinge === 'end' ? g.end - 0.02 : g.start + 0.02;
+    barra(s - 0.02, s + 0.02, 0.005, h - e, 0, leafLen, doorMat);
     const pts = [];
     for (let i = 0; i <= 16; i++) {
       const a = (i / 16) * (Math.PI / 2);
@@ -213,7 +354,6 @@ export function buildPlan(plan) {
         : new THREE.Vector3(hinge.x + n.x * inward, 0.008, hinge.z + along));
     }
     group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), arcMat));
-    void pos;
   }
 
   const bounds = planBounds(plan);
@@ -226,6 +366,7 @@ export function buildPlan(plan) {
     root,
     bounds,
     wallGroups,
+    contornar,
     doorSwing: null,
     structuralMeshes,
     clippableMeshes: [],
@@ -255,17 +396,23 @@ export function buildPlan(plan) {
 }
 
 /** Coordenadas de textura em metros, para tijolo, ripa e tábua terem o tamanho real em qualquer peça. */
-function uvEmMetros(mesh) {
+function uvEmMetros(mesh, [ku, kv] = [1, 1]) {
   const { position: p, normal: n, uv } = mesh.geometry.attributes;
   const o = mesh.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + o.x;
     const y = p.getY(i) + o.y;
     const z = p.getZ(i) + o.z;
-    if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, z, y);
+    if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, z * ku, y * kv);
     else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, x, z);
-    else uv.setXY(i, x, y);
+    else uv.setXY(i, x * ku, y * kv);
   }
+}
+
+/** As 12 arestas de uma caixa, no espaço do pai dela. */
+function caixaEmLinhas(m) {
+  const { width: w, height: h, depth: d } = m.geometry.parameters, p = m.position;
+  return arestasDaUniao([{ x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - h / 2, y1: p.y + h / 2, z0: p.z - d / 2, z1: p.z + d / 2 }]);
 }
 
 /** Parede sem cômodo do outro lado (fachada): desenha vidro e porta mesmo sendo lado sul/leste. */

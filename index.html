@@ -8,8 +8,8 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.14.1">
-  <link rel="stylesheet" href="styles.css?v=0.14.1">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.15.0">
+  <link rel="stylesheet" href="styles.css?v=0.15.0">
   <script type="importmap">
   {
     "imports": {
@@ -25,7 +25,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.14.1')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.15.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -131,6 +131,13 @@
     <div class="panel-body">
       <!-- ABA 1: EXPLORAR -->
       <section id="sec-explore" class="panel-section ativa">
+        <div class="group" id="sala-nova" hidden>
+          <div id="sala-nova-oferta" class="stack" style="padding:var(--s3)">
+            <small id="sala-nova-txt" class="t-sub muted"></small>
+            <button id="btn-sala-nova" class="btn sm wide" type="button">Colocar os móveis da sala nova</button>
+          </div>
+          <div id="sala-copias"></div>
+        </div>
         <div class="group">
           <div class="cell">
             <div class="cell-t">
@@ -147,11 +154,11 @@
             <span class="cell-t">Corte automático de paredes</span>
             <input id="chk-cutaway" class="switch" type="checkbox" checked>
           </label>
-          <label class="cell" for="chk-splat">
+          <label class="cell" id="cel-splat" for="chk-splat" hidden>
             <span class="cell-t">Splat (.spz / .ply)</span>
             <input id="chk-splat" class="switch" type="checkbox" checked>
           </label>
-          <div class="cell">
+          <div class="cell" id="cel-malha" hidden>
             <span class="cell-t">Malha (.glb)</span>
             <div class="seg" role="group" aria-label="Modo da malha">
               <button type="button" data-mesh="solid" aria-pressed="true">Sólida</button>
@@ -606,7 +613,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.14.1"></script>
-  <script type="module" src="src/app.js?v=0.14.1"></script>
+  <script src="vendor/kit-ui.js?v=0.15.0"></script>
+  <script type="module" src="src/app.js?v=0.15.0"></script>
 </body>
 </html>

@@ -31,8 +31,10 @@ test('medidas úteis batem com as cotas da planta', () => {
   assert.deepEqual(interior(p, 'servico'), { w: 1.73, d: 1.54 });
   const casal = interior(p, 'dorm-casal');
   assert.ok(Math.abs(casal.w * casal.d - 11.26) < 0.3, `casal ${casal.w}×${casal.d}`);
-  const bancada = p.fixtures.find((f) => f.id === 'balcao-cozinha');
-  assert.equal(bancada.w, 2.03);
+  // Sala e cozinha: medidas conciliadas com o vídeo (pendentes de trena em PLAN_PENDING).
+  const [estar, sacada] = ['estar', 'sacada'].map((id) => p.rooms.find((r) => r.id === id));
+  assert.ok(Math.abs(interior(p, 'estar').w - 2.88) < 0.03);
+  assert.equal(+(estar.z + estar.d).toFixed(2), sacada.z, 'sala encosta na sacada');
 });
 
 test('toda abertura cai em parede; portas internas nos dois cômodos', () => {
@@ -63,10 +65,10 @@ test('setRoomRect move o cômodo com aberturas só dele e as peças de dentro', 
   const s = p.rooms.find((r) => r.id === 'sacada');
   const next = setRoomRect(p, 'sacada', { ...s, z: s.z + 0.5 });
   const jan = next.openings.find((o) => o.id === 'jan-sacada');
-  assert.equal(jan.z, 7.9, 'janela exclusiva acompanha');
-  assert.equal(next.openings.find((o) => o.id === 'porta-sacada').z, 6.0, 'porta dividida com a sala fica');
-  assert.equal(next.fixtures.find((f) => f.id === 'pia-sacada').z, 6.56);
-  assert.equal(p.rooms.find((r) => r.id === 'sacada').z, 6.0, 'original intacta');
+  assert.equal(jan.z, 8.04, 'janela exclusiva acompanha');
+  assert.equal(next.openings.find((o) => o.id === 'porta-sacada').z, 6.14, 'porta dividida com a sala fica');
+  assert.equal(next.fixtures.find((f) => f.id === 'pia-sacada').z, 6.7);
+  assert.equal(p.rooms.find((r) => r.id === 'sacada').z, 6.14, 'original intacta');
 });
 
 test('setRoomRect ao redimensionar mantém a janela na parede que andou', () => {
@@ -78,11 +80,11 @@ test('setRoomRect ao redimensionar mantém a janela na parede que andou', () => 
 
 test('snapRect arredonda 5 cm e encosta em paredes vizinhas', () => {
   const p = apto();
-  const r = snapRect(p, 'sacada', { x: 6.43, z: 6.07, w: 3.26, d: 1.4, mode: 'move' });
+  const r = snapRect(p, 'sacada', { x: 6.43, z: 6.19, w: 3.0, d: 1.4, mode: 'move' });
   assert.equal(r.x, 6.4);
-  assert.equal(r.z, 6.0);
-  const g = snapRect(p, 'sacada', { x: 6.4, z: 6.0, w: 3.26, d: 1.73 });
-  assert.equal(g.d, 1.75);
+  assert.equal(r.z, 6.14);
+  const g = snapRect(p, 'sacada', { x: 6.4, z: 6.14, w: 3.0, d: 1.73 });
+  assert.equal(+(6.14 + g.d).toFixed(3), 7.85, 'parede cai na grade de 5 cm');
 });
 
 test('addOpening e removeOpening', () => {
@@ -106,11 +108,13 @@ test('resizeRoom, sanitizePlan e suggestNewRoom continuam valendo', () => {
 
 test('luminárias do apê passam pela limpeza e acompanham o cômodo movido', () => {
   const p = apto();
-  assert.equal(p.lights.length, 10);
+  assert.equal(p.lights.length, PLAN_PRESETS['apto-2q'].lights.length);
+  assert.ok(p.lights.filter((l) => l.kind === 'trilho').every((l) => l.spots === 4 && l.mira));
+  assert.ok(p.lights.find((l) => l.room === 'jantar').canopla);
   assert.ok(p.lights.some((l) => l.kind === 'trilho' && l.axis === 'z'));
   const s = p.rooms.find((r) => r.id === 'sacada');
   const next = setRoomRect(p, 'sacada', { ...s, x: s.x + 1 });
-  assert.equal(next.lights.find((l) => l.room === 'sacada').x, 9.0);
+  assert.equal(next.lights.find((l) => l.room === 'sacada').x, 8.9);
   assert.equal(sanitizePlan({ rooms: [{ id: 'a' }], lights: [{ kind: 'lustre' }] }).lights.length, 0);
 });
 
