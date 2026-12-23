@@ -301,6 +301,7 @@ export class ModeloFiel {
     a.position.y = d.y;
     const reflete = a.onBeforeRender;
     const ultima = new THREE.Matrix4();
+    this._refletir = () => { ultima.elements[15] = 0; };
     let n = 0;
     a.onBeforeRender = (r, s, c) => { // o reflexo só é refeito quando a câmera muda; no celular, só parada
       if (!this.pronto || c !== this.camera || ultima.equals(c.matrixWorld)) return;
@@ -651,14 +652,15 @@ export class ModeloFiel {
     raio.setFromCamera(new THREE.Vector2((ponto.x / r.width) * 2 - 1, 1 - (ponto.y / r.height) * 2), c);
     const casa = this.grupos.construcoes.visible ? raio.intersectObjects(this.grupos.construcoes.children, false)[0]?.distance : undefined;
     const p = V();
-    const lista = this.itens.filter((i) => this.grupos[i.tipo === 'canteiro' ? 'canteiros' : 'arvores'].visible);
+    const lista = this.itens.filter((i) => this.grupos[i.tipo === 'canteiro' ? 'canteiros' : 'arvores'].visible)
+      .map((de) => ({ de, mundo: de.mundo, altura: de.altura * (de.fh || 1), copa: de.copa * (de.fc || 1) }));
     return itemNaTela(lista, ponto, (a) => {
       p.copy(a.mundo);
       p.y += a.altura * 0.55;
       const dist = p.distanceTo(c.position);
       p.project(c);
       return p.z < 1 ? { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, dist, escala: h / dist } : null;
-    }, casa ?? Infinity);
+    }, casa ?? Infinity)?.de || null;
   }
 
   mostrarCamada(nome, on) {
@@ -676,6 +678,50 @@ export class ModeloFiel {
   // ---------- quadro ----------
   sujar() {
     this.vivo = Math.max(this.vivo, 2);
+  }
+
+  /** Tamanho estimado das plantas com ficha: Map de id para { h, c } (vezes a altura e a copa de hoje). Vazio = hoje. */
+  crescerPlantas(fatores) {
+    if (!this.especies) return;
+    const chave = [...fatores].map(([id, f]) => `${id}:${f.h}:${f.c}`).join();
+    if (chave === (this._crescidas || '')) return;
+    this._crescidas = chave;
+    const base = new Map(this.itens.map((i) => [i.id, i]));
+    for (const i of this.itens) { const f = fatores.get(i.id); i.fh = f?.h || 1; i.fc = f?.c || 1; }
+    for (const { lista } of this.especies) {
+      for (const a of lista) {
+        if (!a.id) continue;
+        a.m0 ||= a.m;
+        const f = fatores.get(a.id);
+        a.m = a.m0;
+        if (!f) continue;
+        const p = base.get(a.id);
+        const y = this.altura(p.x, p.z);
+        a.m = a.m0.map((v, k) => (k < 3 || (k > 7 && k < 11) ? v * f.c : k > 3 && k < 7 ? v * f.h : v));
+        a.m[12] = p.x + (a.m0[12] - p.x) * f.c;
+        a.m[13] = y + (a.m0[13] - y) * f.h;
+        a.m[14] = p.z + (a.m0[14] - p.z) * f.c;
+      }
+    }
+    this.lodEm.set(1e9, 0, 0);
+    this.foco.R = 0;
+    this._refletir?.();
+    this.sujar();
+  }
+
+  /** Leva a câmera para perto de uma planta, sem mudar a direção do olhar. */
+  olharPlanta(id) {
+    const i = this.itens?.find((x) => x.id === id);
+    if (!i || !this.ligado) return;
+    if (this.andando) return;
+    const alvo = i.mundo.clone();
+    alvo.y += i.altura * 0.5;
+    const de = this.camera.position.clone().sub(this.controls.target);
+    if (de.y < de.length() * 0.35) de.y = de.length() * 0.35;
+    this.camera.position.copy(alvo).add(de.setLength(Math.max(12, i.altura * 3.2)));
+    this.controls.target.copy(alvo);
+    this.controls.update();
+    this.sujar();
   }
 
   _niveis(d0, d1) {

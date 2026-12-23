@@ -30,6 +30,8 @@ import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layer
 import { TIPO_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.17.0';
 import { criarEditorSitio } from './site-editor.js?v=0.17.0';
 import { criarModeloUI } from './modelo-ui.js?v=0.17.0';
+import { criarJardimUI } from './jardim-ui.js?v=0.17.0';
+import { TIPO_JARDIM } from './jardim-dados.js?v=0.17.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -289,6 +291,7 @@ const TAB_TITLES = {
   sun: 'Simulador Solar',
   paint: 'Pintar',
   layers: 'Camadas',
+  jardim: 'Jardim',
 };
 
 function switchTab(tab) {
@@ -1612,6 +1615,7 @@ async function siteDbChaves() {
 }
 
 let nuvemProjetos = [];
+const ehProjeto = (p) => p.tipo !== TIPO_PROJETO && p.tipo !== TIPO_JARDIM; // estes dois têm tela própria
 let arquivosDaUrl = null; // ?sitio=pasta: há modelo.json na pasta?
 
 // ---------- PAISAGISMO: camadas do sítio (src/site-layers.js, site-paisagem.js, site-editor.js) ----------
@@ -1638,7 +1642,11 @@ engine.onSiteBuilt = () => editorSitio.terrenoRefeito();
 engine.siteOcupado = () => siteMeasureOn || editorSitio.editando();
 
 // ---------- MODELO FIEL (modelo.json + modelo-*.bin do projeto; só dados, guardados no aparelho) ----------
+// Caderno do jardim (src/jardim-*.js): tem cliente próprio da conta para não esconder do sítio que algo mudou.
+const jardimUI = criarJardimUI({ engine, nuvem: criarNuvem(), avisar: (m) => window.kitui?.toast(m), registrarErro });
 const modeloSitio = criarModeloUI({
+  aoSituar: (s) => jardimUI.situar(s),
+  aoMudarModelo: () => jardimUI.modeloMudou(),
   engine,
   ler: siteDbGet,
   gravar: siteDbPut,
@@ -1663,7 +1671,7 @@ const modeloSitio = criarModeloUI({
 });
 window.addEventListener('online', () => { modeloSitio.tentarDeNovo(); modeloSitio.atualizar(); });
 // Saiu da conta em outra aba: o modelo fecha aqui também.
-window.addEventListener('storage', () => { if (!pacoteDir && !nuvem.sessao() && engine.modelo) modeloSitio.sair(); });
+window.addEventListener('storage', () => { if (!pacoteDir && !nuvem.sessao() && (engine.modelo || jardimUI.aberto)) modeloSitio.sair(); });
 // Cópia do próprio site no aparelho, para abrir sem internet (sw.js).
 if ('serviceWorker' in navigator && window.isSecureContext) {
   (async () => {
@@ -1812,6 +1820,7 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
   e.target.value = '';
 });
 document.getElementById('btn-site-forget').addEventListener('click', async () => {
+  if (await jardimUI.pendentes().catch(() => 1) && !window.confirm('Há anotações ou fotos das plantas que ainda não subiram para a conta. Apagar deste aparelho mesmo assim?')) return;
   const projetoScan = siteFiles?.nuvem?.projeto;
   clearTimeout(camadasTimer);
   clearTimeout(plantaSitioTimer);
@@ -1825,6 +1834,7 @@ document.getElementById('btn-site-forget').addEventListener('click', async () =>
   try {
     if (projetoScan) await siteDbPut(null, `scan:${projetoScan}`);
     await modeloSitio.esquecer();
+    await jardimUI.esquecer();
     await siteDbPut(null);
   } catch (err) {
     apagou = false;
@@ -2141,7 +2151,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
   try {
     const { projetos } = await nuvem.listar();
     nuvemVoltou();
-    nuvemProjetos = projetos.filter((p) => p.tipo !== TIPO_PROJETO);
+    nuvemProjetos = projetos.filter(ehProjeto);
     const alvo = projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
     if (alvo && !pacoteDir) {
       const primeira = siteFiles?.nuvem?.projeto !== alvo.id;
@@ -2219,7 +2229,7 @@ async function subirPendentes() {
     falhasSubida = 0;
     nuvemVoltou();
     setStatusNuvem(`Salvo na sua conta ${quandoFoi(Date.now())}`);
-    nuvemProjetos = (await nuvem.listar()).projetos.filter((p) => p.tipo !== TIPO_PROJETO);
+    nuvemProjetos = (await nuvem.listar()).projetos.filter(ehProjeto);
   } catch (err) {
     for (const [nome, corpo] of itens) if (!subidaPendente.has(nome)) subidaPendente.set(nome, corpo);
     clearTimeout(subidaTimer);

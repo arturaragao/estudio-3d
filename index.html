@@ -169,13 +169,15 @@
 
   <div id="tool-hint" class="tool-hint glass" role="status" aria-live="polite"></div>
   <div id="modelo-carga" class="modelo-carga glass" role="status" hidden></div>
+  <div id="jardim-futuro" class="jardim-futuro glass" hidden><span id="jardim-futuro-txt" role="status"></span><button id="jardim-hoje" class="btn sm" type="button">Voltar para hoje</button></div>
   <div id="andar-botoes" class="andar-botoes" hidden>
     <button id="andar-frente" class="glass" type="button" aria-label="Andar para a frente">▲</button>
     <button id="andar-tras" class="glass" type="button" aria-label="Andar para trás">▼</button>
   </div>
   <aside id="ficha-item" class="ficha-item glass" aria-labelledby="ficha-nome" hidden>
     <header><h2 id="ficha-nome"></h2><button id="ficha-fechar" class="btn sm plain" type="button">Fechar</button></header>
-    <dl id="ficha-linhas"></dl>
+    <div id="ficha-jardim"></div>
+    <details id="ficha-levantamento" class="jd-fontes"><summary>Dados do levantamento</summary><dl id="ficha-linhas"></dl></details>
   </aside>
 
   <div id="pt-panel" class="pt-panel glass" hidden role="dialog" aria-labelledby="pt-title">
@@ -437,6 +439,23 @@
       </section>
 
       <!-- ABA: PINTAR -->
+      <section id="sec-jardim" class="panel-section">
+        <small id="jardim-estado" class="jd-estado" role="status">Entre com o Google para abrir o caderno do seu jardim.</small>
+        <div id="jardim-conteudo" hidden>
+          <button id="btn-jardim-calendario" class="btn sm forte wide" type="button">Abrir o calendário</button>
+          <div class="group-h">Fazer agora</div>
+          <div id="jardim-agora" class="jd"></div>
+          <div class="group-h">Crescimento</div>
+          <div id="jardim-anos" class="seg jd-anos" role="group" aria-label="Anos à frente"></div>
+          <small id="jardim-crescer-nota" class="jd-nota" role="status"></small>
+          <div class="group-h">Gramas do sítio</div>
+          <div id="jardim-gramas" class="chips"></div>
+          <div class="group-h">Plantas</div>
+          <input id="jardim-busca" class="jd-busca" type="search" placeholder="Buscar planta ou código" aria-label="Buscar planta" autocomplete="off">
+          <div id="jardim-plantas" class="jd"></div>
+        </div>
+      </section>
+
       <section id="sec-paint" class="panel-section">
         <p class="t-foot plan-note">Toque numa parede ou num piso na cena para pintar só aquela face.</p>
         <div class="group" id="finishes-group">
@@ -626,6 +645,10 @@
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
       <span id="tab-reform-label">Reforma</span>
     </button>
+    <button class="tab principal-sitio so-sitio" type="button" data-tab="jardim">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 14c-5 0-7-3-7-7 5 0 7 3 7 7Z"/><path d="M12 11c0-4 2.5-7 7-7 0 5-2.5 7-7 7Z"/><path d="M7 21h10"/></svg>
+      <span>Jardim</span>
+    </button>
     <button class="tab principal-sitio" type="button" data-tab="measure">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
       <span>Medir</span>
@@ -670,6 +693,25 @@
       <button id="btn-atualizar" class="btn forte wide" type="button" hidden>Atualizar agora</button>
       <div id="novidades-corpo"></div>
     </div>
+  </div>
+
+  <div id="sheet-jardim" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-jardim-title">
+    <div class="sheet-h">
+      <button class="btn gray" type="button" data-close aria-label="Fechar">✕</button>
+      <b id="sheet-jardim-title">Calendário do jardim</b>
+      <span></span>
+    </div>
+    <div class="jd-meses"><button id="jardim-antes" class="btn sm" type="button" aria-label="Mês anterior">‹</button><strong id="jardim-mes-nome" aria-live="polite"></strong><button id="jardim-depois" class="btn sm" type="button" aria-label="Próximo mês">›</button></div>
+    <div class="jd-rolagem"><div id="jardim-mes" class="jd"></div></div>
+  </div>
+
+  <div id="sheet-jardim-fotos" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-jardim-fotos-title">
+    <div class="sheet-h">
+      <button class="btn gray" type="button" data-close aria-label="Fechar">✕</button>
+      <b id="sheet-jardim-fotos-title">Fotos da planta</b>
+      <span></span>
+    </div>
+    <div class="jd-rolagem"><div id="jardim-comparar" class="jd-comparar"></div></div>
   </div>
 
   <div id="sheet-files" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-files-title">
