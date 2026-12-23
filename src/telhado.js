@@ -4,7 +4,7 @@
  * `base` = altura da face de cima da telha na linha da parede do beiral; o forro fica ESPESSURA abaixo.
  * O que se vê é a união dos volumes: cada água é recortada pelas outras (polígonos convexos e semiplanos).
  */
-import { andarDe, floorY, openingsOnSide, roomEdges, vaosSemParede } from './floorplan.js?v=0.20.0';
+import { andarDe, floorY, openingsOnSide, roomEdges, vaosSemParede } from './floorplan.js?v=0.20.1';
 
 export const ESPESSURA = 0.2; // telha + forro
 const EPS = 1e-6;
@@ -83,13 +83,32 @@ const contem = (r, x, z, tol = FOLGA) => x >= r.x0 - tol && x <= r.x1 + tol && z
 
 // ---------- águas ----------
 
+// Quatro águas: plano [a, b, c] que sobe `i` por metro a partir de `base` no lado `k` do retângulo (cai no beiral).
+const PLANO = {
+  n: (t, base, i) => [0, i, base - i * t.z],
+  s: (t, base, i) => [0, -i, base + i * (t.z + t.d)],
+  w: (t, base, i) => [i, 0, base - i * t.x],
+  e: (t, base, i) => [-i, 0, base + i * (t.x + t.w)],
+};
+const planos = (t) => Object.keys(PLANO).filter((k) => t.aguas?.[k]).map((k) => [k, PLANO[k](t, t.aguas[k].base, t.aguas[k].inclinacao)]);
+/** A água vale neste ponto? (Quatro águas: só onde ela é a mais baixa; as outras valem no retângulo todo.) */
+const noDominio = (g, x, z) => g.dominio.every(([a, b, c]) => a * x + b * z + c >= -2e-6);
+
 /** Águas de um telhado: plano y = a*x + b*z + c, área com beiral e área dentro das paredes. */
 export function aguas(t, indice = 0) {
   const { x, z, w, d, base, inclinacao: i } = t;
   const bei = { n: 0, s: 0, w: 0, e: 0, ...t.beiral };
   const fora = { x0: x - bei.w, x1: x + w + bei.e, z0: z - bei.n, z1: z + d + bei.s };
   const dentro = { x0: x, x1: x + w, z0: z, z1: z + d };
-  const nova = (lado, a, b, c, corte = {}) => ({ indice, id: t.id, material: t.material, lado, a, b, c, beiral: { ...fora, ...corte }, parede: { ...dentro, ...corte } });
+  const nova = (lado, a, b, c, corte = {}) => ({ indice, id: t.id, material: t.material, lado, a, b, c, dominio: [], beiral: { ...fora, ...corte }, parede: { ...dentro, ...corte } });
+  if (t.tipo === 'quatro-aguas') {
+    // A altura é a menor entre as águas presentes: cada uma fica onde é a mais baixa (empate fica com a primeira).
+    const lista = planos(t);
+    return lista.map(([lado, [a, b, c]], j) => ({
+      ...nova(lado, a, b, c),
+      dominio: lista.flatMap(([, o], m) => (m === j ? [] : [[o[0] - a, o[1] - b, o[2] - c + (m < j ? -EPS : EPS)]])),
+    }));
+  }
   if (t.tipo === 'uma-agua') {
     const cai = t.cai || 's';
     if (cai === 's') return [nova(cai, 0, -i, base + i * z)];
@@ -111,7 +130,7 @@ export const alturaEm = (g, x, z) => g.a * x + g.b * z + g.c;
 /** A água mais alta que cobre o ponto por dentro das paredes dela (null = a céu aberto). */
 export function aguaEm(lista, x, z) {
   let melhor = null;
-  for (const g of lista) if (contem(g.parede, x, z) && (!melhor || alturaEm(g, x, z) > alturaEm(melhor, x, z))) melhor = g;
+  for (const g of lista) if (contem(g.parede, x, z) && noDominio(g, x, z) && (!melhor || alturaEm(g, x, z) > alturaEm(melhor, x, z))) melhor = g;
   return melhor;
 }
 
@@ -126,13 +145,17 @@ export function forroEm(planOuAguas, x, z) {
 export function claraboiaRect(plan, c, lista = todasAguas(plan)) {
   const t = (plan.telhados || []).find((o) => o.id === c.telhado);
   const g = t && lista.find((o) => o.id === t.id && o.lado === c.lado);
-  if (!g || !(t.inclinacao > 0)) return null;
-  const sobe = c.altura / t.inclinacao; // quanto anda da parede para dentro até a altura pedida
-  const meio = c.comprimento / Math.hypot(1, t.inclinacao) / 2;
+  const inclinacao = t?.tipo === 'quatro-aguas' ? t.aguas[c.lado]?.inclinacao : t?.inclinacao;
+  if (!g || !(inclinacao > 0)) return null;
+  const sobe = c.altura / inclinacao; // quanto anda da parede para dentro até a altura pedida
+  const meio = c.comprimento / Math.hypot(1, inclinacao) / 2;
   const centro = { n: t.z + sobe, s: t.z + t.d - sobe, w: t.x + sobe, e: t.x + t.w - sobe }[c.lado];
   const emX = c.lado === 'n' || c.lado === 's'; // cumeeira em x
   const [u0, u1, v0, v1] = [c.pos - c.largura / 2, c.pos + c.largura / 2, centro - meio, centro + meio];
-  return { agua: g, ...(emX ? { x0: u0, x1: u1, z0: v0, z1: v1 } : { x0: v0, x1: v1, z0: u0, z1: u1 }) };
+  const r = emX ? { x0: u0, x1: u1, z0: v0, z1: v1 } : { x0: v0, x1: v1, z0: u0, z1: u1 };
+  // Quatro águas: a claraboia tem de caber inteira na água dela (não atravessa o espigão).
+  if (!retangulo(r.x0, r.x1, r.z0, r.z1).every(([x, z]) => noDominio(g, x, z))) return null;
+  return { agua: g, ...r };
 }
 
 /**
@@ -145,20 +168,22 @@ export function aguasVisiveis(plan) {
   const sacadas = (plan.rooms || []).filter((r) => r.externo && andarDe(r) === 1);
   const furos = (plan.claraboias || []).map((c) => claraboiaRect(plan, c, lista)).filter(Boolean);
   return lista.map((g) => {
-    let pecas = [retangulo(g.beiral.x0, g.beiral.x1, g.beiral.z0, g.beiral.z1)];
+    let pecas = [g.dominio.reduce(recortar, retangulo(g.beiral.x0, g.beiral.x1, g.beiral.z0, g.beiral.z1))].filter(cheio);
     for (const o of lista) {
       if (o.indice === g.indice) continue;
       // o - g >= 0: o outro está por cima (empate fica com o primeiro da lista).
       const corte = o.indice < g.indice ? -EPS : EPS;
       const acima = [o.a - g.a, o.b - g.b, o.c - g.c - corte];
-      pecas = subtrair(pecas, [...rect(o.parede), acima]);
+      pecas = subtrair(pecas, [...rect(o.parede), ...o.dominio, acima]);
       // Mesmo plano (ou quase) no beiral: desenha um só, para as faces não piscarem.
       const juntos = Math.abs(o.a - g.a) < 1e-6 && Math.abs(o.b - g.b) < 1e-6 && Math.abs(o.c - g.c) < 0.012;
-      if (juntos) pecas = subtrair(pecas, [...rect(o.beiral), acima]);
+      if (juntos) pecas = subtrair(pecas, [...rect(o.beiral), ...o.dominio, acima]);
     }
     for (const r of sacadas) { // varanda recortada no telhado
       const f = floorY(plan, 1);
-      if ((plan.telhados[g.indice].base ?? 0) >= f + 1.6) continue; // telhado desse andar: cobre a sacada, não a atravessa
+      const dono = plan.telhados[g.indice];
+      const base = dono.aguas ? Math.min(...planos(dono).map(([k]) => dono.aguas[k].base)) : dono.base ?? 0;
+      if (base >= f + 1.6) continue; // telhado desse andar: cobre a sacada, não a atravessa
       pecas = subtrair(pecas, [...semiplanos(r.x, r.x + r.w, r.z, r.z + r.d), [g.a, g.b, g.c - (f - 0.25)], [-g.a, -g.b, f + 2 - g.c]]);
     }
     // Ponta de beiral que desce abaixo do forro reto de um cômodo (fora das paredes do próprio telhado): não entra nele.
@@ -182,7 +207,7 @@ export function ehBorda(plan, g, p, q) {
       || (Math.abs(p[1] - q[1]) < 1e-6 && (Math.abs(mz - r.z0) < 0.002 || Math.abs(mz - r.z1) < 0.002))));
   // A cumeeira é o limite entre as duas águas do mesmo telhado: não é borda.
   const t = (plan.telhados || [])[g.indice];
-  if (t.tipo !== 'uma-agua') {
+  if (t.tipo === 'duas-aguas' || !t.tipo) {
     const cumeeira = t.eixo === 'z' ? Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(mx - (t.x + t.w / 2)) < 0.002
       : Math.abs(p[1] - q[1]) < 1e-6 && Math.abs(mz - (t.z + t.d / 2)) < 0.002;
     if (cumeeira) return false;
@@ -369,6 +394,64 @@ function emComodoAlto(plan, x, z) {
   return (plan.rooms || []).some((r) => !r.externo && r.teto === 'telhado' && dentroDoComodo(r, x, z));
 }
 
+/** Pontas com frontão: em duas águas as duas empenas; em quatro águas, os lados sem água que pedirem. */
+function pontas(t) {
+  if (t.tipo === 'uma-agua' || !t.frontao) return [];
+  if (t.tipo === 'quatro-aguas') {
+    const lista = planos(t);
+    if (!lista.length) return [];
+    return ['n', 's', 'w', 'e'].filter((k) => t.frontao[k] && !t.aguas[k]).map((k) => {
+      const eixo = k === 'n' || k === 's' ? 'x' : 'z'; // direção da empena
+      const [de, ate] = eixo === 'x' ? [t.x, t.x + t.w] : [t.z, t.z + t.d];
+      const linha = { n: t.z, s: t.z + t.d, w: t.x, e: t.x + t.w }[k];
+      const h = ([, [a, b, c]], s) => (eixo === 'x' ? a * s + b * linha + c : a * linha + b * s + c);
+      const topo = (s) => Math.min(...lista.map((p) => h(p, s))) - ESPESSURA;
+      const quebras = lista.flatMap((p, i) => lista.slice(i + 1).flatMap((q) => {
+        const da = h(p, de) - h(q, de);
+        const db = h(p, ate) - h(q, ate);
+        return da * db < 0 ? [de + ((ate - de) * da) / (da - db)] : [];
+      })).sort((a, b) => a - b);
+      const sm = [de, ...quebras, ate].reduce((m, s) => (topo(s) > topo(m) + 1e-9 ? s : m), (de + ate) / 2);
+      return {
+        tipo: t.frontao[k], eixo, linha, fora: k === 'n' || k === 'w' ? -1 : 1, de, ate, topo, quebras, sm,
+        y0: Math.min(...lista.map(([lado]) => t.aguas[lado].base)) - ESPESSURA, bei: t.beiral?.[k] || 0,
+      };
+    });
+  }
+  const eixo = t.eixo === 'z' ? 'x' : 'z'; // direção da empena
+  const [de, ate] = t.eixo === 'z' ? [t.x, t.x + t.w] : [t.z, t.z + t.d];
+  const sm = (de + ate) / 2;
+  const y0 = t.base - ESPESSURA;
+  const topo = (s) => y0 + t.inclinacao * Math.max(0, Math.min(s - de, ate - s));
+  return ['inicio', 'fim'].filter((p) => t.frontao[p]).map((p) => ({
+    tipo: t.frontao[p], eixo, de, ate, topo, quebras: [sm], sm, y0, fora: p === 'inicio' ? -1 : 1,
+    linha: t.eixo === 'z' ? (p === 'inicio' ? t.z : t.z + t.d) : (p === 'inicio' ? t.x : t.x + t.w),
+    bei: t.beiral?.[t.eixo === 'z' ? (p === 'inicio' ? 'n' : 's') : (p === 'inicio' ? 'w' : 'e')] || 0,
+    simetrica: true,
+  }));
+}
+
+/** Barras da tesoura aparente entre `de` e `ate`. */
+function barrasDaTesoura({ de, ate, topo, quebras, sm, y0, simetrica }) {
+  const y = y0 - 0.02;
+  if (simetrica) {
+    const cume = topo(sm) - 0.08;
+    const q = (ate - de) / 4;
+    return [
+      [de, y, ate, y], [de, y, sm, cume], [sm, cume, ate, y], [sm, y, sm, cume],
+      [sm, y, de + q, (y + cume) / 2], [sm, y, ate - q, (y + cume) / 2],
+    ];
+  }
+  const alto = (s) => Math.max(y, topo(s) - 0.08);
+  const nos = [de, ...quebras, ate];
+  return [
+    [de, y, ate, y],
+    ...nos.slice(1).map((s, i) => [nos[i], alto(nos[i]), s, alto(s)]),
+    [sm, y, sm, alto(sm)],
+    ...[de, ate].filter((p) => Math.abs(p - sm) > 0.2).map((p) => [sm, y, (p + sm) / 2, alto((p + sm) / 2)]),
+  ];
+}
+
 /**
  * Frontões: empena de ripas verticais ('madeira') ou tesoura aparente ('aberto') numa ponta do telhado.
  * Ripas: { eixo, linha, fora (-1|1), polys } em (s, y). Tesoura: { eixo, linha, fora, barras: [[s0, y0, s1, y1]] }.
@@ -377,26 +460,10 @@ export function frontoes(plan, lista = todasAguas(plan)) {
   const ripas = [];
   const tesouras = [];
   (plan.telhados || []).forEach((t, indice) => {
-    if (t.tipo === 'uma-agua' || !t.frontao) return;
-    const eixo = t.eixo === 'z' ? 'x' : 'z'; // direção da empena
-    const [de, ate] = t.eixo === 'z' ? [t.x, t.x + t.w] : [t.z, t.z + t.d];
-    const sm = (de + ate) / 2;
-    const y0 = t.base - ESPESSURA;
-    const topo = (s) => y0 + t.inclinacao * Math.max(0, Math.min(s - de, ate - s));
-    for (const ponta of ['inicio', 'fim']) {
-      const tipo = t.frontao[ponta];
-      if (!tipo) continue;
-      const fora = ponta === 'inicio' ? -1 : 1;
-      const linha = t.eixo === 'z' ? (ponta === 'inicio' ? t.z : t.z + t.d) : (ponta === 'inicio' ? t.x : t.x + t.w);
+    for (const ponta of pontas(t)) {
+      const { tipo, eixo, linha, fora, de, ate, topo, quebras, y0, bei } = ponta;
       if (tipo === 'aberto') {
-        const bei = t.beiral?.[t.eixo === 'z' ? (ponta === 'inicio' ? 'n' : 's') : (ponta === 'inicio' ? 'w' : 'e')] || 0;
-        const y = y0 - 0.02;
-        const cume = topo(sm) - 0.08;
-        const q = (ate - de) / 4;
-        tesouras.push({ eixo, linha: linha + fora * Math.max(0.09, bei - 0.12), fora, barras: [
-          [de, y, ate, y], [de, y, sm, cume], [sm, cume, ate, y], [sm, y, sm, cume],
-          [sm, y, de + q, (y + cume) / 2], [sm, y, ate - q, (y + cume) / 2],
-        ] });
+        tesouras.push({ eixo, linha: linha + fora * Math.max(0.09, bei - 0.12), fora, barras: barrasDaTesoura(ponta) });
         continue;
       }
       const furos = buracos(plan, eixo, linha);
@@ -418,8 +485,8 @@ export function frontoes(plan, lista = todasAguas(plan)) {
           if (u && s - u.de > 0.02) soleiras.push({ ...u, ate: Math.min(u.ate, s) });
           if (s + 0.14 < ate) soleiras.push({ de: s + 0.14, ate, y: y0 });
         }
-        const partes = s < sm && b > sm ? [[s, sm], [sm, b]] : [[s, b]];
-        for (const [p, q] of partes) polys.push(...tirar(faixa(p, q, chao, topo(p), topo(q)), furos));
+        const nos = [s, ...quebras.filter((q) => s < q && q < b), b];
+        for (let i = 1; i < nos.length; i++) polys.push(...tirar(faixa(nos[i - 1], nos[i], chao, topo(nos[i - 1]), topo(nos[i])), furos));
       }
       ripas.push({ eixo, linha, fora, polys, soleiras });
     }
