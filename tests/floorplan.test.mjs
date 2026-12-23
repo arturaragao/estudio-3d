@@ -67,7 +67,7 @@ test('setRoomRect move o cômodo com aberturas só dele e as peças de dentro', 
   const jan = next.openings.find((o) => o.id === 'jan-sacada');
   assert.equal(jan.z, 8.04, 'janela exclusiva acompanha');
   assert.equal(next.openings.find((o) => o.id === 'porta-sacada').z, 6.14, 'porta dividida com a sala fica');
-  assert.equal(next.fixtures.find((f) => f.id === 'pia-sacada').z, 6.7);
+  assert.equal(next.fixtures.find((f) => f.id === 'churrasqueira').z, 7.245);
   assert.equal(p.rooms.find((r) => r.id === 'sacada').z, 6.14, 'original intacta');
 });
 

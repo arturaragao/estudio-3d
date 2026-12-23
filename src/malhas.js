@@ -38,6 +38,14 @@ export function linhas(pontos) {
 const v = new THREE.Vector3();
 /** Acrescenta a `out` as arestas de uma malha, no espaço dado por `matriz`. */
 function juntarArestas(out, geo, ang, matriz) {
+  if (geo.type === 'BoxGeometry' && geo.parameters.widthSegments === 1 && geo.parameters.heightSegments === 1 && geo.parameters.depthSegments === 1 && ang < 90) {
+    // Caixa: as 12 arestas são conhecidas, sem procurar dobra por dobra.
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox;
+    const canto = (i) => { v.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(matriz); out.push(v.x, v.y, v.z); };
+    for (let i = 0; i < 8; i++) for (const b of [1, 2, 4]) if (!(i & b)) { canto(i); canto(i | b); }
+    return;
+  }
   const e = new THREE.EdgesGeometry(geo, ang).attributes.position;
   for (let i = 0; e && i < e.count; i++) {
     v.fromBufferAttribute(e, i).applyMatrix4(matriz);
@@ -77,6 +85,62 @@ export function contornar(grupo, angulo = 40, filtro = null) {
   return grupo;
 }
 
+/** Cor lisa: sem textura, brilho de metal, reflexo nem troca de cor. Várias cabem numa malha só, com a cor em cada ponto. */
+const lisa = (m) => m.isMeshStandardMaterial && !m.map && !m.bumpMap && !m.transparent && m.metalness <= 0.2 && !m.emissive.getHex() && !m.userData.reflexo && !m.userData.tinta;
+
+function juntarLisas(porMat, pula = () => false) {
+  const grupos = new Map();
+  for (const m of porMat.keys()) {
+    if (!lisa(m) || pula(m)) continue;
+    const k = [m.side, m.roughness.toFixed(1), m.metalness.toFixed(1)].join();
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(m);
+  }
+  for (const mats of grupos.values()) {
+    if (mats.length < 2) continue;
+    const geos = [];
+    for (const m of mats) {
+      for (const g of porMat.get(m)) {
+        const c = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < c.length; i += 3) m.color.toArray(c, i);
+        g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        geos.push(g);
+      }
+      porMat.delete(m);
+    }
+    const unico = mats[0].clone();
+    unico.name = 'lisas';
+    unico.color.set('#ffffff');
+    unico.vertexColors = true;
+    porMat.set(unico, geos);
+  }
+}
+
+const soBasico = (o) => {
+  const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  g.clearGroups();
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  return g;
+};
+
+/** Modelo pronto com uma malha por cor lisa → uma malha só (menos desenhos por quadro). `pula`: cores que mudam depois. */
+export function enxugar(modelo, pula) {
+  modelo.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(modelo.matrixWorld).invert();
+  const porMat = new Map();
+  const de = new Map();
+  modelo.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || o.children.length || !lisa(o.material) || pula(o.material)) return;
+    if (!porMat.has(o.material)) { porMat.set(o.material, []); de.set(o.material, []); }
+    porMat.get(o.material).push(soBasico(o).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+    de.get(o.material).push(o);
+  });
+  juntarLisas(porMat);
+  for (const [m, malhas] of de) if (!porMat.has(m)) for (const o of malhas) { o.removeFromParent(); o.geometry.dispose(); }
+  for (const [m, geos] of porMat) if (!de.has(m)) modelo.add(new THREE.Mesh(mergeGeometries(geos), m));
+}
+
 /**
  * Funde o rascunho (muitas malhas) em uma malha por material mais o contorno.
  * `userData.linha` da malha: ângulo do contorno; `userData.arestas`: geometria própria para as linhas.
@@ -87,15 +151,13 @@ export function fundir(rascunho, destino = new THREE.Group()) {
   const pts = [];
   rascunho.traverse((o) => {
     if (!o.isMesh) return;
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    g.clearGroups();
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const g = soBasico(o);
     g.applyMatrix4(o.matrixWorld);
     if (!porMat.has(o.material)) porMat.set(o.material, []);
     porMat.get(o.material).push(g);
     if (o.userData.linha && !macio(o.material)) juntarArestas(pts, o.userData.arestas || o.geometry, o.userData.linha, o.matrixWorld);
   });
+  juntarLisas(porMat);
   for (const [mat, geos] of porMat) {
     const m = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], mat);
     m.castShadow = !mat.transparent;

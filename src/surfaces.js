@@ -9,6 +9,7 @@ export const SURFACE_MATERIALS = [
   { id: 'pintura', name: 'Pintura', tile: [1, 1], colors: ['#f6f4ef', '#dce6ee', '#ebe2d5', '#dce6dd', '#d9d0c4', '#ecd9d6', '#e2dcec', '#34425e'] },
   { id: 'madeira', name: 'Madeira', tile: [1.2, 0.8], colors: ['#d6c1a5', '#e8dcc8', '#b8926a', '#9c7858', '#6e4f37'] },
   { id: 'porcelanato', name: 'Porcelanato', tile: [0.9, 0.9], colors: ['#e6e1d8', '#f2f1ee', '#cfccc6', '#a9a49c', '#6f6d69'] },
+  { id: 'azulejo', name: 'Azulejo', tile: [0.45, 0.3], colors: ['#f3f3f0', '#e6eaec', '#e9e2d6', '#dbe4dd', '#c9d3dc'] },
   { id: 'tijolo', name: 'Tijolo', tile: [0.48, 0.32], colors: ['#b5633f', '#c98a64', '#8f4a31', '#d9d3c8', '#6b6560'] },
   { id: 'ripado', name: 'Ripado', tile: [0.24, 1], colors: ['#b8926a', '#d9c6ad', '#8b6a4a', '#5b4636', '#3f4246'] },
   { id: 'cimento', name: 'Cimento', tile: [1.5, 1.5], colors: ['#c7c9cc', '#d8d4cc', '#a8abaf', '#85888c'] },

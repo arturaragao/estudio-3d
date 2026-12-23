@@ -5,7 +5,7 @@ import { arestasDaUniao } from '../src/arestas.js';
 import { guardarCopia, listarCopias } from '../src/copias.js';
 import { sanitizePlan } from '../src/floorplan.js';
 import { computeSunPosition, FURNITURE_CATALOG, runErgonomicsChecks, sobrepostos, WALL_LIFT } from '../src/geometry.js';
-import { atualizarProjeto, PLAN_PENDING, PLAN_PRESETS } from '../src/plan-presets.js';
+import { atualizarProjeto, PLAN_PENDING, PLAN_PRESETS, APTO_015 } from '../src/plan-presets.js';
 import { planta2dSVG } from '../src/planta2d.js';
 
 const NOVO = PLAN_PRESETS['apto-2q'];
@@ -13,7 +13,7 @@ const itens = () => NOVO.furniture.map((f, i) => ({ id: `n${i}`, ...f }));
 
 /** Projeto como a 0.14.0 salvava: cômodos, aberturas e móveis de fábrica daquela versão. */
 function antigo() {
-  const plan = sanitizePlan({ ...structuredClone(NOVO), id: 'apto-2q', rev: 0, giroSol: 0 });
+  const plan = sanitizePlan({ ...structuredClone(APTO_015), id: 'apto-2q', rev: 0, giroSol: 0 });
   for (const r of APTO_014.rooms) Object.assign(plan.rooms.find((x) => x.id === r.id), r);
   for (const o of APTO_014.openings) {
     const x = plan.openings.find((y) => y.id === o.id);

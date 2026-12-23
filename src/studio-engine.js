@@ -706,7 +706,10 @@ export class StudioEngine {
       // De cima, peça alta é achatada até a altura do corte: não tomba para fora da parede com a perspectiva.
       const topo = base + f.height;
       f.mesh.scale.y = cima && base < ALTO && topo > CORTE ? CORTE / topo : 1;
-      const naBaixa = (base > 0.42 || f.kind.startsWith('cortina')) && baixas.some(({ face }) => {
+      const pesada = /^(bancada-(banheiro|lavanderia)|impressora)/.test(f.kind); // bancada não some: sem ela o cômodo fica vazio
+      const naBaixa = !pesada && (base > 0.42 || f.kind.startsWith('cortina')) && baixas.some(({ face }) => {
+        // Só a parede das costas: peça que apenas encosta o lado na parede abaixada continua à vista.
+        if (Math.abs(face.eixo === 'x' ? Math.sin(f.rotY) : Math.cos(f.rotY)) < 0.7) return false;
         const [m, t] = face.eixo === 'x' ? [b.effW, f.z] : [b.effD, f.x];
         return Math.abs(Math.abs(f[face.eixo] - face.pos) - m / 2) < 0.1 && t > face.de && t < face.ate;
       });
@@ -1839,6 +1842,22 @@ export class StudioEngine {
   }
 
   // ---------- MOBILIAR & REFORMA ----------
+  /** Vários móveis de uma vez: colisões, seleção e aviso só no fim (abrir um projeto fica mais rápido). */
+  addFurnitureMany(lista) {
+    let ultimo = null;
+    this._emLote = true;
+    try {
+      for (const spec of lista) ultimo = this.addFurnitureBox({ ...spec }) || ultimo;
+    } finally {
+      this._emLote = false;
+      if (ultimo) {
+        this._updateCollisions();
+        this.selectFurniture(ultimo.id);
+        this._notifyStateChange();
+      }
+    }
+  }
+
   addFurnitureBox(spec) {
     const mesh = buildRealisticFurniture(spec);
     return this._registerFurnitureMesh(mesh, {
@@ -1903,6 +1922,7 @@ export class StudioEngine {
     if (this.comparisonMode === 'before' && record.status === 'build') {
       record.mesh.visible = false;
     }
+    if (this._emLote) return record;
     this._updateCollisions();
     this.selectFurniture(id);
     this._notifyStateChange();

@@ -78,6 +78,9 @@ function getAssoalhoTexture(base) {
 /** Azulejo branco 45 x 30 cm: só a junta aparece (UV já em azulejos). */
 export const getAzulejoTexture = () => canvasTexture('azulejo', 512, (g, s) => { g.fillStyle = '#f3f3f0'; g.fillRect(0, 0, s, s); g.fillStyle = '#cfcfca'; g.fillRect(0, 0, 5, s); g.fillRect(0, 0, s, 7); });
 
+/** Azulejo de parede na cor pedida (UV em metros). */
+const getAzulejoParede = (cor, u, v) => { const t = canvasTexture(`azulejo-${cor}`, 512, (g, s) => { g.fillStyle = cor; g.fillRect(0, 0, s, s); g.fillStyle = 'rgba(70,70,64,.2)'; g.fillRect(0, 0, 4, s); g.fillRect(0, 0, s, 6); }); t.repeat.set(u, v); return t; };
+
 export function getWoodTexture(baseHex = '#d6c1a5', repeatX = 3, repeatY = 3) {
   return createCanvasTexture(`wood-${baseHex}`, (ctx, w, h) => {
     ctx.fillStyle = baseHex;
@@ -202,9 +205,9 @@ export function getSlatTexture(baseHex, repeatX = 1, repeatY = 1) {
 /** Acabamento de uma face ou piso ({ m, c }). A textura repete em metros: a UV da malha precisa estar em metros. */
 export function createSurfaceMaterial({ m, c }) {
   const [u, v] = (surfaceMaterial(m) || SURFACE_MATERIALS[0]).tile;
-  const texturas = { madeira: getWoodTexture, porcelanato: getTileTexture, tijolo: getBrickTexture, ripado: getSlatTexture, cimento: getConcreteTexture };
+  const texturas = { madeira: getWoodTexture, porcelanato: getTileTexture, azulejo: getAzulejoParede, tijolo: getBrickTexture, ripado: getSlatTexture, cimento: getConcreteTexture };
   if (!texturas[m]) return new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.9 });
-  const roughness = { porcelanato: 0.35, madeira: 0.55, ripado: 0.6 }[m] ?? 0.85;
+  const roughness = { porcelanato: 0.35, azulejo: 0.4, madeira: 0.55, ripado: 0.6 }[m] ?? 0.85;
   return new THREE.MeshStandardMaterial({ map: texturas[m](c, 1 / u, 1 / v), roughness, metalness: 0.03 });
 }
 

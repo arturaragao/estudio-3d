@@ -5,7 +5,7 @@ import { parseProject, serializeProject, getOrientedFootprintBox } from '../src/
 import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from '../src/snap.js';
 import { cleanSurface, setSurface } from '../src/surfaces.js';
 import { applyScenario } from '../src/scenarios.js';
-import { PLAN_PRESETS } from '../src/plan-presets.js';
+import { PLAN_PRESETS, APTO_015 } from '../src/plan-presets.js';
 
 // Dois cômodos de 4 × 4 lado a lado, parede de 0,2 (faces internas a 0,1 do eixo), porta na parede de cima do 1º.
 const casa = () => sanitizePlan({
@@ -70,7 +70,7 @@ test('acabamento por face e piso: só naquele cômodo, sobrevive a salvar e abri
 test('acabamento inválido é descartado e planta antiga não ganha campo nenhum', () => {
   assert.equal(cleanSurface({ m: 'ouro', c: '#ffffff' }), null);
   assert.equal(cleanSurface({ m: 'tijolo', c: 'red' }), null);
-  const antigo = sanitizePlan(structuredClone(PLAN_PRESETS['apto-2q']));
+  const antigo = sanitizePlan(structuredClone(APTO_015));
   assert.ok(antigo.rooms.every((r) => !('faces' in r) && !('floorSkin' in r)));
 });
 

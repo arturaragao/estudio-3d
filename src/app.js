@@ -853,7 +853,7 @@ function selectPlan(id) {
   engine.suppressStateChange = true;
   try {
     engine.loadPlan(currentPlan, { clearAll: true });
-    for (const f of preset.furniture || []) engine.addFurnitureBox({ ...f });
+    engine.addFurnitureMany(preset.furniture || []);
     engine.selectFurniture(null);
   } finally {
     engine.suppressStateChange = false;
@@ -1835,7 +1835,7 @@ function abrirPlantaObjeto(raw) {
   engine.suppressStateChange = true;
   try {
     engine.loadPlan(currentPlan, { clearAll: true });
-    for (const f of Array.isArray(raw.furniture) ? raw.furniture : []) engine.addFurnitureBox({ ...f });
+    engine.addFurnitureMany(Array.isArray(raw.furniture) ? raw.furniture : []);
     engine.selectFurniture(null);
   } finally {
     engine.suppressStateChange = false;
@@ -2518,13 +2518,14 @@ function applyLoadedProject(lido, { atualizar = true } = {}) {
   let parsed = lido;
   if (atualizar) {
     const { aviso, ...atual } = atualizarProjeto(lido.plan, lido.furniture);
-    if (aviso === 'sala-nova' && !guardarCopia(localStorage, serializeProject(lido))) {
+    if (/-nov[ao]s?$/.test(aviso || '') && !guardarCopia(localStorage, serializeProject(lido))) {
       if (!avisouSemCopia) setTimeout(() => window.kitui?.toast(SEM_COPIA), 600);
       avisouSemCopia = true; // sem cópia não mexe: tenta de novo na próxima abertura
     } else {
       parsed = { ...lido, ...atual };
       if (aviso) setTimeout(() => window.kitui?.toast(aviso === 'sala-nova'
         ? 'Sala e cozinha novas. O que você mudou foi mantido. Para desfazer: Explorar, Voltar como estava.'
+        : aviso === 'quartos-novos' ? 'Quartos, banheiros, lavanderia e sacada novos. O que você mudou foi mantido. Para desfazer: Explorar, Voltar como estava.'
         : 'Seu projeto ficou como estava. A sala nova está em Explorar, se quiser usar.'), 600);
     }
   }
