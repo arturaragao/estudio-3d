@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.15.0';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.15.0';
-import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.15.0';
-import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.15.0';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.15.1';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.15.1';
+import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.15.1';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.15.1';
 
 const realCache = new Map();
 /** Ângulo a partir do qual uma dobra do modelo ganha linha. */
@@ -83,6 +84,8 @@ export function buildRealisticFurniture(spec) {
     roughness: 0.55,
     metalness: 0.04,
   });
+  fabricMat.bumpMap = fabricMat.map; fabricMat.bumpScale = 1.5;
+  woodMat.bumpMap = woodMat.map; woodMat.bumpScale = 0.3;
   const metalMat = new THREE.MeshStandardMaterial({
     color: 0x3b424a,
     roughness: 0.35,
@@ -102,7 +105,16 @@ export function buildRealisticFurniture(spec) {
     metalness: 0.9,
   });
 
-  function part(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  // Quina arredondada em toda caixa: almofada e estofado bem macios, madeira e laca com um chanfro.
+  const MACIOS = /^(sofa|poltrona|cama|puff|almofada)/;
+  function arredondar(geo, mat) {
+    if (geo.type !== 'BoxGeometry') return geo;
+    const { width: a, height: b, depth: c } = geo.parameters;
+    const r = Math.min(mat === fabricMat && MACIOS.test(kind) ? 0.05 : 0.008, a * 0.3, b * 0.3, c * 0.3);
+    return r > 0.0015 ? new RoundedBoxGeometry(a, b, c, r > 0.02 ? 4 : 2, r) : geo;
+  }
+  function part(caixa, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const geo = arredondar(caixa, mat);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
@@ -464,18 +476,18 @@ export function buildRealisticFurniture(spec) {
     part(new THREE.CylinderGeometry(0.012, 0.012, w, 10), metalMat, 0, h - 0.015, 0, 0, 0, Math.PI / 2);
     const gap = Math.min(0.06, w * 0.04);
     const panelW = (w - gap) / 2;
-    const folds = 5;
-    const foldW = panelW / folds;
-    const foldD = Math.min(0.025, d * 0.25);
-    const waveZ = Math.min(0.03, d * 0.32);
+    const pregas = Math.max(3, Math.round(panelW / 0.13));
+    const onda = Math.min(0.035, d * 0.4);
+    fabricMat.side = THREE.DoubleSide;
     const panelH = Math.max(0.1, h - 0.03);
     for (const side of [-1, 1]) {
-      const startX = side === -1 ? -w / 2 : gap / 2;
-      for (let i = 0; i < folds; i++) {
-        const fx = startX + (i + 0.5) * foldW;
-        const fz = (i % 2 === 0 ? 1 : -1) * waveZ;
-        part(new THREE.BoxGeometry(foldW, panelH, foldD), fabricMat, fx, panelH / 2, fz);
+      const geo = new THREE.PlaneGeometry(panelW, panelH, pregas * 10, 8), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { // pregas mais abertas embaixo
+        const u = p.getX(i) / panelW + 0.5, baixo = 0.5 - p.getY(i) / panelH;
+        p.setZ(i, Math.sin(u * pregas * 6.283 + side) * onda * (0.55 + 0.45 * baixo));
       }
+      geo.computeVertexNormals();
+      part(geo, fabricMat, side * (gap + panelW) / 2, panelH / 2, 0);
     }
   } else if (kind === 'ventilador') {
     const baseR = Math.min(w, d) * 0.45;
@@ -517,7 +529,7 @@ export function buildRealisticFurniture(spec) {
       roughness: 0.65,
       metalness: 0.05,
     });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat);
+    const mesh = new THREE.Mesh(arredondar(new THREE.BoxGeometry(w, h, d), boxMat), boxMat);
     mesh.position.set(0, h / 2, 0);
     mesh.castShadow = true;
     mesh.receiveShadow = true;

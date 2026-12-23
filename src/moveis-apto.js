@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTexture, veios } from './materials.js?v=0.15.0';
-import { fundir } from './malhas.js?v=0.15.0';
+import { canvasTexture, veios } from './materials.js?v=0.15.1';
+import { fundir } from './malhas.js?v=0.15.1';
 
 let semente = 7;
 const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
@@ -43,13 +43,13 @@ const comEnv = (p, k = 1) => { const m = fis(p); m.userData.reflexo = k; return 
 /** Material de cor `c`; vira a parte que muda com a cor do móvel quando `c` é a cor dele. */
 function pintado(c, p) {
   const k = `${c}|${p.map?.uuid || ''}|${p.roughness}|${p.side || 0}`;
-  if (!cores.has(k)) { const m = fis({ color: c, ...p }); m.userData.tinta = c === corDaPeca; cores.set(k, m); }
+  if (!cores.has(k)) { const m = fis({ color: c, ...(p.map ? { bumpMap: p.map, bumpScale: p.roughness > 0.9 ? 1.6 : 0.3 } : {}), ...p }); m.userData.tinta = c === corDaPeca; cores.set(k, m); }
   return cores.get(k);
 }
 const cor = (c, r = 0.7) => pintado(c, { roughness: r });
 const tecido = (c) => pintado(c, { map: trama(), roughness: 0.95 });
 const mad = (c, r) => pintado(c, { map: veioBranco(), roughness: r });
-const pedra = (c) => { const m = pintado(c, { map: graos(), roughness: 0.35 }); m.userData.reflexo = 0.25; return m; };
+const pedra = (c) => { const m = pintado(c, { map: graos(), roughness: 0.22, bumpScale: 0.25 }); m.userData.reflexo = 0.6; return m; };
 const DOIS = { side: THREE.DoubleSide };
 const RECEITAS = {
   laca: () => (LACA_TINTA.includes(M.kind) ? pintado(corDaPeca, { roughness: 0.6 }) : fis({ color: '#f0f0ec', roughness: 0.6 })),
@@ -59,9 +59,9 @@ const RECEITAS = {
   perfil: () => comEnv({ color: '#a39a8b', metalness: 0.6, roughness: 0.35 }, 0.8),
   cuba: () => comEnv({ color: '#aeb3b7', metalness: 0.6, roughness: 0.3, ...DOIS }, 0.9),
   preto: () => { const m = comEnv({ color: M.kind === 'carrinho-metal' ? corDaPeca : '#222428', metalness: 0.4, roughness: 0.45 }, 0.4); m.userData.tinta = M.kind === 'carrinho-metal'; return m; },
-  vidroEscuro: () => comEnv({ color: '#0d0f12', roughness: 0.09 }, 0.35),
+  vidroEscuro: () => comEnv({ color: '#0d0f12', roughness: 0.07 }, 0.7),
   bronze: () => comEnv({ color: '#7d6c5d', metalness: 0.55, roughness: 0.1 }, 0.55),
-  vidroBranco: () => comEnv({ color: '#eceae4', roughness: 0.12 }, 0.35),
+  vidroBranco: () => comEnv({ color: '#eceae4', roughness: 0.1 }, 0.6),
   ambar: () => comEnv({ color: '#c9ab74', transparent: true, opacity: 0.45, roughness: 0.05, depthWrite: false, ...DOIS }, 1),
   folha: () => fis({ color: '#4c7a45', roughness: 0.6, ...DOIS }),
   folhaEscura: () => fis({ color: '#345a37', roughness: 0.65, ...DOIS }),
@@ -85,8 +85,9 @@ function malha(pai, geo, mat, x, y, z, linha = true, ang = 40) {
 }
 /** Caixa de cantos levemente arredondados; (x, y, z) é o centro. */
 function caixa(pai, w, h, d, x, y, z, mat, raio = 0.006, linha = true) {
-  const r = Math.min(raio, w * 0.3, h * 0.3, d * 0.3);
-  const m = malha(pai, r > 0.0025 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d), mat, x, y, z, linha && r < 0.03);
+  // Chanfro de verdade: a quina pega luz e desenha a peça sem precisar de risco. Emenda interna (sem linha) fica reta.
+  const r = Math.min(!linha && raio <= 0.002 ? raio : raio > 0 ? Math.max(raio * 1.8, 0.005) : 0, w * 0.3, h * 0.3, d * 0.3);
+  const m = malha(pai, r > 0.0025 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d), mat, x, y, z, linha && r < 0.02);
   if (r > 0.0025) { const k = 0.586 * r; m.userData.arestas = new THREE.BoxGeometry(w - k, h - k, d - k); }
   return m;
 }
@@ -96,7 +97,7 @@ function torus(pai, R, r, x, y, z, mat, deitado = true) { const m = malha(pai, n
 const bloco = (pai, x0, x1, z0, z1, y0, y1, mat, raio, linha) => caixa(pai, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, mat, raio, linha);
 const fio = (pai, pontos, raio, mat) => malha(pai, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pontos.map((p) => new THREE.Vector3(...p))), 24, raio, 8), mat, 0, 0, 0, false);
 /** Extrusão reta com tampas: sem chanfro nenhum o three 0.175 não fecha as pontas; um chanfro de tamanho zero resolve. */
-const extrusao = (forma, depth, curveSegments = 12) => new THREE.ExtrudeGeometry(forma, { depth, curveSegments, bevelEnabled: true, bevelThickness: 0, bevelSize: 0, bevelSegments: 1 });
+const extrusao = (forma, depth, curveSegments = 12, c = 0) => new THREE.ExtrudeGeometry(forma, { depth: depth - 2 * c, curveSegments, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelOffset: -c, bevelSegments: c ? 3 : 1 }).translate(0, 0, c);
 /** Recorte plano com espessura (estrela, árvore de madeira, peixe). */
 function recorte(pai, pts, esp, mat, x, y, z, linha = true, verso = null) {
   const v = pts.map((p) => new THREE.Vector2(...p));
@@ -209,7 +210,9 @@ const F = {
   },
   'porta-retrato'(g, f) { const a = caixa(g, f.width, f.height, 0.02, 0, f.height / 2, 0, cor(f.color, 0.4), 0.02); a.rotation.x = -0.16; const o = cil(g, 0.052, 0.052, 0.006, 0, f.height / 2, 0.012, cor('#e9e4da'), 40); o.rotation.x = Math.PI / 2 - 0.16; o.scale.set(1, 1, 1.45); },
   'planta-pequena'(g, f) { cil(g, 0.045, 0.035, 0.07, 0, 0.035, 0, cor(f.color)); folhas(g, 240, 0, 0.13, 0, f.width / 2, 0.065, 0.035, M.folhaClara); },
-  'tv-articulada'(g, f) { caixa(g, f.width, f.height, 0.028, 0, f.height / 2, 0.02, M.preto, 0.006); caixa(g, f.width - 0.016, f.height - 0.022, 0.004, 0, f.height / 2 + 0.003, 0.035, M.vidroEscuro, 0.001, false); caixa(g, 0.4, 0.3, 0.06, 0, f.height / 2, -0.025, M.preto, 0.004, false); },
+  'tv-articulada'(g, f) { const y = f.height / 2, z = f.depth / 2; // o suporte encosta na parede; a tela fica paralela a ela
+    caixa(g, f.width, f.height, 0.024, 0, y, z - 0.014, M.preto, 0.005); caixa(g, f.width - 0.016, f.height - 0.022, 0.004, 0, y + 0.003, z - 0.002, M.vidroEscuro, 0.001, false);
+    caixa(g, Math.min(0.4, f.width * 0.5), Math.min(0.3, f.height * 0.5), f.depth - 0.02, 0, y, -0.01, M.preto, 0.002, false);  },
   prateleira(g, f) { caixa(g, f.width, f.height, f.depth, 0, f.height / 2, 0, M.laca, 0.002); },
   quadrinho(g, f) { const a = new THREE.Group(); a.rotation.x = -0.12; g.add(a); caixa(a, f.width, f.height, 0.014, 0, f.height / 2, 0, cor(f.color), 0.002); caixa(a, f.width * 0.62, f.height * 0.68, 0.002, 0, f.height / 2, 0.008, cor('#4a4f55'), 0, false); },
   'quadrinho-frase'(g, f) { const a = new THREE.Group(); a.rotation.x = -0.12; g.add(a); caixa(a, f.width, f.height, 0.014, 0, f.height / 2, 0, cor(f.color), 0.002); for (let i = 0; i < 4; i++) caixa(a, 0.1 - (i % 2) * 0.03, 0.012, 0.002, 0, f.height * (0.75 - i * 0.16), 0.008, cor('#6a6460'), 0, false); },
@@ -262,7 +265,7 @@ const F = {
     const { width: w, depth: d, height: h } = f, cx = w * 0.337, rc = Math.min(0.21, d * 0.36), m = pedra(f.color), P = M.inox;
     const s = new THREE.Shape(); s.moveTo(-w / 2, -d / 2); s.lineTo(w / 2, -d / 2); s.lineTo(w / 2, d / 2); s.lineTo(-w / 2, d / 2); s.closePath();
     const furo = new THREE.Path(); furo.absarc(cx, 0, rc, 0, Math.PI * 2, true); s.holes.push(furo);
-    const t = malha(g, extrusao(s, h, 32), m, 0, 0, 0); t.rotation.x = -Math.PI / 2;
+    const t = malha(g, extrusao(s, h, 32, 0.004), m, 0, 0, 0); t.rotation.x = -Math.PI / 2;
     bloco(g, -w / 2, w / 2, -d / 2, -d / 2 + 0.02, h, h + 0.1, m, 0.002); bloco(g, -w / 2, -w / 2 + 0.02, -d / 2 + 0.02, d / 2, h, h + 0.1, m, 0.002); bloco(g, -w / 2, -w / 2 + 0.39, -d / 2 + 0.08, -d / 2 + 0.1, h, h + 0.1, m, 0.002);
     malha(g, new THREE.LatheGeometry([[0.001, 0], [0.71, 0], [0.9, 0.03], [1, 0.17], [1.07, 0.181]].map(([a, b]) => new THREE.Vector2(a * rc, b)), 40), M.cuba, cx, h - 0.179, 0, false); cil(g, 0.03, 0.03, 0.006, cx, h - 0.174, 0, P);
   },

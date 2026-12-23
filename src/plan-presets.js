@@ -4,9 +4,9 @@
  * Coordenadas no eixo das paredes, em metros: x para a direita da planta, z para baixo (sacada embaixo).
  * Cotas que não fecharam na foto da planta estão em PLAN_PENDING.
  */
-import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.15.0';
-import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.15.0';
-import { sobrepostos } from './geometry.js?v=0.15.0';
+import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.15.1';
+import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.15.1';
+import { sobrepostos } from './geometry.js?v=0.15.1';
 
 export const PLAN_PRESETS = {
   'apto-2q': {
@@ -126,11 +126,11 @@ export const PLAN_PRESETS = {
       { name: 'Arranhador cacto', kind: 'cacto', width: 0.3, depth: 0.3, height: 0.58, x: 8.2, z: 3.66, rotY: 0, color: '#3f8f55', status: 'keep' },
       { name: 'Toca preta dos gatos', kind: 'toca', width: 0.55, depth: 0.5, height: 0.28, x: 5.8, z: 3, rotY: 0.4, color: '#232427', status: 'keep' },
       { name: 'Sofá com capa e almofadas', kind: 'sofa-capa', width: 2.04, depth: 1.33, height: 0.9, x: 8.67, z: 4.91, rotY: -Math.PI / 2, color: '#aebccd', status: 'keep' },
-      { name: 'Painel de madeira da TV', kind: 'painel-liso', width: 2.02, depth: 0.07, height: 2.25, x: 6.495, z: 5.06, rotY: Math.PI / 2, color: '#66574f', status: 'keep' },
+      { name: 'Painel de madeira da TV', kind: 'painel-liso', width: 2.02, depth: 0.07, height: 2.25, x: 6.495, z: 5.06, rotY: Math.PI / 2, color: '#87766b', status: 'keep' },
       { name: 'Rack branco', kind: 'rack-sala', width: 2, depth: 0.45, height: 0.45, x: 6.755, z: 4.99, rotY: Math.PI / 2, color: '#f0f0ec', status: 'keep' },
       { name: 'Porta-retrato dourado do rack', kind: 'porta-retrato', width: 0.16, depth: 0.04, height: 0.22, x: 6.64, z: 5.62, rotY: Math.PI / 2, color: '#c9a24a', status: 'keep', elevation: 0.45 },
       { name: 'Planta do rack', kind: 'planta-pequena', width: 0.22, depth: 0.22, height: 0.18, x: 6.75, z: 5.3, rotY: 0, color: '#dfe3e0', status: 'keep', elevation: 0.45 },
-      { name: 'TV da sala', kind: 'tv-articulada', width: 1.23, depth: 0.05, height: 0.69, x: 6.64, z: 5.11, rotY: 1.471, color: '#1b1d20', status: 'keep', elevation: 0.99 },
+      { name: 'TV da sala', kind: 'tv-articulada', width: 1.23, depth: 0.05, height: 0.69, x: 6.556, z: 5.11, rotY: Math.PI / 2, color: '#1b1d20', status: 'keep', elevation: 0.99 },
       { name: 'Prateleira do painel', kind: 'prateleira', width: 1.02, depth: 0.2, height: 0.07, x: 6.63, z: 5.52, rotY: Math.PI / 2, color: '#f0f0ec', status: 'keep', elevation: 1.75 },
       { name: 'Porta-retratos da prateleira', kind: 'quadrinho', width: 0.15, depth: 0.02, height: 0.2, x: 6.62, z: 5.62, rotY: Math.PI / 2, color: '#b9a88f', status: 'keep', elevation: 1.82 },
       { name: 'Quadrinho com frase', kind: 'quadrinho-frase', width: 0.17, depth: 0.02, height: 0.24, x: 6.62, z: 5.35, rotY: Math.PI / 2, color: '#f4f2ee', status: 'keep', elevation: 1.82 },
@@ -235,6 +235,15 @@ const intacto = (f, o) => f.name === o.name && f.kind === o.kind && !f.isCustomG
   && giroIgual(f.rotY || 0, o.rotY || 0) && ['width', 'depth', 'height', 'elevation'].every((k) => perto(f[k], o[k], 0.011))
   && String(f.color).toLowerCase() === o.color && (f.status || 'keep') === o.status;
 
+/** Na 0.15.0 a TV saiu de fábrica virada 6 graus no braço: quem não mexeu nela ganha a TV encostada no painel (e o painel, se intacto, no tom do vídeo). */
+function encostarTv(lista) {
+  const torta = (f) => f.kind === 'tv-articulada' && perto(f.x, 6.64, 0.002) && perto(f.z, 5.11, 0.002) && giroIgual(f.rotY || 0, 1.471);
+  if (!lista?.some(torta)) return lista;
+  const { x, z, rotY } = PLAN_PRESETS['apto-2q'].furniture.find((f) => f.kind === 'tv-articulada');
+  const painel = (f) => f.kind === 'painel-liso' && String(f.color).toLowerCase() === '#66574f' && perto(f.x, 6.495, 0.002) && perto(f.z, 5.06, 0.002);
+  return lista.map((f) => (torta(f) ? { ...f, x, z, rotY } : painel(f) ? { ...f, color: '#87766b' } : f));
+}
+
 /**
  * Projeto salvo antes da 0.15.0: leva a sala e a cozinha para as medidas e peças do vídeo.
  * Só troca o que está exatamente como saiu de fábrica. Roda uma vez só (marca `rev` na planta). `aviso`:
@@ -246,6 +255,7 @@ const intacto = (f, o) => f.name === o.name && f.kind === o.kind && !f.isCustomG
  */
 export function atualizarProjeto(plan, furniture = [], { forcar = false } = {}) {
   const novo = plan?.id === 'apto-2q' ? PLAN_PRESETS[plan.id] : null;
+  if (novo) furniture = encostarTv(furniture);
   if (!novo || (plan.rev >= novo.rev && !(forcar && plan.salaPendente))) return { plan, furniture };
   const lista = furniture || [];
   if (intactoDa03(plan, lista)) {

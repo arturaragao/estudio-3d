@@ -1,5 +1,10 @@
 {
   "versoes": [
+    { "v": "0.15.1", "data": "23/12/2026", "itens": [
+      { "t": "Dois cliques para selecionar", "como": "Clique duas vezes (ou dê dois toques) num móvel, parede, piso ou cômodo. Um clique só, ou arrastar, apenas move a vista." },
+      { "t": "Apê mais suave e real", "como": "Linhas quase invisíveis, quinas arredondadas e sombra nos cantos. Pare a câmera um instante: a luz da janela aparece." },
+      { "t": "TV encostada no painel", "como": "Se você não tinha mexido nela, já abre no lugar certo." }
+    ] },
     { "v": "0.15.0", "data": "22/12/2026", "itens": [
       { "t": "Sala e cozinha com o visual aprovado", "como": "Abra Apto 2 quartos: a vista já começa na sala. Clique em qualquer peça para mover ou trocar; em Luz, escolha Dia ou Noite." },
       { "t": "Seu projeto antigo guardado", "como": "Se a sala mudou e você quer a anterior: aba Explorar, Voltar como estava." }
