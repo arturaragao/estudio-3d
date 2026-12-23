@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { buildRealisticFurniture } from './furniture-factory.js?v=0.16.0';
-import { FURNITURE_CATALOG } from './geometry.js?v=0.16.0';
+import { FURNITURE_CATALOG, usaModeloReal } from './geometry.js?v=0.16.0';
 
 const W = 160, H = 112;
 const chave = (id) => `estudio3d_mini:0.16.0:${id}`;
@@ -33,7 +33,7 @@ function cena() {
 async function tirar(spec) {
   const grupo = buildRealisticFurniture({ ...spec, id: undefined });
   // Modelos .glb chegam depois: espera o modelo de verdade (ou fica o genérico).
-  if (/sofa-capa|rack-sala|mesa-toalha|cadeira-concha/.test(spec.kind)) {
+  if (usaModeloReal(spec)) {
     for (let i = 0; i < 40 && !grupo.userData.realModel; i++) await new Promise((r) => setTimeout(r, 150));
   }
   const { renderer, scene, camera } = cena();

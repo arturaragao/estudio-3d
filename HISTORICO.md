@@ -25,6 +25,11 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 - `colab/video-para-splat.ipynb` v1 (não rodado ainda): quadros nítidos → 8 vistas por quadro 360 → pycolmap sequencial → gsplat `simple_trainer.py --save_ply` → `.ply` no Drive.
 - URL: `luz=noite`, `foto=1`.
 
+## v0.15.2 (23/12/2026)
+- 39 móveis em `.glb` (`assets/moveis`, `REAL_MODELS`), com contorno sutil: suíte, quarto, sacada, cozinha, banheiros, sala, decoração e 6 peças externas; itens no catálogo.
+- Peças suspensas na altura certa; espelhos e vidros em tom claro.
+- Na 0.16.0: sala e cozinha do apê seguem com o desenho da 0.15.1 onde ficou melhor (`PECAS_APROVADAS`, pelo nome de fábrica); o `.glb` continua no catálogo. Categorias "Banho e lavanderia" e "Área externa".
+
 ## v0.15.1 (23/12/2026)
 - Contorno (`src/malhas.js`): sem cor própria, só escurece o que está embaixo (mistura `ZeroFactor`/`OneMinusSrcAlpha`), some com a distância e não existe em material macio (rugosidade ≥ 0,86).
 - `src/luz-suave.js` (serve para qualquer cena, inclusive a casa do sítio): desenha numa tela intermediária e escurece cantos e vãos pela profundidade, puxando para o quente. Nível 2 no PC, 1 no celular, cai sozinho se a placa ficar lenta (`src/ritmo.js`). `solSuave` põe a borda macia no sol; o mapa de sombra virou `PCFShadowMap`, que aceita `radius`.

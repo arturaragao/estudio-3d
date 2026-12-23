@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.16.0';
+import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.16.0';
 import { getFabricTexture, getWoodTexture } from './materials.js?v=0.16.0';
 import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.16.0';
 import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.16.0';
@@ -49,6 +49,8 @@ function buildRealModel(spec, real, w, d, h) {
         n.material.metalness = 0.25;
         n.material.roughness = 0.14;
       }
+      // Inox e cromados dos demais modelos: pela mesma razão do espelho, metal demais sai quase preto
+      else if (n.material.metalness > 0.45) n.material.metalness = 0.3;
       // Fundo do espelho em tom neutro claro para não parecer uma placa preta quando a parede entra em corte automático
       if (spec.kind === 'espelho' && n.material.name === '3b3f44') {
         n.material.color.setHex(0xe5e1d8);
@@ -82,7 +84,7 @@ export function buildRealisticFurniture(spec) {
   const h = Math.max(0.01, Number(spec.height) || 0.75);
   const color = spec.color || '#8fa6bc';
   const kind = spec.kind || 'box';
-  if (REAL_MODELS[kind] && !spec._noReal) return buildRealModel(spec, REAL_MODELS[kind], w, d, h);
+  if (!spec._noReal && usaModeloReal(spec)) return buildRealModel(spec, REAL_MODELS[kind], w, d, h);
 
   const noAlto = (g) => {
     const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : WALL_LIFT[kind] || 0;

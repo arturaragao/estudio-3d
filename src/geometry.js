@@ -89,6 +89,17 @@ export const REAL_MODELS = {
   'palmeira-imperial': { file: 'assets/moveis/palmeira-imperial.glb', fallback: 'palmeira', tint: '427c3d' },
 };
 
+/**
+ * Peças da sala e da cozinha do apê em que o modelo desenhado (aprovado na 0.15.1) ficou melhor que o .glb.
+ * Vale pelo nome de fábrica, então projeto já salvo também volta, sem mexer na peça; o catálogo segue com o .glb.
+ */
+export const PECAS_APROVADAS = {
+  geladeira: 'Geladeira inox com ímãs', coifa: 'Coifa inox', 'torre-fornos': 'Torre de madeira dos fornos', 'aereo-vidro': 'Armário aéreo com vidro branco',
+  'carrinho-metal': 'Carrinho de metal (sapateira)', palmeira: 'Palmeira em vaso claro', 'mesa-redonda': 'Mesa lateral redonda',
+  cacto: 'Arranhador cacto', alimentador: 'Alimentador dos gatos', 'armario-vidro': 'Armário do corredor (vidro e branco)',
+};
+export const usaModeloReal = (spec) => Boolean(REAL_MODELS[spec.kind]) && PECAS_APROVADAS[spec.kind] !== spec.name;
+
 /** Altura padrão da base das peças de parede ou de bancada (m). */
 export const WALL_LIFT = {
   tv: 1.05, quadro: 1.35, espelho: 0.8,
@@ -135,7 +146,7 @@ export const FURNITURE_CATALOG = [
   { id: 'bancada-granito', kind: 'bancada-granito', name: 'Bancada de granito com cuba', width: 2.08, depth: 0.58, height: 0.03, color: '#24272b' },
   { id: 'torneira', kind: 'torneira', name: 'Torneira alta', width: 0.12, depth: 0.2, height: 0.29, color: '#d3d6da' },
   { id: 'cooktop', kind: 'cooktop', name: 'Cooktop de vidro 4 bocas', width: 0.6, depth: 0.46, height: 0.055, color: '#14171b' },
-  { id: 'coifa', kind: 'coifa', name: 'Coifa inox', width: 0.6, depth: 0.46, height: 0.95, color: '#cfd2d5' },
+  { id: 'coifa', kind: 'coifa', name: 'Coifa de chaminé inox', width: 0.6, depth: 0.46, height: 0.95, color: '#cfd2d5' },
   { id: 'aereo-vidro', kind: 'aereo-vidro', name: 'Armário aéreo com vidro', width: 1.01, depth: 0.3, height: 0.84, color: '#9b8470' },
   { id: 'torre-fornos', kind: 'torre-fornos', name: 'Torre para fornos', width: 0.75, depth: 0.54, height: 2.31, color: '#9b8470' },
   { id: 'forno', kind: 'forno', name: 'Forno embutido', width: 0.64, depth: 0.07, height: 0.58, color: '#d3d6da' },
@@ -159,9 +170,9 @@ export const FURNITURE_CATALOG = [
   { id: 'alimentador', kind: 'alimentador', name: 'Alimentador de gatos', width: 0.19, depth: 0.19, height: 0.3, color: '#f2f2ef' },
   { id: 'fonte', kind: 'fonte', name: 'Fonte de água para gatos', width: 0.2, depth: 0.2, height: 0.18, color: '#f2f2ef' },
   { id: 'palmeira', kind: 'palmeira', name: 'Palmeira em vaso', width: 0.5, depth: 0.5, height: 0.75, color: '#cfcbc3' },
-  { id: 'mesa-redonda', kind: 'mesa-redonda', name: 'Mesa lateral redonda', width: 0.41, depth: 0.41, height: 0.62, color: '#7a4a2c' },
+  { id: 'mesa-redonda', kind: 'mesa-redonda', name: 'Mesa redonda de madeira', width: 0.41, depth: 0.41, height: 0.62, color: '#7a4a2c' },
   { id: 'arvore-natal-mesa', kind: 'arvore-natal-mesa', name: 'Árvore de Natal de mesa', width: 0.24, depth: 0.24, height: 0.52, color: '#c4283a' },
-  { id: 'cacto', kind: 'cacto', name: 'Arranhador cacto', width: 0.3, depth: 0.3, height: 0.58, color: '#3f8f55' },
+  { id: 'cacto', kind: 'cacto', name: 'Cacto arranhador', width: 0.3, depth: 0.3, height: 0.58, color: '#3f8f55' },
   { id: 'toca', kind: 'toca', name: 'Toca de gatos', width: 0.55, depth: 0.5, height: 0.28, color: '#232427' },
   { id: 'painel-liso', kind: 'painel-liso', name: 'Painel de madeira lisa', width: 2.02, depth: 0.07, height: 2.25, color: '#66574f' },
   { id: 'rack-sala', kind: 'rack-sala', name: 'Rack branco com base', width: 2, depth: 0.45, height: 0.45, color: '#f0f0ec' },
