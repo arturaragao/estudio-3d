@@ -294,3 +294,10 @@ body:has([data-env="site"][aria-pressed="true"]) #scene-sitio { display: block !
   .fita-trilho { order: -1; flex: 1 0 100%; }
   #menu-sol .menu-flut { position: fixed; top: auto; left: 8px; right: 8px; width: auto; bottom: 190px; }
 }
+
+/* Aviso no alto: embaixo ele cobria botões do painel, do catálogo e da fita do sol. */
+.toast { top: calc(env(safe-area-inset-top, 0px) + 112px); bottom: auto; }
+@media (max-width: 899px) {
+  .toast { top: calc(env(safe-area-inset-top, 0px) + 122px); }
+  .studio-panel.grafite:has(#sec-plan.ativa) { max-height: 36vh; }
+}

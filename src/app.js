@@ -313,7 +313,7 @@ function switchTab(tab) {
     engine.setTool('plan');
     if (currentPlan && engine.cameraMode !== 'top') setCamera('top');
     toolHintEl.textContent = currentPlan
-      ? 'Dois cliques num cômodo; depois arraste para mover ou puxe as bolinhas'
+      ? `Dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} num cômodo; depois arraste para mover ou puxe as bolinhas`
       : '';
   } else {
     engine.setTool('explore');
@@ -2625,7 +2625,7 @@ document.getElementById('btn-sala-nova').addEventListener('click', () => {
 });
 
 function dicaExplorar() {
-  return currentPlan && engine.envMode === 'house' ? 'Dois cliques num móvel, parede ou piso para escolher' : '';
+  return currentPlan && engine.envMode === 'house' ? `Dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} num móvel, parede ou piso para escolher` : '';
 }
 
 function refreshAllPanels() {
