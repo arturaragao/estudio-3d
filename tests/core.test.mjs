@@ -136,6 +136,23 @@ test('todo modelo real tem arquivo .glb e item no catálogo', async () => {
   }
 });
 
+test('peças aprovadas da sala e cozinha usam o desenho; as do catálogo, o .glb', async () => {
+  const { PECAS_APROVADAS, usaModeloReal, FURNITURE_CATALOG } = await import('../src/geometry.js');
+  const { PLAN_PRESETS } = await import('../src/plan-presets.js');
+  const apto = PLAN_PRESETS['apto-2q'].furniture;
+  for (const [kind, name] of Object.entries(PECAS_APROVADAS)) {
+    const peca = apto.find((f) => f.kind === kind && f.name === name);
+    assert.ok(peca, `preset sem ${name}`);
+    assert.equal(usaModeloReal(peca), false);
+    for (const c of FURNITURE_CATALOG.filter((f) => f.kind === kind)) assert.equal(usaModeloReal(c), true, c.name);
+  }
+  assert.ok(!apto.some((f) => f.kind === 'ventilador'));
+  const { categoriaDe } = await import('../src/catalogo.js');
+  assert.equal(categoriaDe('vaso-sanitario'), 'banho');
+  assert.equal(categoriaDe('guarda-roupa-4p'), 'quarto');
+  assert.equal(categoriaDe('pergolado-madeira'), 'externa');
+});
+
 test('cadeira encaixada sob a mesa não é colisão; em cima dela é', async () => {
   const { isTuckedChair } = await import('../src/geometry.js');
   const mesa = { id: 'm', name: 'Mesa', kind: 'mesa-toalha', width: 1.47, depth: 0.87, height: 0.76, x: 0, y: 0, z: 0, rotY: 0, status: 'keep' };

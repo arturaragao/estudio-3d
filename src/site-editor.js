@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { CITIES } from './geometry.js?v=0.15.3';
-import { heightAtLocal, heightAtUTM, polygonArea, toLocal, toUTM } from './site-pack.js?v=0.15.3';
+import { CITIES } from './geometry.js?v=0.16.0';
+import { heightAtLocal, heightAtUTM, polygonArea, toLocal, toUTM } from './site-pack.js?v=0.16.0';
 import {
   ROTULOS, TIPOS_AREA, TIPOS_LINHA, acharItem, apagarEspecie, apagarItem, contarCamadas, criarHistorico, editarObjeto,
   especiesDe, itemNoPonto, moverObjeto, novaArea, novaLinha, novoObjeto, poligonosTocam, salvarEspecie,
   serializarCamadas, sombrasEstacao, vazias,
-} from './site-layers.js?v=0.15.3';
-import { CORES_ESTACAO, construirCamadas, desenharRascunho, desenharSelecao, desenharSombras, idDoAcerto } from './site-paisagem.js?v=0.15.3';
+} from './site-layers.js?v=0.16.0';
+import { CORES_ESTACAO, construirCamadas, desenharRascunho, desenharSelecao, desenharSombras, idDoAcerto } from './site-paisagem.js?v=0.16.0';
 
 /**
  * Painel "Paisagismo" do Modo Sítio e a edição no terreno (pôr/mover/apagar plantas, desenhar áreas e linhas,

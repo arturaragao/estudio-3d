@@ -1,4 +1,9 @@
-import { iniciarNovidades } from './novidades.js?v=0.15.3';
+import { iniciarNovidades } from './novidades.js?v=0.16.0';
+import { iniciarCasca } from './ui.js?v=0.16.0';
+import { iniciarDistancias } from './distancias.js?v=0.16.0';
+import { medidaCurta } from './catalogo.js?v=0.16.0';
+import { iniciarPaineis } from './paineis.js?v=0.16.0';
+import { iniciarEnquadramento } from './enquadrar.js?v=0.16.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -9,20 +14,20 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.15.3';
-import { StudioEngine } from './studio-engine.js?v=0.15.3';
-import { guardarCopia, listarCopias } from './copias.js?v=0.15.3';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.15.3';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.15.3';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.15.3';
-import { buildPlan } from './plan-builder.js?v=0.15.3';
-import { planParaVista } from './scenarios.js?v=0.15.3';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.15.3';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.15.3';
-import { planta2dSVG } from './planta2d.js?v=0.15.3';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.15.3';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.15.3';
-import { criarEditorSitio } from './site-editor.js?v=0.15.3';
+} from './geometry.js?v=0.16.0';
+import { StudioEngine } from './studio-engine.js?v=0.16.0';
+import { guardarCopia, listarCopias } from './copias.js?v=0.16.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.16.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.16.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.16.0';
+import { buildPlan } from './plan-builder.js?v=0.16.0';
+import { planParaVista } from './scenarios.js?v=0.16.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.16.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.16.0';
+import { planta2dSVG } from './planta2d.js?v=0.16.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.16.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.16.0';
+import { criarEditorSitio } from './site-editor.js?v=0.16.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -220,7 +225,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
     document.getElementById('compare-wrap').style.display = isSite ? 'none' : 'flex';
     document.getElementById('house-reform-view').style.display = isSite ? 'none' : 'flex';
     document.getElementById('site-plateau-view').style.display = isSite ? 'flex' : 'none';
-    document.getElementById('tab-reform-label').textContent = isSite ? 'Platô' : 'Reforma';
+    document.getElementById('tab-reform-label').textContent = isSite ? 'Terreno' : 'Reforma';
 
     if (isSite) {
       cityKey = 'itajai';
@@ -275,6 +280,8 @@ const TAB_TITLES = {
   furnish: 'Mobiliar',
   reform: 'Reforma & Ergonomia',
   sun: 'Simulador Solar',
+  paint: 'Pintar',
+  layers: 'Camadas',
 };
 
 function switchTab(tab) {
@@ -288,6 +295,7 @@ function switchTab(tab) {
 
   showPanelSection(tab);
   openPanel();
+  engine.setGridVisible(tab === 'plan' || document.getElementById('chk-grid').checked);
 
   if (tab === 'measure') {
     engine.setTool(measureMode === 'area' ? 'measure-area' : 'measure-line');
@@ -297,7 +305,7 @@ function switchTab(tab) {
         : 'Clique em 2 pontos na sala para medir';
   } else if (tab === 'furnish') {
     engine.setTool('furnish');
-    toolHintEl.textContent = 'Dois cliques num móvel para escolher; depois arraste para mover';
+    toolHintEl.textContent = matchMedia('(pointer: coarse)').matches ? 'Dois toques num móvel para selecionar' : 'Dois cliques num móvel para selecionar';
   } else if (tab === 'clip') {
     engine.setTool('clip');
     toolHintEl.textContent = 'Use as setas 3D para ajustar a caixa de recorte';
@@ -305,7 +313,7 @@ function switchTab(tab) {
     engine.setTool('plan');
     if (currentPlan && engine.cameraMode !== 'top') setCamera('top');
     toolHintEl.textContent = currentPlan
-      ? 'Dois cliques num cômodo; depois arraste para mover ou puxe as bolinhas'
+      ? `Dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} num cômodo; depois arraste para mover ou puxe as bolinhas`
       : '';
   } else {
     engine.setTool('explore');
@@ -1300,9 +1308,12 @@ function buildCatalogGrid() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'catalog-btn';
+    btn.dataset.id = item.id;
+    btn.title = `${item.name}, ${item.height.toFixed(2)} m de altura`;
     btn.innerHTML = `
+      <img data-mini="${item.id}" alt="" width="96" height="67">
       <strong>${item.name}</strong>
-      <span>${item.width.toFixed(2)} × ${item.depth.toFixed(2)} × ${item.height.toFixed(2)} m</span>
+      <span>${medidaCurta(item)}</span>
     `;
     btn.addEventListener('click', () => {
       engine.addFurnitureBox({ ...item, id: undefined, status: 'build' });
@@ -2614,7 +2625,7 @@ document.getElementById('btn-sala-nova').addEventListener('click', () => {
 });
 
 function dicaExplorar() {
-  return currentPlan && engine.envMode === 'house' ? 'Dois cliques num móvel, parede ou piso para escolher' : '';
+  return currentPlan && engine.envMode === 'house' ? `Dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} num móvel, parede ou piso para escolher` : '';
 }
 
 function refreshAllPanels() {
@@ -2734,6 +2745,12 @@ passo('cmdk', () => {
   ];
   window.kitui.cmdk(itens);
 });
+
+iniciarCasca();
+iniciarDistancias(engine, canvas);
+iniciarPaineis(engine);
+iniciarEnquadramento(engine, canvas, () => currentPlan);
+engine.setGridVisible(currentTab === 'plan' || document.getElementById('chk-grid').checked);
 
 window.__estudioReady = true;
 

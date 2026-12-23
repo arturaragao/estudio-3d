@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { fundir } from './malhas.js?v=0.15.3';
-import { splitFloors } from './floorplan.js?v=0.15.3';
+import { fundir } from './malhas.js?v=0.16.0';
+import { splitFloors } from './floorplan.js?v=0.16.0';
 
 /**
  * Luminárias do apê (trilho com spots, pendente de vidro âmbar, plafons) e modos de luz (dia, fim de tarde, noite).
@@ -10,7 +10,7 @@ import { splitFloors } from './floorplan.js?v=0.15.3';
  * Sem plan.lights, cada cômodo ganha um plafon no centro.
  */
 export const LIGHT_MODES = {
-  dia: { label: 'Dia', hemi: 1.15, sun: 2.3, enche: 0.3, interior: 0, parede: 0.05, env: 0.35, bg: 0xf1f0ed, exposure: 1.0, solCor: 0xfff0dc },
+  dia: { label: 'Dia', hemi: 1.15, sun: 2.3, enche: 0.3, interior: 0, parede: 0.05, env: 0.35, bg: 0xd3cdc3, exposure: 1.0, solCor: 0xfff0dc },
   tarde: { label: 'Fim de tarde', hemi: 0.75, sun: 1.9, enche: 0.2, interior: 0.6, parede: 0.03, env: 0.25, bg: 0xf1d9c2, exposure: 1.0, solCor: 0xffc890 },
   noite: { label: 'Noite', hemi: 0.22, sun: 0, enche: 0.05, interior: 1, parede: 0, env: 0.05, bg: 0x141a2c, exposure: 1.1, solCor: 0x7f97cf },
 };
