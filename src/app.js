@@ -238,6 +238,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
       switchTab('explore');
     }
     engine.setEnvironmentMode(envMode, plateau);
+    if (engine.activeTool === 'explore') toolHintEl.textContent = dicaExplorar(); // a dica é só da casa
     document.getElementById('btn-site-measure').disabled = !isSite;
     if (isSite) fitPlateauRanges();
     else setSiteMeasure(false);
@@ -312,11 +313,11 @@ function switchTab(tab) {
     engine.setTool('plan');
     if (currentPlan && engine.cameraMode !== 'top') setCamera('top');
     toolHintEl.textContent = currentPlan
-      ? 'Toque num cômodo; arraste para mover ou puxe as bolinhas para mudar o tamanho'
+      ? 'Dois cliques num cômodo; depois arraste para mover ou puxe as bolinhas'
       : '';
   } else {
     engine.setTool('explore');
-    toolHintEl.textContent = '';
+    toolHintEl.textContent = dicaExplorar();
   }
 
   if (tab === 'reform') {
@@ -362,7 +363,7 @@ document.getElementById('btn-sun-panel').addEventListener('click', (e) => {
     showPanelSection('sun');
     openPanel();
     engine.setTool('explore');
-    toolHintEl.textContent = '';
+    toolHintEl.textContent = dicaExplorar();
   } else {
     switchTab(currentTab);
   }
@@ -2623,7 +2624,12 @@ document.getElementById('btn-sala-nova').addEventListener('click', () => {
   trocarProjeto({ ...atual, plan: structuredClone(preset), furniture: structuredClone(preset.furniture) }, 'Sala nova aberta. A sua está guardada em cópia.');
 });
 
+function dicaExplorar() {
+  return currentPlan && engine.envMode === 'house' ? 'Dois cliques num móvel, parede ou piso para escolher' : '';
+}
+
 function refreshAllPanels() {
+  if (engine.activeTool === 'explore') toolHintEl.textContent = dicaExplorar();
   refreshSalaNova();
   refreshSun();
   renderMeasures();

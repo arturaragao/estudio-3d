@@ -1,6 +1,11 @@
 {
   "versoes": [
     {"v":"0.16.0","data":"23/12/2026","itens":[{"t":"Tela nova","como":"A cena ocupa a tela toda. As ferramentas ficam à esquerda (no celular, embaixo, com o resto em Mais). O nome do projeto, no alto, troca Casa e Sítio, abre e exporta."},{"t":"Distâncias ao arrastar","como":"Arraste um móvel: aparecem as folgas até as paredes e os vizinhos, em amarelo quando a passagem fica abaixo de 60 cm."},{"t":"Esconder os painéis","como":"Tecla H ou o menu do projeto. Ocultar recolhe o painel da direita e Recolher, o catálogo."}]},
+    { "v": "0.15.1", "data": "23/12/2026", "itens": [
+      { "t": "Dois cliques para selecionar", "como": "Clique duas vezes (ou dê dois toques) num móvel, parede, piso ou cômodo. Um clique só, ou arrastar, apenas move a vista." },
+      { "t": "Apê mais suave e real", "como": "Linhas quase invisíveis, quinas arredondadas e sombra nos cantos. Pare a câmera um instante: a luz da janela aparece." },
+      { "t": "TV encostada no painel", "como": "Se você não tinha mexido nela, já abre no lugar certo." }
+    ] },
     { "v": "0.15.0", "data": "22/12/2026", "itens": [
       { "t": "Sala e cozinha com o visual aprovado", "como": "Abra Apto 2 quartos: a vista já começa na sala. Clique em qualquer peça para mover ou trocar; em Luz, escolha Dia ou Noite." },
       { "t": "Seu projeto antigo guardado", "como": "Se a sala mudou e você quer a anterior: aba Explorar, Voltar como estava." }

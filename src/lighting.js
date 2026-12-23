@@ -10,9 +10,9 @@ import { splitFloors } from './floorplan.js?v=0.16.0';
  * Sem plan.lights, cada cômodo ganha um plafon no centro.
  */
 export const LIGHT_MODES = {
-  dia: { label: 'Dia', hemi: 1.9, sun: 2.1, enche: 1.0, interior: 0, parede: 0.13, env: 0.12, bg: 0xf1f0ed, exposure: 1.0, solCor: 0xfff0dc },
-  tarde: { label: 'Fim de tarde', hemi: 0.95, sun: 1.5, enche: 0.45, interior: 0.6, parede: 0.05, env: 0.1, bg: 0xf1d9c2, exposure: 1.0, solCor: 0xffc890 },
-  noite: { label: 'Noite', hemi: 0.22, sun: 0, enche: 0.05, interior: 1, parede: 0, env: 0.03, bg: 0x141a2c, exposure: 1.1, solCor: 0x7f97cf },
+  dia: { label: 'Dia', hemi: 1.15, sun: 2.3, enche: 0.3, interior: 0, parede: 0.05, env: 0.35, bg: 0xd3cdc3, exposure: 1.0, solCor: 0xfff0dc },
+  tarde: { label: 'Fim de tarde', hemi: 0.75, sun: 1.9, enche: 0.2, interior: 0.6, parede: 0.03, env: 0.25, bg: 0xf1d9c2, exposure: 1.0, solCor: 0xffc890 },
+  noite: { label: 'Noite', hemi: 0.22, sun: 0, enche: 0.05, interior: 1, parede: 0, env: 0.05, bg: 0x141a2c, exposure: 1.1, solCor: 0x7f97cf },
 };
 
 const LUZ = 0xffeedd; // ~3000 K já com o olho adaptado: branco quente, sem lavar o piso de laranja
