@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CHAVE_META, CHAVE_PROJETO, PROJETO, compararVetores, conteudo, criarSincronia, deFabrica, juntarVetores, lerArquivo } from '../src/sincronia.js';
+import { CHAVE_META, CHAVE_PROJETO, PROJETO, compararVetores, conteudo, criarGuarda, CHAVE_FABRICA, CHAVE_SOMBRA, COPIAS_NA_CONTA, criarSincronia, deFabrica, marcarFabrica, juntarVetores, lerArquivo } from '../src/sincronia.js';
 import { HASH_AUTORIZADO, criarNuvem, hashEmail } from '../src/nuvem.js';
 import { guardarCopia, listarCopias } from '../src/copias.js';
 import { criarWorker } from '../worker/src/index.js';
@@ -55,18 +55,20 @@ function aparelho(srv, { logado = true } = {}) {
       return srv.worker.fetch(new Request(url, opcoes), { ESTUDIO_KV: srv.kv });
     },
   });
+  const guarda = criarGuarda(a.loja);
   a.sinc = criarSincronia({
     nuvem,
     armazenamento: a.loja,
     aplicar: (texto) => a.loja.setItem(CHAVE_PROJETO, JSON.stringify({ ...JSON.parse(texto), savedAt: 'x' })),
-    aoEstado: (e) => a.estados.push(e),
+    aoEstado: (e, d) => { a.estados.push(e); a.detalhe = d; },
     aoConflito: (i) => { a.conflito = i; },
     agora: () => ++a.relogio,
     travar: (fn) => fn(),
     espera: 0,
+    guarda,
   });
-  a.gravar = (nome, extra = {}) => a.loja.setItem(CHAVE_PROJETO, JSON.stringify({
-    schema: 'estudio-3d/v1', savedAt: String(Math.random()), sceneName: nome, plan: null, furniture: [], measurements: [], ...extra,
+  a.gravar = (nome, extra = {}) => guarda.gravar(JSON.stringify({
+    schema: 'estudio-3d/v1', savedAt: String(Math.random()), sceneName: nome, plan: null, furniture: [{ id: 'm' }], measurements: [], ...extra,
   }));
   a.nome = () => JSON.parse(a.loja.getItem(CHAVE_PROJETO) || 'null')?.sceneName;
   a.copias = () => listarCopias(a.loja).map((c) => JSON.parse(a.loja.getItem(c.chave)).sceneName);
@@ -90,17 +92,23 @@ test('conteúdo ignora horário e ordem das chaves; arquivo estranho não serve'
   assert.equal(lerArquivo('{"versao":9}'), 'novo');
 });
 
-test('projeto de fábrica é reconhecido; mexido não', () => {
-  assert.equal(deFabrica({ sceneName: 'Sala Exemplo', plan: null }), true);
-  assert.equal(deFabrica({ sceneName: 'Sala Exemplo', plan: null, measurements: [1] }), false);
-  assert.equal(deFabrica({ sceneName: 'Outro', plan: null }), false);
-  const preset = PLAN_PRESETS['apto-2q'];
-  const tela = { plan: sanitizePlan(structuredClone(preset)), furniture: preset.furniture.map((f) => (f.rotY ? { ...f, rotY: Number(f.rotY.toFixed(3)) } : { ...f })) };
-  assert.equal(deFabrica(tela), true, 'como a tela grava (ângulo arredondado)');
-  tela.furniture[0].x += 0.2;
-  assert.equal(deFabrica(tela), false);
+// (1) fábrica é só o estado exato de logo após abrir
+test('fábrica: só o que o app abriu sozinho; porta, cor, piso, sol, nome ou móvel contam como edição', () => {
+  const loja = armazem();
+  const base = { schema: 'estudio-3d/v1', sceneName: 'Apto', sunHour: 10, floorFinish: 'a', furniture: [{ id: 's', x: 1 }], plan: sanitizePlan(structuredClone(PLAN_PRESETS['apto-2q'])) };
+  loja.setItem(CHAVE_PROJETO, JSON.stringify(base));
+  marcarFabrica(loja);
+  const marca = loja.getItem(CHAVE_FABRICA);
+  assert.equal(deFabrica({ ...base, savedAt: 'depois' }, {}, marca), true);
+  assert.equal(deFabrica(base, {}, null), false, 'sem marca, na dúvida é edição');
+  assert.equal(deFabrica(base, { 'estudio3d-custo-m2': '1' }, marca), false);
+  for (const mexer of [(p) => { p.furniture[0].x += 0.05; }, (p) => { p.sunHour = 3; }, (p) => { p.floorFinish = 'b'; }, (p) => { p.sceneName = 'Meu'; },
+    (p) => { p.plan.openings.pop(); }, (p) => { p.plan.rooms[0].parede = 'azul'; }, (p) => { p.furniture[0].status = 'demolir'; }]) {
+    const p = structuredClone(base);
+    mexer(p);
+    assert.equal(deFabrica(p, {}, marca), false, String(mexer));
+  }
 });
-
 // ---------- dois aparelhos ----------
 test('projeto só local sobe; o outro aparelho, vazio, recebe; edição volta', async () => {
   const srv = await servidor();
@@ -220,6 +228,12 @@ test('envio perdido no índice do servidor é refeito', async () => {
   await srv.kv.put('indice', antigo);
   // os bytes antigos já foram apagados: o servidor de verdade responde 503 (aqui 404, para não esperar as tentativas)
   pc.falha = (m, u) => (m === 'GET' && u.includes('/arquivos/ap-') ? new Response('{}', { status: 404 }) : null);
+  const puts = pc.puts;
+  await pc.sync();
+  await pc.sync();
+  assert.equal(pc.puts, puts, 'o mesmo conteúdo não é reenviado em menos de 90 s');
+  assert.equal(pc.sinc.estado, 'enviando', 'sem estar no índice, não diz salvo');
+  pc.relogio += 100000; // passados 90 s, o dono reenvia
   await pc.sync();
   pc.falha = null;
   const cel = aparelho(srv); await cel.sync();
@@ -301,4 +315,144 @@ test('sair mantém o local; sem conta não chama o servidor; outra conta não mi
 test('o módulo não traz e-mail nem caminho do computador', () => {
   const t = fs.readFileSync(new URL('../src/sincronia.js', import.meta.url), 'utf8');
   assert.doesNotMatch(t, /@gmail|[A-Z]:\\|Users/);
+});
+
+// ---------- itens da revisão ----------
+// (2) duas janelas no mesmo navegador
+test('janela atrasada grava por cima: a versão mais nova vai para as cópias', () => {
+  const loja = armazem();
+  const p = (nome) => JSON.stringify({ schema: 'estudio-3d/v1', sceneName: nome, furniture: [{ id: 'm' }] });
+  loja.setItem(CHAVE_PROJETO, p('inicio'));
+  const a = criarGuarda(loja);
+  const b = criarGuarda(loja);
+  a.gravar(p('nova da janela A'));
+  b.gravar(p('edição da janela B'));
+  const nomes = listarCopias(loja).map((c) => JSON.parse(loja.getItem(c.chave)).sceneName);
+  assert.ok(nomes.includes('nova da janela A'));
+  assert.equal(JSON.parse(a.novidade()).sceneName, 'edição da janela B');
+  assert.equal(a.novidade(), null);
+});
+
+// aparelho ainda na 0.15.1 (mesmo navegador)
+test('Estúdio antigo regrava conteúdo velho: a versão nova fica em cópia antes de qualquer envio', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  pc.gravar('velho'); await pc.sync();
+  const velho = pc.loja.getItem(CHAVE_PROJETO);
+  pc.gravar('novo'); await pc.sync();
+  pc.loja.setItem(CHAVE_PROJETO, velho); // a 0.15.1 não usa a guarda
+  await pc.sync();
+  assert.ok(pc.copias().includes('novo'));
+});
+
+// (5) sem meta gravado
+test('sem espaço para a identidade do aparelho: não envia nada', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  pc.gravar('A');
+  pc.loja.setItem = () => { throw new Error('Quota'); };
+  for (let i = 0; i < 5; i++) await pc.sync();
+  assert.equal(pc.puts, 0);
+  assert.equal(pc.sinc.estado, 'semEspaco');
+});
+
+// (6) falha no setItem do projeto
+test('não coube no aparelho: avisa, não adota o remoto e envia da memória', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  const cel = aparelho(srv);
+  pc.gravar('A'); await pc.sync(); await cel.sync();
+  cel.gravar('do celular'); await cel.sync();
+  pc.sinc.naoGravou(JSON.stringify({ schema: 'estudio-3d/v1', sceneName: 'só na memória', furniture: [{ id: 'm' }] }));
+  assert.equal(pc.estados.at(-1), 'semEspaco');
+  await pc.sync();
+  assert.equal(pc.nome(), 'A', 'o remoto não passa por cima');
+  assert.notEqual(pc.sinc.estado, 'salvo');
+  const textos = [...srv.kv.dados].filter(([k]) => k.startsWith('a/')).map(([, v]) => Buffer.from(v).toString());
+  assert.ok(textos.some((t) => t.includes('só na memória')), 'foi para a conta');
+});
+
+test('armazenamento cheio (nem a anotação grava): não diz "salvo"', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  pc.gravar('A'); await pc.sync();
+  pc.loja.setItem = () => { throw new Error('Quota'); };
+  assert.equal(await pc.sync(), 'semEspaco');
+});
+
+// (7) chave do custo
+test('custo do m² (com hífen) vai junto', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  const cel = aparelho(srv);
+  pc.gravar('A');
+  pc.loja.setItem('estudio3d-custo-m2', '3000');
+  await pc.sync(); await cel.sync();
+  assert.equal(cel.loja.getItem('estudio3d-custo-m2'), '3000');
+});
+
+// (8) sem projeto local
+test('projeto apagado ou sala vazia: volta da conta, e a vazia nunca vence', async () => {
+  for (const limpar of [(a) => a.loja.removeItem(CHAVE_PROJETO), (a) => a.gravar('Sala Exemplo', { furniture: [] })]) {
+    const srv = await servidor();
+    const pc = aparelho(srv);
+    const cel = aparelho(srv);
+    pc.gravar('Apê'); await pc.sync(); await cel.sync();
+    limpar(pc);
+    await pc.sync(); await cel.sync();
+    assert.equal(pc.nome(), 'Apê');
+    assert.equal(cel.nome(), 'Apê');
+  }
+});
+
+// (10) cópias levam os ajustes
+test('cópia guarda os ajustes do momento', () => {
+  const loja = armazem();
+  loja.setItem('estudio3d-custo-m2', '2500');
+  const chave = guardarCopia(loja, '{"sceneName":"x"}', 1);
+  assert.equal(JSON.parse(loja.getItem(chave)).ajustes['estudio3d-custo-m2'], '2500');
+});
+
+// (12) limite de cópias
+test('a conta fica com as 10 cópias mais novas; as antigas só baixam quando pedidas', async () => {
+  const srv = await servidor();
+  const pc = aparelho(srv);
+  for (let i = 1; i <= 14; i++) guardarCopia(pc.loja, `{"sceneName":"c${i}"}`, i);
+  await pc.sync();
+  const naConta = async () => (await arquivos(srv)).filter((n) => n.startsWith('copia-'));
+  assert.equal((await naConta()).length, COPIAS_NA_CONTA);
+  assert.equal(pc.copias().length, 14, 'no aparelho nada é apagado');
+  guardarCopia(pc.loja, '{"sceneName":"c15"}', 15);
+  await pc.sync();
+  const nomes = await naConta();
+  assert.equal(nomes.length, COPIAS_NA_CONTA);
+  assert.ok(nomes.some((n) => n.startsWith('copia-15-')) && !nomes.some((n) => n.startsWith('copia-5-')));
+  const cel = aparelho(srv);
+  await cel.sync();
+  assert.equal(cel.copias().length, 3);
+  assert.equal(cel.sinc.copiasAntigas, 7);
+  await cel.sinc.buscarCopias();
+  assert.equal(cel.copias().length, 10);
+});
+
+// (3) fila única de gravação
+test('Sítio e apartamento gravando juntos não perdem entrada no índice', async () => {
+  const srv = await servidor();
+  const { get, put } = srv.kv;
+  const demora = () => new Promise((r) => setTimeout(r, 5));
+  srv.kv.get = async function lento(...a) { const v = await get.apply(this, a); await demora(); return v; };
+  srv.kv.put = async function lento(...a) { await demora(); return put.apply(this, a); };
+  const loja = aparelho(srv).loja;
+  const novo = () => criarNuvem({ base: 'https://falso', armazenamento: loja, fetch: (u, o) => srv.worker.fetch(new Request(u, o), { ESTUDIO_KV: srv.kv }) });
+  await Promise.all([novo().subir('sitio', 'casa.json', '{"a":1}'), novo().subir(PROJETO, 'ap-z.json', '{}')]);
+  const indice = JSON.parse(await srv.kv.get('indice'));
+  assert.deepEqual(indice.projetos.map((p) => p.id).sort(), [PROJETO, 'sitio']);
+});
+
+// (3, 4, 9) ligações no app
+test('app.js: reenvio do Sítio, desfazer zerado ao receber de fora e sem regravar o que veio de outra janela', () => {
+  const app = fs.readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /setTimeout\(subirPendentes, 30000\)/);
+  assert.match(app, /undoStack\.length = 0;\s+redoStack\.length = 0;\s+pushHistorySnapshot/);
+  assert.match(app, /if \(semGravar\) return;/);
 });

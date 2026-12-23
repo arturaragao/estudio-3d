@@ -4,7 +4,7 @@ Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal 
 
 ## v0.16.1 (23/12/2026): apartamento salvo na conta
 - `src/sincronia.js`: projeto, ajustes (encaixe do scan, custo do m²) e cópias vão para o projeto `estudio-estado` no mesmo servidor, sem mudar o Worker.
-- O Worker não tem gravação condicional: cada aparelho grava só o próprio `ap-<aparelho>.json`, com vetor de versão; cópias são `copia-<hash>.json`. Ninguém sobrescreve ninguém; mudança nos dois lados pergunta e guarda a outra em cópia.
+- O Worker não tem gravação condicional: cada aparelho grava só o próprio `ap-<aparelho>.json`, com vetor de versão; cópias são `copia-<quando>-<hash>.json` (a conta guarda as 10 mais novas; o aparelho baixa 3 sozinho e o resto a pedido). Ninguém sobrescreve ninguém; mudança nos dois lados pergunta e guarda a outra em cópia.
 - Formato novo do arquivo: subir `versao`; o Estúdio antigo então não aplica nem grava.
 - Testes: `tests/sincronia.test.mjs` usa o Worker de verdade com KV em memória.
 

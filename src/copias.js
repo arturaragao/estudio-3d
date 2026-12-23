@@ -4,6 +4,33 @@
  */
 const PREFIXO = 'estudio3d_copia_';
 const semHora = (t) => t.replace(/"savedAt":\s*"[^"]*",?/, '');
+/** Ajustes guardados fora do projeto, mas que fazem parte dele (encaixe do scan e custo do m²). */
+export const AJUSTE = /^estudio3d(_encaixe:|-custo-m2)/;
+
+export function lerAjustes(armazem) {
+  const r = {};
+  for (let i = 0; i < armazem.length; i++) {
+    const k = armazem.key(i);
+    if (k && AJUSTE.test(k)) r[k] = armazem.getItem(k);
+  }
+  return r;
+}
+
+export function gravarAjustes(armazem, ajustes) {
+  for (const [k, v] of Object.entries(ajustes || {})) if (AJUSTE.test(k)) armazem.setItem(k, v);
+}
+
+/** A cópia leva os ajustes do momento junto com o projeto. */
+function comAjustes(armazem, texto) {
+  const ajustes = lerAjustes(armazem);
+  if (!Object.keys(ajustes).length) return texto;
+  try {
+    const p = JSON.parse(texto);
+    return p && typeof p === 'object' && !p.ajustes ? JSON.stringify({ ...p, ajustes }, null, 2) : texto;
+  } catch {
+    return texto;
+  }
+}
 
 /** Cópias guardadas, da mais nova para a mais antiga: [{ chave, quando }]. */
 export function listarCopias(armazem) {
@@ -18,6 +45,7 @@ export function listarCopias(armazem) {
 /** Guarda e confere a leitura. Devolve a chave (a existente, se já houver cópia igual) ou null se não deu para gravar. */
 export function guardarCopia(armazem, texto, agora = Date.now()) {
   try {
+    texto = comAjustes(armazem, texto);
     const igual = listarCopias(armazem).find((c) => semHora(armazem.getItem(c.chave)) === semHora(texto));
     if (igual) return igual.chave;
     let n = agora;
