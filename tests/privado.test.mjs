@@ -43,6 +43,12 @@ test('nenhuma coordenada real nos textos do repositório', () => {
   assert.deepEqual(ruins, []);
 });
 
+// Palavras comuns de qualquer propriedade rural: a lista pública de novidades não descreve o lugar.
+test('novidades não descrevem o terreno', () => {
+  const t = fs.readFileSync(path.join(RAIZ, 'novidades.json'), 'utf8');
+  assert.doesNotMatch(t, /lagoa|a\u00e7ude|represa|piscina|celeiro|galp\u00e3o|cocheira|po\u00e7o|pomar|riacho|cachoeira/i);
+});
+
 // No computador que tem o pacote privado, compara também o conteúdo de verdade.
 const PRIVADO = path.join(os.homedir(), 'sitio-privado');
 test('nada do pacote privado aparece no repositório', { skip: !fs.existsSync(path.join(PRIVADO, 'pacote-site-v1', 'modelo.json')) && 'sem pacote neste computador' }, () => {

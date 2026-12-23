@@ -9,10 +9,9 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LIMITE_ARQUIVO, NOME_MODELO, validarModelo } from '../src/modelo-pacote.js';
+import { LIMITE_ARQUIVO, NOME_MODELO, TETOS, validarModelo } from '../src/modelo-pacote.js';
 
 export const NOME_ANTERIOR = 'modelo-anterior.json';
-export const LIMITE_TOTAL = 80 * 1024 * 1024;
 const URL_PADRAO = 'https://estudio-api.artur123452010.workers.dev';
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
@@ -29,7 +28,7 @@ export function conferirPasta(pasta) {
     total += bytes.length;
     return { nome, sha, bytes };
   });
-  if (total > LIMITE_TOTAL) throw new Error(`Pacote com ${mb(total)}; o combinado é até ${mb(LIMITE_TOTAL)}`);
+  if (total > TETOS.pacote) throw new Error(`Pacote com ${mb(total)}; o combinado é até ${mb(TETOS.pacote)}`);
   return { texto, modelo, arquivos, total };
 }
 
@@ -54,8 +53,9 @@ export function criarEnvio({ id, chave, base = URL_PADRAO, buscar = fetch, esper
       await dormir(esperas.length > 1 ? 1500 * i : 0);
     }
   }
+  const projetos = async () => (await (await api('GET', '/projetos')).json()).projetos;
   async function listar() {
-    const p = (await (await api('GET', '/projetos')).json()).projetos.find((x) => x.id === id);
+    const p = (await projetos()).find((x) => x.id === id);
     if (!p) throw new Error(`O projeto "${id}" não existe na conta`);
     return new Map(p.arquivos.map((a) => [a.nome, a.sha]));
   }
@@ -70,12 +70,62 @@ export function criarEnvio({ id, chave, base = URL_PADRAO, buscar = fetch, esper
     }
     throw new Error(`O servidor não confirmou: ${faltam.join(', ')}`);
   }
+  /**
+   * O índice da conta é um só e não tem transação: uma gravação de outro aparelho no mesmo instante pode sumir com entradas.
+   * E sem a entrada o servidor não devolve mais o arquivo. Por isso guarda tudo antes, compara depois e regrava só o que faltou.
+   */
+  async function comGuarda(acao) {
+    const antes = await projetos();
+    if (!antes.some((p) => p.id === id)) throw new Error(`O projeto "${id}" não existe na conta`);
+    const copias = new Map();
+    for (const p of antes) {
+      for (const a of p.arquivos) {
+        const r = await api('GET', `/projetos/${encodeURIComponent(p.id)}/arquivos/${encodeURIComponent(a.nome)}`);
+        copias.set(`${p.id}/${a.nome}`, { bytes: Buffer.from(await r.arrayBuffer()), tipo: a.tipo || 'application/octet-stream' });
+      }
+    }
+    log(`cópia de segurança na memória: ${copias.size} arquivos`);
+    const apagados = new Set(); // o que este envio tirou de propósito
+    let erro = null;
+    try { await acao(apagados); } catch (e) { erro = e; }
+    const sumidos = async () => {
+      let faltam = [];
+      for (const e of esperas) {
+        await dormir(e);
+        const agora = new Map((await projetos()).map((p) => [p.id, new Set(p.arquivos.map((a) => a.nome))]));
+        faltam = antes.flatMap((p) => [
+          ...(agora.has(p.id) ? [] : [{ p }]),
+          ...p.arquivos.filter((a) => !agora.get(p.id)?.has(a.nome) && !(p.id === id && apagados.has(a.nome))).map((a) => ({ p, a })),
+        ]);
+        if (!faltam.length) break;
+      }
+      return faltam;
+    };
+    const faltam = await sumidos();
+    for (const { p, a } of faltam) {
+      const caminho = `/projetos/${encodeURIComponent(p.id)}`;
+      if (!a) {
+        log(`AVISO: o projeto ${p.id} sumiu do índice; recriando`);
+        await api('PUT', caminho, JSON.stringify({ nome: p.nome, tipo: p.tipo }), 'application/json');
+        continue;
+      }
+      log(`AVISO: ${p.id}/${a.nome} sumiu do índice; regravando`);
+      const c = copias.get(`${p.id}/${a.nome}`);
+      await api('PUT', `${caminho}/arquivos/${encodeURIComponent(a.nome)}`, c.bytes, c.tipo);
+    }
+    if (faltam.length) {
+      const ainda = await sumidos();
+      if (ainda.length) throw new Error(`Continua faltando no índice: ${ainda.map(({ p, a }) => `${p.id}${a ? `/${a.nome}` : ''}`).join(', ')}. Rode de novo antes de mexer na conta`);
+    }
+    if (erro) throw erro;
+    log('conferido: nada do que existia antes sumiu');
+  }
   const shaDe = (t) => createHash('sha256').update(t).digest('hex');
   const lerTexto = async (nome) => (await api('GET', doArquivo(nome))).text();
   const subir = (nome, corpo, tipo) => api('PUT', doArquivo(nome), corpo, tipo);
 
   return {
-    async enviar(pacote) {
+    enviar: (pacote) => comGuarda(async (apagados) => {
       const tem = await listar();
       for (const a of pacote.arquivos) {
         if (tem.get(a.nome) === a.sha) { log(`já está lá: ${a.nome}`); continue; }
@@ -100,13 +150,14 @@ export function criarEnvio({ id, chave, base = URL_PADRAO, buscar = fetch, esper
         const usados = new Set([...pacote.modelo.arquivos, ...validarModelo(anterior).arquivos].map((a) => a.nome));
         for (const nome of tem.keys()) {
           if (!/^modelo-.+\.bin$/.test(nome) || usados.has(nome)) continue;
+          apagados.add(nome);
           await api('DELETE', doArquivo(nome));
           log(`versão mais antiga apagada: ${nome}`);
         }
       }
       log(`OK: modelo no projeto ${id} (${mb(pacote.total)}).`);
-    },
-    async voltar() {
+    }),
+    voltar: () => comGuarda(async () => {
       const tem = await listar();
       if (!tem.has(NOME_ANTERIOR)) throw new Error('Não há versão anterior guardada');
       const anterior = await lerTexto(NOME_ANTERIOR);
@@ -117,7 +168,7 @@ export function criarEnvio({ id, chave, base = URL_PADRAO, buscar = fetch, esper
       await subir(NOME_ANTERIOR, atual, 'application/json');
       await confirmar([[NOME_MODELO, shaDe(anterior)], [NOME_ANTERIOR, shaDe(atual)]]);
       log(`OK: voltou à versão anterior no projeto ${id}. Rodar de novo desfaz.`);
-    },
+    }),
   };
 }
 

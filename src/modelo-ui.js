@@ -9,12 +9,15 @@ const mb = (b) => `${num(Math.round(b / 1e5) / 10)} MB`;
 
 /**
  * engine: motor 3D; ler(chave) e gravar(valor, chave): banco do aparelho; situacao(): { projeto, pack, noSitio, remotos, baixar, logado }
+ * conta = identificação de quem entrou (null = ninguém): a cópia guardada só abre para a conta que a baixou.
  * remotos = arquivos do projeto na conta (null = ainda não se sabe); baixar(nome) devolve um Blob, ou null sem acesso.
  */
-export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}, registrarErro = () => {}, aoErroDeConta = () => {} }) {
+export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = () => {}, registrarErro = () => {}, aoErroDeConta = () => {} }) {
   let aberta = ''; // projeto:sha do modelo na cena
   let rodando = false;
   let deNovo = false;
+  let vez = 0; // sobe ao sair da conta ou esquecer: o que estava em andamento para sem escrever nada
+  let emCurso = Promise.resolve();
   const falhou = new Set();
 
   const estado = (texto) => { $('modelo-estado').textContent = texto; };
@@ -90,18 +93,34 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
   engine.cb.onItemTerreno = abrirFicha;
 
   // ---------- carga ----------
+  function fechar() {
+    engine.fecharModelo();
+    aberta = '';
+    fecharFicha();
+    carga('');
+    pintar();
+  }
+
   async function conferir() {
     const s = situacao();
+    const minha = vez;
+    if (!s.conta) {
+      if (aberta || engine.modelo) fechar();
+      estado('Entre com o Google para ver o modelo do seu sítio.');
+      return pintar();
+    }
     if (!s.pack || !s.projeto) {
       if (aberta) { engine.fecharModelo(); aberta = ''; }
-      estado(s.logado ? 'Nenhum sítio aberto da sua conta.' : 'Entre com o Google para ver o modelo do seu sítio.');
+      estado('Nenhum sítio aberto da sua conta.');
       return pintar();
     }
     const chave = `modelo:${s.projeto}`;
-    let guardado = await ler(chave).catch(() => null);
+    const antigo = await ler(chave).catch(() => null);
+    const guardado = antigo?.conta === s.conta ? antigo : null;
+    if (minha !== vez) return;
     const remoto = s.remotos?.find((a) => a.nome === NOME_MODELO);
     if (s.remotos && !remoto) {
-      if (guardado) await apagarCopia(chave, guardado);
+      if (antigo) await apagarCopia(chave, antigo);
       if (aberta) { engine.fecharModelo(); aberta = ''; }
       estado('Este sítio ainda não tem modelo fiel na sua conta. O terreno aparece como antes.');
       return pintar();
@@ -110,7 +129,8 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
     let novo = null;
     if (remoto && remoto.sha !== guardado?.sha && !falhou.has(remoto.sha)) {
       const blob = await s.baixar(NOME_MODELO);
-      if (blob) novo = { texto: await blob.text(), sha: remoto.sha };
+      if (blob) novo = { texto: await blob.text(), sha: remoto.sha, conta: s.conta };
+      if (minha !== vez) return;
     }
     const alvo = novo || guardado;
     if (!alvo) {
@@ -119,8 +139,9 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
     }
     if (`${s.projeto}:${alvo.sha}` === aberta) return pintar();
     try {
-      await montar(s, alvo, chave, guardado);
+      await montar(s, alvo, chave, antigo, minha);
     } catch (err) {
+      if (minha !== vez) return; // saiu da conta no meio: já foi fechado
       if (novo) falhou.add(novo.sha);
       registrarErro('modelo do sítio', err);
       if (err?.codigo === 'auth') aoErroDeConta(err);
@@ -133,7 +154,8 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
     return pintar();
   }
 
-  async function montar(s, alvo, chave, guardado) {
+  async function montar(s, alvo, chave, guardado, minha) {
+    const valer = () => { if (minha !== vez) throw new Error('interrompido'); };
     const modelo = validarModelo(alvo.texto);
     const t0 = performance.now();
     const noAparelho = new Map();
@@ -150,12 +172,14 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
       const g = noAparelho.get(a.sha);
       if (g) return new Uint8Array(await g.arrayBuffer());
       const blob = await s.baixar(a.nome);
+      valer();
       if (!blob) throw new Error('arquivo sem acesso');
       const bytes = new Uint8Array(await blob.arrayBuffer());
       if (bytes.length !== a.tamanho || (await sha256(bytes)) !== a.sha) throw new Error('arquivo chegou incompleto');
       novos.push([blob, `modelo-arq:${a.sha}`]);
       return bytes;
     };
+    valer();
     const { x, z } = toLocal(s.pack, modelo.encaixe.E, modelo.encaixe.N);
     const local = { x, y: modelo.encaixe.cota - s.pack.baseH, z, giro: modelo.encaixe.giro };
     const tempos = [];
@@ -164,16 +188,19 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
       carga(etapa < etapas ? 'Chão e casa prontos. Plantando…' : '');
       pintar();
     });
+    valer();
     aberta = `${s.projeto}:${alvo.sha}`;
     engine.modeloTempos = tempos;
     const plantas = modelo.itens.filter((i) => i.tipo !== 'canteiro').length;
     estado(`${plantas} plantas e ${modelo.itens.length - plantas} canteiros com ficha. Dois cliques numa planta abrem a ficha.`);
     try {
-      for (const n of novos) await gravar(...n);
+      for (const n of novos) { valer(); await gravar(...n); }
+      valer();
       const arqs = modelo.arquivos.map((a) => a.sha);
-      if (!guardado || guardado.sha !== alvo.sha) await gravar({ ...alvo, arqs }, chave);
+      if (guardado?.sha !== alvo.sha || guardado.conta !== alvo.conta) await gravar({ ...alvo, arqs }, chave);
       for (const sha of guardado?.arqs || []) if (!arqs.includes(sha)) await gravar(null, `modelo-arq:${sha}`);
     } catch (err) {
+      if (minha !== vez) return;
       registrarErro('modelo do sítio: guardar no aparelho', err);
       avisar('Sem espaço para guardar o sítio neste aparelho; ele abre pela internet');
     }
@@ -189,17 +216,30 @@ export function criarModeloUI({ engine, ler, gravar, situacao, avisar = () => {}
     async atualizar() {
       if (rodando) { deNovo = true; return; }
       rodando = true;
-      try {
-        do { deNovo = false; await conferir(); } while (deNovo);
-      } catch (err) {
-        registrarErro('modelo do sítio', err);
-      } finally {
-        rodando = false;
-      }
+      emCurso = (async () => {
+        try {
+          do { deNovo = false; await conferir(); } while (deNovo);
+        } catch (err) {
+          registrarErro('modelo do sítio', err);
+        } finally {
+          rodando = false;
+        }
+      })();
+      await emCurso;
     },
-    async esquecer(projeto) {
-      const chave = `modelo:${projeto}`;
-      await apagarCopia(chave, await ler(chave).catch(() => null)).catch(() => {});
+    /** Saiu da conta: tira da tela na hora, mesmo no meio da carga. A cópia fica, mas só abre para a mesma conta. */
+    sair() {
+      vez++;
+      fechar();
+      estado('Entre com o Google para ver o modelo do seu sítio.');
+      if (rodando) deNovo = true;
+    },
+    /** Apaga do aparelho tudo do modelo, de qualquer projeto, inclusive restos de versões antigas. */
+    async esquecer() {
+      vez++;
+      fechar();
+      await emCurso; // uma gravação que já tinha começado termina antes de apagar
+      for (const k of await chaves()) if (/^modelo(-arq)?:/.test(k)) await gravar(null, k);
     },
     tentarDeNovo() { falhou.clear(); },
   };

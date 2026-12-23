@@ -162,6 +162,8 @@ Edição de móveis, acabamento por face e planta 2D.
 - O modelo tem cena própria e usa a câmera do Estúdio; `siteGroup` (medida, platô, paisagismo) muda de cena junto. Medidas continuam pelo relevo oficial (`site-pack.js`).
 - Materiais preparados com `compileAsync` já com a curva de tom e o alvo certos; sem isso o primeiro quadro travava por segundos. Reflexo e acabamento só ligam depois da carga.
 - A luz é a do modelo até a pessoa mexer na hora ou no mês.
-- `sw.js`: abre sem internet (site pela rede primeiro, bibliotecas pela cópia).
+- `sw.js`: abre sem internet. Com internet tudo vem da rede, conferido (`no-cache`); cada versão tem a própria cópia, que só vale completa. Emergência: publicar `version.json` com `"sw": "desligar"` apaga as cópias e desinstala.
+- A cópia do modelo no aparelho só abre com a conta que a baixou; sair fecha o modelo e a ficha; Esquecer apaga tudo.
+- Tetos do pacote em `TETOS` (`src/modelo-pacote.js`).
 - Envio: `worker/enviar-modelo.mjs` (conferir, enviar, voltar). O índice troca por último e a versão anterior fica guardada.
 - `tests/privado.test.mjs` falha se arquivo ou coordenada de terreno real entrar no repositório.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela } from './modelo-pacote.js?v=0.17.0';
+import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.17.0';
 import { pointInPolygon } from './site-pack.js?v=0.17.0';
 import { FRAGMENTO_AGUA, aplicarEfeito, criarAcabamento, criarValores } from './modelo-luz.js?v=0.17.0';
 
@@ -63,6 +63,7 @@ export class ModeloFiel {
     // Os arquivos vêm todos juntos; cada etapa só espera os dela.
     const bytes = modelo.arquivos.map((a) => obter(a).then((b) => descompactar(b)));
     bytes.forEach((p) => p.catch(() => {}));
+    let aberto = 0;
     this.texturas = new Map();
     this.materiais = new Map();
     this.formas = new Map();
@@ -70,6 +71,8 @@ export class ModeloFiel {
       const daqui = new Map();
       for (const [i, a] of modelo.arquivos.entries()) if (a.etapa === e) daqui.set(i, await bytes[i]);
       if (this.morto) return;
+      for (const b of daqui.values()) aberto += b.length;
+      if (aberto > TETOS.pacoteAberto) throw new Error('Modelo grande demais: arquivos abertos passam do limite');
       this.dados = daqui;
       this.marcas.push(['bytes', Math.round(performance.now() - t0)]);
       if (e === etapas[0]) await this._montarBase();
@@ -117,7 +120,11 @@ export class ModeloFiel {
   }
 
   async _imagem(id, opcoes) {
-    return createImageBitmap(new Blob([this._bytes(this.modelo.texturas[id].b)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...opcoes });
+    const t = this.modelo.texturas[id];
+    const bytes = this._bytes(t.b);
+    const real = tamanhoWebp(bytes);
+    if (!real || real.w !== t.w || real.h !== t.h) throw new Error('Modelo inválido: imagem diferente do índice');
+    return createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...opcoes });
   }
 
   async _textura(id) {

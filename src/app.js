@@ -1593,6 +1593,17 @@ async function siteDbGet(chave = 'pacote') {
   return v;
 }
 
+async function siteDbChaves() {
+  const db = await siteDb();
+  const v = await new Promise((res, rej) => {
+    const r = db.transaction('arquivos').objectStore('arquivos').getAllKeys();
+    r.onsuccess = () => res(r.result.map(String));
+    r.onerror = () => rej(r.error);
+  });
+  db.close();
+  return v;
+}
+
 let nuvemProjetos = [];
 let arquivosDaUrl = null; // ?sitio=pasta: há modelo.json na pasta?
 
@@ -1624,6 +1635,7 @@ const modeloSitio = criarModeloUI({
   engine,
   ler: siteDbGet,
   gravar: siteDbPut,
+  chaves: siteDbChaves,
   avisar: (m) => window.kitui?.toast(m),
   registrarErro,
   aoErroDeConta: () => mostrarReconectar(true),
@@ -1633,7 +1645,7 @@ const modeloSitio = criarModeloUI({
       projeto,
       pack: sitePack,
       noSitio: envMode === 'site',
-      logado: Boolean(nuvem.sessao()),
+      conta: pacoteDir ? 'url' : nuvem.sessao()?.hash || null,
       remotos: pacoteDir ? arquivosDaUrl : nuvemProjetos.find((p) => p.id === projeto)?.arquivos || null,
       baixar: async (nome) => {
         if (pacoteDir) return (await fetch(`${pacoteDir}${nome}`)).blob();
@@ -1643,11 +1655,22 @@ const modeloSitio = criarModeloUI({
   },
 });
 window.addEventListener('online', () => { modeloSitio.tentarDeNovo(); modeloSitio.atualizar(); });
+// Saiu da conta em outra aba: o modelo fecha aqui também.
+window.addEventListener('storage', () => { if (!pacoteDir && !nuvem.sessao() && engine.modelo) modeloSitio.sair(); });
 // Cópia do próprio site no aparelho, para abrir sem internet (sw.js).
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => {
-    r.active?.postMessage({ versao: versaoAberta, guardar: [location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((x) => x.name)] });
-  }, 6000)).catch((err) => registrarErro('cópia sem internet', err));
+  (async () => {
+    const marca = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (marca?.sw === 'desligar') { // emergência: ver sw.js
+      const r = await navigator.serviceWorker.getRegistration();
+      await r?.unregister();
+      for (const n of await caches.keys()) if (n.startsWith('estudio3d-copia-')) await caches.delete(n);
+      return;
+    }
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    const r = await navigator.serviceWorker.ready;
+    setTimeout(() => r.active?.postMessage({ versao: versaoAberta, guardar: performance.getEntriesByType('resource').map((x) => x.name) }), 6000);
+  })().catch((err) => registrarErro('cópia sem internet', err));
 }
 
 function aplicarCamadas(files, pack) {
@@ -1783,24 +1806,31 @@ document.getElementById('site-pack-input').addEventListener('change', async (e) 
 });
 document.getElementById('btn-site-forget').addEventListener('click', async () => {
   const projetoScan = siteFiles?.nuvem?.projeto;
-  if (projetoScan) {
-    siteDbPut(null, `scan:${projetoScan}`).catch(() => {});
-    modeloSitio.esquecer(projetoScan);
-  }
+  clearTimeout(camadasTimer);
+  clearTimeout(plantaSitioTimer);
   sitePack = null;
   siteFiles = null;
   sitePlanId = null;
   engine.setSitePack(null, {}, plateau);
   editorSitio.definir(null, null);
   chaveCamadas = undefined;
-  await siteDbPut(null).catch(() => {});
+  let apagou = true;
+  try {
+    if (projetoScan) await siteDbPut(null, `scan:${projetoScan}`);
+    await modeloSitio.esquecer();
+    await siteDbPut(null);
+  } catch (err) {
+    apagou = false;
+    registrarErro('esquecer a cópia do sítio', err);
+  }
   setSiteMeasure(false);
   renderSitePanel();
   fitPlateauRanges();
   refreshCutFill();
   atualizarScan();
   modeloSitio.atualizar();
-  window.kitui?.toast(nuvem.sessao() ? 'Cópia deste aparelho esquecida (a da conta continua)' : 'Pacote esquecido; voltou o terreno de exemplo');
+  if (!apagou) window.kitui?.toast('Não deu para apagar tudo deste aparelho; tente de novo');
+  else window.kitui?.toast(nuvem.sessao() ? 'Cópia deste aparelho esquecida (a da conta continua)' : 'Pacote esquecido; voltou o terreno de exemplo');
 });
 
 function setSiteMeasure(on) {
@@ -2380,8 +2410,9 @@ document.getElementById('btn-sair').addEventListener('click', () => {
   subidaPendente.clear();
   clearTimeout(subidaTimer);
   setStatusNuvem('');
+  modeloSitio.sair();
   renderConta();
-  window.kitui?.toast('Você saiu. A cópia deste aparelho continua para abrir sem internet.');
+  window.kitui?.toast('Você saiu. O modelo do sítio só abre de novo com a sua conta; o terreno continua neste aparelho.');
 });
 document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-projeto]');

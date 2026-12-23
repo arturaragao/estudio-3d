@@ -8,6 +8,12 @@ export const LIMITE_ARQUIVO = 24 * 1024 * 1024;
 export const CAMADAS_MODELO = ['construcoes', 'arvores', 'canteiros', 'agua', 'cercas', 'chao'];
 export const EFEITOS = ['padrao', 'folha', 'relva', 'chao', 'agua'];
 export const BASES = ['standard', 'lambert', 'basico', 'linha'];
+/** Tetos folgados (várias vezes um terreno grande): um pacote defeituoso para aqui, com aviso, e não travando o aparelho. */
+export const TETOS = {
+  indice: 8 * 1024 * 1024, pacote: 80 * 1024 * 1024, arquivoAberto: 128 * 1024 * 1024, pacoteAberto: 256 * 1024 * 1024,
+  ladoImagem: 8192, pixels: 160e6, imagens: 200, blocos: 10000, materiais: 500, formas: 3000, pecas: 2000, itens: 5000,
+  vertices: 6e6, plantas: 20000, especies: 250, relva: 40000, volume: 8e6, colisao: 20000,
+};
 const NOME_BIN = /^modelo-[a-z0-9-]{1,60}\.bin$/;
 
 const TIPO = { 1: [Uint8Array, 0xff], 2: [Uint16Array, 0xffff], 4: [Uint32Array, 0xffffffff] };
@@ -67,16 +73,48 @@ export function desquantizar(q, { min, esc }) {
   return out;
 }
 
-async function passar(bytes, Fluxo) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Fluxo('gzip'))).arrayBuffer());
+export async function compactar(bytes) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 }
-export const compactar = (bytes) => passar(bytes, CompressionStream);
-export const descompactar = (bytes) => passar(bytes, DecompressionStream);
+/** Abre um arquivo do pacote e para assim que passar do teto, sem esperar o fim. */
+export async function descompactar(bytes, teto = TETOS.arquivoAberto) {
+  const leitor = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const partes = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.length;
+    if (total > teto) {
+      leitor.cancel().catch(() => {});
+      throw new Error(`Modelo grande demais: um arquivo aberto passa de ${Math.round(teto / 1048576)} MB`);
+    }
+    partes.push(value);
+  }
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of partes) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+/** Largura e altura reais de uma imagem WebP, pelo cabeçalho, antes de abrir a imagem. null se não for WebP. */
+export function tamanhoWebp(b) {
+  const txt = (i) => String.fromCharCode(...b.subarray(i, i + 4));
+  if (b.length < 30 || txt(0) !== 'RIFF' || txt(8) !== 'WEBP') return null;
+  const tipo = txt(12);
+  if (tipo === 'VP8X') return { w: 1 + (b[24] | b[25] << 8 | b[26] << 16), h: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
+  if (tipo === 'VP8L') return { w: 1 + ((b[21] | b[22] << 8) & 0x3fff), h: 1 + ((b[22] >> 6 | b[23] << 2 | b[24] << 10) & 0x3fff) };
+  if (tipo === 'VP8 ') return { w: (b[26] | b[27] << 8) & 0x3fff, h: (b[28] | b[29] << 8) & 0x3fff };
+  return null;
+}
 
 /** Confere o índice antes de usar. Devolve o próprio objeto ou lança um erro que dá para mostrar. */
 export function validarModelo(texto) {
-  const m = typeof texto === 'string' ? JSON.parse(texto) : texto;
   const falha = (o) => { throw new Error(`Modelo inválido: ${o}`); };
+  const ate = (valor, teto, oque) => { if (!(valor >= 0 && valor <= teto)) throw new Error(`Modelo grande demais: ${oque} (o limite é ${teto.toLocaleString('pt-BR')})`); };
+  const conta = (o) => Object.keys(o || {}).length;
+  if (typeof texto === 'string') ate(texto.length, TETOS.indice, 'índice, em letras');
+  const m = typeof texto === 'string' ? JSON.parse(texto) : texto;
   if (m?.formato !== 'modelo-fiel' || m.versao !== 1) falha('formato ou versão que este site não conhece');
   if (!Array.isArray(m.arquivos) || !m.arquivos.length || m.arquivos.length > 40) falha('lista de arquivos');
   for (const a of m.arquivos) {
@@ -84,10 +122,32 @@ export function validarModelo(texto) {
     if (!/^[0-9a-f]{64}$/.test(a.sha || '') || !(a.tamanho > 0 && a.tamanho <= LIMITE_ARQUIVO)) falha(`tamanho ou conferência de ${a.nome}`);
     if (!(a.etapa >= 1)) falha('etapa');
   }
+  ate(m.arquivos.reduce((s, a) => s + a.tamanho, 0), TETOS.pacote, 'arquivos somados, em bytes');
+  ate(m.arquivos.reduce((s, a) => s + (a.cru ?? 0), 0), TETOS.pacoteAberto, 'arquivos abertos, em bytes');
+  for (const a of m.arquivos) ate(a.cru ?? 0, TETOS.arquivoAberto, `${a.nome} aberto, em bytes`);
+  ate(conta(m.blocos), TETOS.blocos, 'blocos');
+  ate(conta(m.materiais), TETOS.materiais, 'materiais');
+  ate(conta(m.geometrias), TETOS.formas, 'formas');
+  ate(m.malhas?.length ?? 0, TETOS.pecas, 'peças');
+  ate(conta(m.texturas), TETOS.imagens, 'imagens');
+  let pixels = 0;
+  for (const t of Object.values(m.texturas || {})) {
+    if (!(t?.w >= 1 && t.h >= 1)) falha('imagem sem tamanho');
+    ate(Math.max(t.w, t.h), TETOS.ladoImagem, 'lado de imagem, em pixels');
+    pixels += t.w * t.h;
+  }
+  ate(pixels, TETOS.pixels, 'imagens somadas, em pixels');
+  ate(Object.values(m.geometrias || {}).reduce((s, g) => s + (g?.n ?? 0), 0), TETOS.vertices, 'pontos das formas');
+  ate(m.plantas?.n ?? 0, TETOS.plantas, 'plantas na cena');
+  ate(m.plantas?.especies?.length ?? 0, TETOS.especies, 'espécies');
+  ate((m.relva || []).reduce((s, r) => s + (r?.max ?? 0), 0), TETOS.relva, 'capim e folhas');
+  ate((m.luz?.volume?.n || []).reduce((s, n) => s * n, 1), TETOS.volume, 'volume de luz');
+  for (const lista of Object.values(m.colisao || {})) if (Array.isArray(lista)) ate(lista.length, TETOS.colisao, 'colisão');
   const { E, N, cota, giro } = m.encaixe || {};
   if (![E, N, cota, giro].every(Number.isFinite)) falha('encaixe no terreno');
   for (const b of Object.values(m.blocos || {})) {
     if (!m.arquivos[b?.arq] || !(b.ini >= 0) || !(b.tam >= 0)) falha('bloco fora do arquivo');
+    ate(b.ini + b.tam, TETOS.arquivoAberto, 'bloco, em bytes');
   }
   for (const k of Object.values(m.materiais || {})) {
     if (!BASES.includes(k.base) || !EFEITOS.includes(k.efeito)) falha('material desconhecido');
@@ -96,6 +156,7 @@ export function validarModelo(texto) {
     if (!CAMADAS_MODELO.includes(x.camada) || !m.geometrias?.[x.geo] || !m.materiais?.[x.material]) falha('peça sem camada, forma ou material');
   }
   if (!Array.isArray(m.itens)) falha('lista de plantas');
+  ate(m.itens.length, TETOS.itens, 'plantas com ficha');
   const cods = new Set();
   for (const i of m.itens) {
     if (!i?.id || !i.cod || cods.has(i.cod) || ![i.x, i.z, i.altura, i.copa].every(Number.isFinite)) falha('planta sem código único ou medida');
