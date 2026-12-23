@@ -8,8 +8,8 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.13.0">
-  <link rel="stylesheet" href="styles.css?v=0.13.0">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.14.0">
+  <link rel="stylesheet" href="styles.css?v=0.14.0">
   <script type="importmap">
   {
     "imports": {
@@ -25,7 +25,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.13.0')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.14.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -93,6 +93,9 @@
       </div>
       <button id="btn-undo" class="btn circ glass" type="button" aria-label="Desfazer última ação" title="Desfazer (Ctrl+Z)" disabled>
         <svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+      </button>
+      <button id="btn-redo" class="btn circ glass" type="button" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled>
+        <svg class="ic" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0-5.5 5.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
       </button>
       <button id="btn-snapshot" class="btn circ glass" type="button" aria-label="Salvar foto da tela" title="Salvar foto PNG">
         <svg class="ic" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
@@ -233,6 +236,10 @@
             <span class="cell-t">Exportar projeto (.json)</span>
             <span class="cell-v">Salvar cópia</span>
           </button>
+          <button id="btn-plan-2d-explorar" class="cell" type="button" hidden>
+            <span class="cell-t">Planta 2D: cotas e áreas</span>
+            <span class="cell-v">PNG · SVG</span>
+          </button>
           <button id="btn-reset-demo" class="cell" type="button">
             <span class="cell-t">Voltar para Sala Exemplo</span>
             <span class="cell-v">5,20 × 4,10 m</span>
@@ -260,6 +267,7 @@
           <input id="plan-file-input" type="file" accept=".json,application/json" hidden>
         </div>
         <div id="plan-editor" hidden>
+          <button id="btn-plan-2d" class="btn sm wide" type="button">Planta 2D: cotas, áreas e exportar</button>
           <p id="plan-note" class="t-foot plan-note"></p>
           <div id="cenarios-painel" class="stack cenarios-painel"></div>
           <div id="room-card" class="group" hidden>
@@ -339,7 +347,7 @@
             </div>
           </div>
           <label class="cell" for="chk-snap">
-            <span class="cell-t">Alinhamento (10 cm / 15°)</span>
+            <span class="cell-t">Encaixe (parede, vizinhos, 15°)</span>
             <input id="chk-snap" class="switch" type="checkbox" checked>
           </label>
           <div class="cell">
@@ -350,6 +358,10 @@
               <button type="button" data-status="build" aria-pressed="true">Novo</button>
             </div>
           </div>
+          <label class="cell" for="sel-swap">
+            <span class="cell-t">Trocar por</span>
+            <select id="sel-swap"><option value="">Escolher…</option></select>
+          </label>
           <div class="hrow" style="padding:var(--s2) var(--s3)">
             <button id="btn-rot-90" class="btn sm wide" type="button">Girar 90°</button>
             <button id="btn-dup-furniture" class="btn sm wide" type="button">Duplicar</button>
@@ -468,6 +480,22 @@
       </section>
 
       <!-- PAINEL EXTRA: SOL -->
+      <section id="sec-surface" class="panel-section">
+        <p id="surface-name" class="t-sub room-sub plan-note"></p>
+        <div class="group-h">Material</div>
+        <div id="surface-materials" class="chips surface-chips"></div>
+        <div class="group-h">Cor</div>
+        <div id="surface-colors" class="swatch-row"></div>
+        <label class="cell" for="surface-color">
+          <span class="cell-t">Outra cor</span>
+          <input id="surface-color" type="color">
+        </label>
+        <div class="hrow" style="padding:var(--s2) var(--s3)">
+          <button id="btn-surface-reset" class="btn sm wide" type="button">Voltar ao original</button>
+          <button id="btn-surface-close" class="btn sm plain" type="button">Fechar</button>
+        </div>
+      </section>
+
       <section id="sec-sun" class="panel-section">
         <div class="group">
           <div class="cell">
@@ -531,11 +559,24 @@
   </nav>
 
   <!-- Folha para abrir arquivos locais -->
-  <div id="sheet-files" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-files-title">
+  <div id="sheet-planta2d" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-planta2d-title">
     <div class="sheet-h">
-      <button class="btn sm gray" type="button" data-close>Fechar</button>
-      <strong id="sheet-files-title" class="t-head">Abrir cômodo local</strong>
-      <span style="width:60px"></span>
+      <button class="btn gray" type="button" data-close aria-label="Fechar">✕</button>
+      <b id="sheet-planta2d-title">Planta 2D</b>
+      <span></span>
+    </div>
+    <div class="hrow planta2d-acoes">
+      <button id="btn-2d-png" class="btn forte sm wide" type="button">Exportar PNG</button>
+      <button id="btn-2d-svg" class="btn sm wide" type="button">Exportar SVG</button>
+    </div>
+    <div id="planta2d-view" class="planta2d-view"></div>
+  </div>
+
+  <div id="sheet-files" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-files-title">
+    <div class="sheet-h">
+      <button class="btn gray" type="button" data-close aria-label="Fechar">✕</button>
+      <b id="sheet-files-title">Abrir cômodo local</b>
+      <span></span>
     </div>
     <div class="stack" style="padding:var(--s4)">
       <p class="t-sub muted" style="margin:0">
@@ -551,7 +592,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.13.0"></script>
-  <script type="module" src="src/app.js?v=0.13.0"></script>
+  <script src="vendor/kit-ui.js?v=0.14.0"></script>
+  <script type="module" src="src/app.js?v=0.14.0"></script>
 </body>
 </html>

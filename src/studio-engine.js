@@ -3,12 +3,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.13.0';
-import { buildPlan } from './plan-builder.js?v=0.13.0';
-import { andarDe, floorY, snapRect } from './floorplan.js?v=0.13.0';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.13.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.13.0';
-import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.13.0';
+import { buildDemoRoom } from './demo-room.js?v=0.14.0';
+import { buildPlan } from './plan-builder.js?v=0.14.0';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.14.0';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.14.0';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.14.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.14.0';
+import { buildRealisticFurniture, WALL_LIFT } from './furniture-factory.js?v=0.14.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -20,10 +21,9 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-  snapValue,
-} from './geometry.js?v=0.13.0';
-import { disposeCachedTextures } from './materials.js?v=0.13.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.13.0';
+} from './geometry.js?v=0.14.0';
+import { disposeCachedTextures } from './materials.js?v=0.14.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.14.0';
 
 const SPLAT_EXTS = new Set(['spz', 'ply', 'splat', 'ksplat', 'sog']);
 
@@ -127,6 +127,11 @@ export class StudioEngine {
     this.planSelectedId = null;
     this.planDrag = null;
     this.scene.add(this.planSelGroup);
+    this.surfaceSel = null; // { roomId, side } com side 'n'|'s'|'w'|'e'|'piso'
+    this.surfaceGroup = new THREE.Group();
+    this.scene.add(this.surfaceGroup);
+    this.furnDrag = null;
+    this.downOnGizmo = false;
 
     this.gltfLoader = new GLTFLoader();
     this.raycaster = new THREE.Raycaster();
@@ -197,9 +202,15 @@ export class StudioEngine {
       this._syncFromGizmo(false);
     });
 
+    // Registrado depois do gizmo e da órbita: aqui já se sabe se o toque caiu numa seta.
     this._onPointerDown = (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.downOnGizmo = Boolean(this.transformControls.object && this.transformControls.axis);
+      if (!e.isPrimary) this._cancelFurnitureDrag(); // segundo dedo: é pinça, não arraste
+      else if (!this.downOnGizmo && e.button === 0 && this.activeTool === 'furnish' && !this.pt) this._startFurnitureDrag(e);
     };
+    this._onFurnitureMove = (e) => this._moveFurnitureDrag(e);
+    this._onPointerCancel = () => this._cancelFurnitureDrag();
 
     // Planta: arrastar cômodo selecionado ou puxar as alças das paredes (antes da câmera receber o toque).
     this._onPlanPointerDown = (e) => {
@@ -213,6 +224,8 @@ export class StudioEngine {
         if (!start) return;
         e.stopImmediatePropagation();
         e.preventDefault();
+        this.pointerDownPos = { x: e.clientX, y: e.clientY }; // o listener geral não roda depois do stop
+        this.downOnGizmo = false;
         this.planDrag = {
           mode: hit.type === 'handle' ? 'resize' : 'move',
           side: hit.side || null,
@@ -264,15 +277,16 @@ export class StudioEngine {
       const o = drag.orig;
       if (r && (r.x !== o.x || r.z !== o.z || r.w !== o.w || r.d !== o.d)) {
         this.cb.onPlanEdit?.({ roomId: this.planSelectedId, mode: drag.mode, orig: o, rect: r });
-      } else {
-        this._rebuildPlanSelection();
+        return true;
       }
-      return true;
+      this._rebuildPlanSelection();
+      return false; // toque sem arrastar: segue como clique (móvel, parede ou cômodo)
     };
 
     this._onPointerUp = (e) => {
+      if (this._endFurnitureDrag()) return;
       if (this._onPlanPointerUp()) return;
-      if (this.transformControls.dragging) return;
+      if (this.transformControls.dragging || this.downOnGizmo || e.target !== this.canvas) return;
       const distMoved = Math.hypot(
         e.clientX - this.pointerDownPos.x,
         e.clientY - this.pointerDownPos.y
@@ -282,15 +296,11 @@ export class StudioEngine {
       if (this.activeTool === 'measure-line' || this.activeTool === 'measure-area') {
         const pt = this._raycastSurface(e);
         if (pt) this._handleMeasureClick(pt);
-      } else if (this.activeTool === 'furnish') {
-        const hit = this._raycastFurniture(e);
-        this.selectFurniture(hit ? hit.userData.furnitureId : null);
       } else if (this.activeTool === 'clip') {
         const hitClip = this._raycastClipBox(e);
         if (hitClip) this.selectClipBox(hitClip.userData.clipId);
-      } else if (this.activeTool === 'plan' && this.planData) {
-        const hit = this._raycastPlan(e);
-        if (hit?.type !== 'handle') this.selectPlanRoom(hit?.type === 'room' ? hit.id : null);
+      } else if (this.envMode === 'house') {
+        this._handleSceneClick(e);
       }
     };
 
@@ -305,6 +315,8 @@ export class StudioEngine {
     this.canvas.addEventListener('pointerdown', this._onPlanPointerDown, { capture: true });
     this.canvas.addEventListener('pointermove', this._onPlanPointerMove);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    this.canvas.addEventListener('pointermove', this._onFurnitureMove);
+    window.addEventListener('pointercancel', this._onPointerCancel);
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
@@ -318,23 +330,9 @@ export class StudioEngine {
       const item = this.furnitureItems.find((f) => f.id === obj.userData.furnitureId);
       if (!item) return;
 
-      if (this.snapEnabled) {
-        obj.position.x = snapValue(obj.position.x, 0.1);
-        obj.position.z = snapValue(obj.position.z, 0.1);
-        obj.rotation.y = snapAngleRad(obj.rotation.y, 15);
-      }
+      if (this.snapEnabled) obj.rotation.y = snapAngleRad(obj.rotation.y, 15);
       obj.position.y = 0;
-
-      const clamped = clampFurnitureToRoom(
-        { ...item, x: obj.position.x, z: obj.position.z, rotY: obj.rotation.y },
-        this.roomBounds
-      );
-      item.x = clamped.x;
-      item.z = clamped.z;
-      item.rotY = clamped.rotY;
-      obj.position.set(item.x, 0, item.z);
-      item.boxHelper.update();
-      this._updateCollisions();
+      this._placeFurniture(item, obj.position.x, obj.position.z, obj.rotation.y);
       if (commit) {
         this.cb.onSelectionChange?.(item);
         this._notifyStateChange();
@@ -352,6 +350,184 @@ export class StudioEngine {
       this._applyClipEffectsOnly();
       if (commit) this._notifyStateChange();
     }
+  }
+
+  // ---------- CLIQUE E ARRASTO NA CENA ----------
+  /** O que está sob o ponteiro: { type: 'furniture'|'wall'|'floor', ... } ou null. Parede visível esconde o que está atrás. */
+  _pick(e) {
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const alvos = [];
+    if (this.furnitureGroup.visible) alvos.push(...this.furnitureItems.filter((f) => f.mesh.visible).map((f) => f.mesh));
+    if (this.roomGroup.visible) alvos.push(this.roomGroup);
+    for (const h of this.raycaster.intersectObjects(alvos, true)) {
+      const o = h.object;
+      let visivel = true;
+      for (let p = o; p; p = p.parent) visivel = visivel && p.visible;
+      // Linhas, marcas de cenário e paredes em modo fantasma não seguram o clique.
+      if (!visivel || !o.isMesh || (o.material?.transparent && o.material.depthWrite === false)) continue;
+      const u = o.userData;
+      if (u.furnitureId) return { type: 'furniture', id: u.furnitureId, point: h.point };
+      if (u.isWall && u.roomId && u.side) return { type: 'wall', roomId: u.roomId, side: u.side };
+      if (u.isFloor && u.roomId) return { type: 'floor', roomId: u.roomId, side: 'piso' };
+      return null;
+    }
+    return null;
+  }
+
+  _handleSceneClick(e) {
+    const plano = this.activeTool === 'plan';
+    if (plano && this._raycastPlan(e)?.type === 'handle') return;
+    const hit = this._pick(e);
+    if (hit?.type === 'furniture') {
+      this.selectFurniture(hit.id);
+      this.cb.onFurniturePick?.();
+    } else if (plano && hit?.type !== 'wall') {
+      const room = this.planData ? this._raycastPlan(e) : null;
+      this.selectPlanRoom(room?.type === 'room' ? room.id : null);
+    } else if (this.activeTool === 'furnish' && this.selectedFurnitureId) {
+      this.selectFurniture(null);
+    } else {
+      this.cb.onSurfacePick?.(hit && this.planData ? { roomId: hit.roomId, side: hit.side } : null);
+    }
+  }
+
+  /** Paredes e vizinhos em que um móvel pode encaixar. */
+  _snapContext(selfId) {
+    let faces;
+    let fixos = [];
+    if (this.planData) {
+      const andar = this.planRooms.length ? Math.min(...this.planRooms.map((r) => r.andar)) : 0;
+      const shown = planParaVista(this.planData, this.planView);
+      faces = wallFaces(shown, andar);
+      fixos = (shown.fixtures || []).filter((f) => andarDe(f) === andar && f.y < 1.2)
+        .map((f) => ({ x: f.x + f.w / 2, z: f.z + f.d / 2, width: f.w, depth: f.d, height: f.h }));
+    } else {
+      faces = boundsFaces(this.roomBounds);
+    }
+    const others = [...this.furnitureItems.filter((f) => f.id !== selfId && f.mesh.visible && f.height > 0.03), ...fixos];
+    return { faces, others };
+  }
+
+  /** Põe o móvel em (x, z), com o encaixe ligado, sem sair do ambiente. */
+  _placeFurniture(item, x, z, rotY = item.rotY, ctx = null) {
+    const next = { ...item, x, z, rotY };
+    if (this.snapEnabled) Object.assign(next, snapPosition(next, ctx || this._snapContext(item.id)));
+    const c = clampFurnitureToRoom(next, this.roomBounds);
+    item.x = c.x;
+    item.z = c.z;
+    item.rotY = c.rotY;
+    item.mesh.position.set(item.x, 0, item.z);
+    item.mesh.rotation.y = item.rotY;
+    item.boxHelper.update();
+    this._updateCollisions();
+  }
+
+  _startFurnitureDrag(e) {
+    const hit = this._pick(e);
+    // No toque só arrasta o móvel já selecionado: assim o dedo continua girando a câmera.
+    if (hit?.type !== 'furniture' || (e.pointerType === 'touch' && hit.id !== this.selectedFurnitureId)) return;
+    const item = this.furnitureItems.find((f) => f.id === hit.id);
+    if (!item) return;
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y);
+    this.furnDrag = {
+      item, plane, start: hit.point.clone(), orig: { x: item.x, z: item.z }, ctx: this._snapContext(item.id), moved: false, pointerId: e.pointerId,
+    };
+    this.controls.enabled = false;
+  }
+
+  _moveFurnitureDrag(e) {
+    const d = this.furnDrag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (!d.moved && Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y) <= 6) return;
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const pt = this.raycaster.ray.intersectPlane(d.plane, new THREE.Vector3());
+    if (!pt) return;
+    if (!d.moved) {
+      d.moved = true;
+      this.selectFurniture(d.item.id);
+    }
+    this._placeFurniture(d.item, d.orig.x + pt.x - d.start.x, d.orig.z + pt.z - d.start.z, d.item.rotY, d.ctx);
+  }
+
+  _endFurnitureDrag() {
+    const d = this.furnDrag;
+    if (!d) return false;
+    this.furnDrag = null;
+    this.controls.enabled = true;
+    if (!d.moved) return false;
+    this.cb.onSelectionChange?.(d.item);
+    this._notifyStateChange();
+    return true;
+  }
+
+  /** Desiste do arraste e devolve o móvel ao lugar. */
+  _cancelFurnitureDrag() {
+    const d = this.furnDrag;
+    if (!d) return;
+    this.furnDrag = null;
+    this.controls.enabled = true;
+    if (!d.moved) return;
+    Object.assign(d.item, d.orig);
+    d.item.mesh.position.set(d.item.x, 0, d.item.z);
+    d.item.boxHelper.update();
+    this._updateCollisions();
+  }
+
+  /** Troca o móvel por outro do catálogo, no mesmo lugar, com o mesmo giro e encostado igual na parede. */
+  replaceFurniture(id, spec) {
+    const old = this.furnitureItems.find((f) => f.id === id);
+    if (!old) return null;
+    const deParede = WALL_LIFT[old.kind] !== undefined && WALL_LIFT[spec.kind] !== undefined;
+    const next = {
+      ...spec, id, rotY: old.rotY, status: old.status, elevation: deParede ? old.elevation : undefined,
+    };
+    Object.assign(next, replaceKeepingWall(old, next, this._snapContext(id).faces));
+    this.suppressStateChange = true;
+    let item;
+    try {
+      this.removeFurniture(id);
+      item = this.addFurnitureBox(next);
+    } finally {
+      this.suppressStateChange = false;
+    }
+    this._notifyStateChange();
+    return item;
+  }
+
+  /** Contorno da face de parede ou do piso escolhido. */
+  selectSurface(sel) {
+    this.surfaceSel = sel;
+    this._rebuildSurfaceSelection();
+  }
+
+  _rebuildSurfaceSelection() {
+    for (const c of [...this.surfaceGroup.children]) {
+      this.surfaceGroup.remove(c);
+      this._disposeObject(c);
+    }
+    const sel = this.surfaceSel;
+    const room = sel && this.planData ? planParaVista(this.planData, this.planView).rooms.find((r) => r.id === sel.roomId) : null;
+    if (!room) return;
+    let pts;
+    if (sel.side === 'piso') {
+      const { x, z, w, d } = room;
+      pts = [[x, 0.02, z], [x + w, 0.02, z], [x + w, 0.02, z + d], [x, 0.02, z + d]];
+    } else {
+      const edge = roomEdges(room)[sel.side];
+      const off = this.planData.wallT / 2 + 0.006;
+      const H = room.externo ? 1 : this.planData.height;
+      const p = (q, y) => [q.x + edge.normal.x * off, y, q.z + edge.normal.z * off];
+      pts = [p(edge.a, 0.01), p(edge.b, 0.01), p(edge.b, H), p(edge.a, H)];
+    }
+    const line = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p))),
+      new THREE.LineBasicMaterial({ color: 0x3f7fb0, depthTest: false })
+    );
+    line.renderOrder = 8;
+    this.surfaceGroup.position.y = floorY(this.planData, andarDe(room));
+    this.surfaceGroup.add(line);
   }
 
   setGizmoMode(mode) {
@@ -648,8 +824,8 @@ export class StudioEngine {
       this.controls.target.set(fit.cx, fit.y, fit.cz);
       this.controls.maxPolarAngle = Math.PI * 0.495;
     } else if (mode === 'walk') {
-      this.camera.position.set(fit.walk.x, fit.y + 1.65, fit.walk.z + 1.3);
-      this.controls.target.set(fit.walk.x, fit.y + 1.55, fit.walk.z);
+      this.camera.position.set(fit.walk.eye.x, fit.y + 1.65, fit.walk.eye.z);
+      this.controls.target.set(fit.walk.look.x, fit.y + 1.55, fit.walk.look.z);
       this.controls.maxPolarAngle = Math.PI * 0.85;
       this.wallGroups.forEach((wg) => {
         wg.group.visible = true;
@@ -713,6 +889,7 @@ export class StudioEngine {
 
     this.planData = null;
     this.planRooms = [];
+    this.selectSurface(null);
     const demo = buildDemoRoom(opts.wallFinish, opts.floorFinish);
     this.demoController = demo;
     this.roomGroup.add(demo.root);
@@ -738,15 +915,17 @@ export class StudioEngine {
     const size = Math.max(5.2, b.maxX - b.minX, b.maxZ - b.minZ);
     // Só o andar de cima na tela: a câmera sobe junto e o passeio começa no maior cômodo de lá.
     const y = this.planRooms.length ? Math.min(...this.planRooms.map((r) => r.y || 0)) : 0;
-    const maior = y > 0 ? this.planRooms.reduce((a, r) => (r.area > a.area ? r : a)) : null;
-    const spawn = maior ? maior.center : this.roomMeta?.spawn;
+    const spawn = y > 0 ? null : this.roomMeta?.spawn;
+    const look = spawn ? { x: spawn.x, z: spawn.z - 1.3 } : { x: cx, z: cz + 0.2 };
+    const walk = walkStart(this.planRooms.filter((r) => (r.y || 0) === y), spawn)
+      || { eye: { x: look.x, z: look.z + 1.3 }, look };
     return {
       cx,
       cz,
       y,
       size,
       topY: y + Math.max(7.8, size * 1.5),
-      walk: spawn ? { x: spawn.x, z: spawn.z - 1.3 } : { x: cx, z: cz + 0.2 },
+      walk,
     };
   }
 
@@ -805,6 +984,7 @@ export class StudioEngine {
     this._rebuildClipVisuals();
     this._applyClipEffectsOnly();
     this._rebuildPlanSelection();
+    this._rebuildSurfaceSelection();
     this.setLightingMode(this.lightMode);
     if (opts.clearAll) this._notifyStateChange();
     return built.meta;
@@ -1107,6 +1287,8 @@ export class StudioEngine {
     this.planDrag = null;
     this.planSelectedId = null;
     this.planSelGroup?.clear();
+    for (const c of this.surfaceGroup?.children || []) this._disposeObject(c);
+    this.surfaceGroup?.clear();
     this.planLights = null;
     this.ceilings = null;
     this.sunCenter?.set(0, 0, 0);
@@ -1472,7 +1654,8 @@ export class StudioEngine {
   }
 
   _registerFurnitureMesh(mesh, data) {
-    const id = data.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    let id = data.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    for (let n = 2; this.furnitureItems.some((f) => f.id === id); n++) id = `${data.id}-${n}`;
     const clamped = clampFurnitureToRoom(data, this.roomBounds);
     mesh.position.set(clamped.x, 0, clamped.z);
     mesh.rotation.y = clamped.rotY;
@@ -1648,13 +1831,6 @@ export class StudioEngine {
     return this.addFurnitureBox(snapshot);
   }
 
-  _raycastFurniture(e) {
-    this._updatePointer(e);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const meshes = this.furnitureItems.filter((f) => f.mesh.visible).map((f) => f.mesh);
-    const hits = this.raycaster.intersectObjects(meshes, true);
-    return hits.length > 0 ? hits[0].object : null;
-  }
 
   _updateCollisions() {
     const boxes = this.furnitureItems.map((f) => getOrientedFootprintBox(f));
@@ -1999,6 +2175,8 @@ export class StudioEngine {
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('pointerdown', this._onPlanPointerDown, { capture: true });
     this.canvas.removeEventListener('pointermove', this._onPlanPointerMove);
+    this.canvas.removeEventListener('pointermove', this._onFurnitureMove);
+    window.removeEventListener('pointercancel', this._onPointerCancel);
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);

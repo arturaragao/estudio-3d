@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.14.0';
 
 const textureCache = new Map();
 
@@ -108,6 +109,49 @@ export function getFabricTexture(baseHex = '#8fa6bc', repeatX = 4, repeatY = 4) 
       ctx.stroke();
     }
   }, repeatX, repeatY);
+}
+
+export function getBrickTexture(baseHex, repeatX = 1, repeatY = 1) {
+  return createCanvasTexture(`brick-${baseHex}`, (ctx, w, h) => {
+    ctx.fillStyle = '#d8d2c6'; // argamassa
+    ctx.fillRect(0, 0, w, h);
+    const rows = 4;
+    const bh = h / rows;
+    const bw = w / 2;
+    for (let i = 0; i < rows; i++) {
+      for (let j = -1; j < 2; j++) {
+        const x = j * bw + (i % 2 ? bw / 2 : 0);
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(x + 3, i * bh + 3, bw - 6, bh - 6);
+        ctx.fillStyle = (i + (j + 2) % 2) % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)';
+        ctx.fillRect(x + 3, i * bh + 3, bw - 6, bh - 6);
+      }
+    }
+  }, repeatX, repeatY);
+}
+
+export function getSlatTexture(baseHex, repeatX = 1, repeatY = 1) {
+  return createCanvasTexture(`slat-${baseHex}`, (ctx, w, h) => {
+    const n = 4;
+    const sw = w / n;
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(i * sw, 0, sw, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(i * sw, 0, sw * 0.12, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; // vão entre as ripas
+      ctx.fillRect(i * sw + sw * 0.74, 0, sw * 0.26, h);
+    }
+  }, repeatX, repeatY);
+}
+
+/** Acabamento de uma face ou piso ({ m, c }). A textura repete em metros: a UV da malha precisa estar em metros. */
+export function createSurfaceMaterial({ m, c }) {
+  const [u, v] = (surfaceMaterial(m) || SURFACE_MATERIALS[0]).tile;
+  const texturas = { madeira: getWoodTexture, porcelanato: getTileTexture, tijolo: getBrickTexture, ripado: getSlatTexture, cimento: getConcreteTexture };
+  if (!texturas[m]) return new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.9 });
+  const roughness = { porcelanato: 0.35, madeira: 0.55, ripado: 0.6 }[m] ?? 0.85;
+  return new THREE.MeshStandardMaterial({ map: texturas[m](c, 1 / u, 1 / v), roughness, metalness: 0.03 });
 }
 
 export function createFloorMaterial(finish) {

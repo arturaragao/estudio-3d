@@ -6,6 +6,8 @@
  * sobre a linha de uma parede; valem para todos os cômodos que dividem aquela parede.
  */
 
+import { surfaceFields } from './surfaces.js?v=0.14.0';
+
 export const PLAN_SCHEMA = 'estudio-3d/planta-v1';
 export const OPENING_KINDS = ['porta', 'janela', 'vao', 'porta-vidro'];
 const SIDE_KEYS = ['n', 's', 'w', 'e'];
@@ -214,7 +216,26 @@ export function cleanRoom(r, i, ids = new Set()) {
     ...(r.externo ? { externo: true } : {}),
     ...andarSe(r),
     ...(r.escada ? { escada: true } : {}),
+    ...surfaceFields(r),
   };
+}
+
+/**
+ * Onde o Passeio começa: { eye, look }. Vale o ponto da planta se cair dentro de um cômodo;
+ * senão parte de dentro do maior cômodo (de preferência coberto), olhando pelo lado comprido.
+ */
+export function walkStart(rooms, spawn = null) {
+  const dentro = (r) => spawn && spawn.x > r.x + 0.1 && spawn.x < r.x + r.w - 0.1 && spawn.z > r.z + 0.1 && spawn.z < r.z + r.d - 0.1;
+  if (rooms.some(dentro)) return { eye: { x: spawn.x, z: spawn.z }, look: { x: spawn.x, z: r3(spawn.z - 1.3) } };
+  const cobertos = rooms.filter((r) => !r.externo && !r.escada);
+  const maior = (cobertos.length ? cobertos : rooms).reduce((a, r) => (!a || r.w * r.d > a.w * a.d ? r : a), null);
+  if (!maior) return null;
+  const cx = r3(maior.x + maior.w / 2);
+  const cz = r3(maior.z + maior.d / 2);
+  const passo = Math.min(1.3, Math.max(0.3, Math.max(maior.w, maior.d) - 0.6)) / 2;
+  return maior.w > maior.d
+    ? { eye: { x: r3(cx + passo), z: cz }, look: { x: r3(cx - passo), z: cz } }
+    : { eye: { x: cx, z: r3(cz + passo) }, look: { x: cx, z: r3(cz - passo) } };
 }
 
 const ALTERA_CAMPOS = ['name', 'x', 'z', 'w', 'd', 'wall', 'floor', 'andar', 'externo', 'escada'];

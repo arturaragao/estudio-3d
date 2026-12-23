@@ -639,3 +639,52 @@ input[type="range"] {
 /* Sombra por estação: o rótulo não quebra; o texto longo da direita é que quebra. */
 #pais-sombras .cell-t { flex: none; }
 #pais-sombras .cell-v { flex: 1; white-space: normal; text-align: right; }
+
+/* Acabamento por face e planta 2D */
+.surface-chips { flex-wrap: wrap; padding: 0 var(--s3); }
+.planta2d-acoes { margin-bottom: var(--s3); }
+.planta2d-view { overflow: auto; background: #fff; border-radius: var(--r-sm); }
+.planta2d-view svg { display: block; width: 100%; height: auto; }
+@media (min-width: 700px) {
+  #sheet-planta2d { width: min(900px, 94vw); }
+}
+#sel-swap { max-width: 60%; }
+.cell[hidden] { display: none; }
+
+/* O kit esconde as abas no modo Mesa (só Ctrl+K). Aqui elas voltam: no computador, coluna discreta na
+   borda esquerda, longe do painel; janela estreitada abaixo de 900 px fica com a barra de baixo. */
+[data-mode=mesa] .tabbar.flutua { display: grid; }
+@media (min-width: 900px) {
+  [data-mode=mesa] .tabbar.flutua {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    left: var(--s3);
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 76px;
+    padding: var(--s2) 4px;
+    gap: 2px;
+    border-radius: var(--r-lg);
+  }
+  [data-mode=mesa] .tabbar.flutua .tab { min-height: 48px; padding: 6px 2px; border-radius: var(--r-md); }
+}
+
+/* Aviso escondido: o kit só o empurra para baixo (no computador, nem isso) e ele ficava na frente. */
+.toast:not(.on) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform var(--d-out) var(--ease-out), opacity var(--d-out) var(--ease-out), visibility 0s linear var(--d-out);
+}
+
+/* Folha fechada: em tela larga o kit só zera a opacidade e ela continuava recebendo os cliques do meio da tela.
+   A visibilidade só muda depois do tempo da animação de fechar. */
+.sheet:not(.on) {
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform var(--d-out) var(--ease-drawer), visibility 0s linear var(--d-out);
+}
+@media (min-width: 700px) {
+  .sheet:not(.on) { transition: transform var(--d-out) var(--ease-out), opacity var(--d-out) var(--ease-out), visibility 0s linear var(--d-out); }
+}

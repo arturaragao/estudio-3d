@@ -118,3 +118,15 @@ Scan da conta também nas plantas prontas.
 - Projeto de tipo `planta`, com id igual ao da planta pronta (ex.: `apto-2q`), `scan.json` e o `.spz`: abre sozinho com a planta no modo Casa; sem internet, da cópia do aparelho.
 - Esse projeto nunca é aberto como sítio nem recebe subidas; tocar nele em "Projetos na nuvem" abre a planta.
 - O ajuste de encaixe feito na tela é guardado por planta, neste aparelho.
+
+## v0.14.0 (22/12/2026)
+Edição de móveis, acabamento por face e planta 2D.
+- Clique na cena: `_pick` (studio-engine) escolhe o primeiro móvel, parede ou piso visível. Móvel abre Mobiliar (com "Trocar por", que mantém id, giro e encosto); parede ou piso abre "Acabamento".
+- `src/snap.js`: encaixe na face interna da parede (15 cm), depois no vizinho (8 cm), senão grade de 5 cm. No toque só arrasta o móvel já selecionado.
+- `src/surfaces.js`: `room.faces.{n,s,w,e}` e `room.floorSkin` = `{ m, c }`; texturas geradas por código com UV em metros. Sem esses campos a planta é desenhada como antes; cor ou piso do cômodo inteiro apaga a escolha por face.
+- `src/planta2d.js`: SVG a 100 unidades por metro (paredes, portas com arco, janelas, símbolos, cotas, áreas); o PNG sai do próprio SVG.
+- Desfazer e refazer ignoram `savedAt` ao comparar; ids repetidos de móveis (vindos do catálogo antigo) ganham sufixo.
+- Passeio: sem ponto de partida dentro de um cômodo, começa no maior cômodo coberto (`walkStart`).
+- O Kit UI escondia as abas no modo Mesa e deixava o aviso escondido na frente da tela; corrigido no `styles.css`.
+- Sala Exemplo e scan não têm acabamento por face nem planta 2D.
+- Folha fechada não recebe cliques (`.sheet:not(.on)` no styles.css); a folha "Abrir cômodo local" tinha `hidden` e nunca aparecia.
