@@ -71,6 +71,13 @@ export function stairSteps(room, rise, riser = 0.18, tread = 0.28) {
   return steps;
 }
 
+/** Degraus da escada do cômodo: os explícitos (room.degraus) ou os retos. Num grupo com degraus explícitos, só eles. */
+export function degrausDe(plan, room, rise = plan.height + (plan.laje ?? 0.12)) {
+  if (room.degraus) return room.degraus.map((d) => ({ ...d, y: 0 }));
+  if (room.grupo && (plan.rooms || []).some((o) => o.degraus && o.grupo === room.grupo && andarDe(o) === andarDe(room))) return [];
+  return stairSteps(room, rise);
+}
+
 export function roomArea(room) {
   return r3(Math.max(0, room.w) * Math.max(0, room.d));
 }
@@ -93,7 +100,8 @@ export function planBounds(plan) {
     maxZ = Math.max(maxZ, r.z + r.d);
   }
   const top = rooms.some((r) => andarDe(r) === 1) ? floorY(plan, 1) : 0;
-  return { minX, maxX, minY: 0, maxY: top + (plan.height || 2.6), minZ, maxZ };
+  const cumes = (plan.telhados || []).map((t) => t.base + (t.tipo === 'uma-agua' ? 0 : (t.inclinacao * (t.eixo === 'z' ? t.w : t.d)) / 2));
+  return { minX, maxX, minY: 0, maxY: Math.max(top + (plan.height || 2.6), ...cumes), minZ, maxZ };
 }
 
 /**
@@ -132,19 +140,46 @@ export function wallSpans(len, gaps) {
 }
 
 /**
+ * Trechos de um lado sem parede: vizinho do mesmo `grupo` e andar e, com fachada, a mureta de um cômodo
+ * externo encostada na casa. Coordenada local da aresta, com o cômodo vizinho.
+ */
+export function vaosSemParede(plan, room, side) {
+  const e = roomEdges(room)[side];
+  const oposto = { n: 's', s: 'n', w: 'e', e: 'w' }[side];
+  const out = [];
+  for (const o of plan.rooms || []) {
+    if (o === room || o.id === room.id || andarDe(o) !== andarDe(room)) continue;
+    const grupo = room.grupo && o.grupo === room.grupo;
+    if (!grupo && !(plan.fachada && room.externo && !o.externo)) continue;
+    const v = roomEdges(o)[oposto];
+    if (Math.abs(v.line - e.line) > 0.05) continue;
+    const start = Math.max(0, v.from - e.from);
+    const end = Math.min(e.to - e.from, v.to - e.from);
+    if (end - start > 0.02) out.push({ start: r3(start), end: r3(end), vizinho: o });
+  }
+  return out;
+}
+
+/**
  * Peças de parede de um lado: trechos cheios + peitoril/verga das aberturas.
  * Cada peça: {start, end, y0, y1} em coordenada local da aresta.
  */
 export function wallPieces(plan, room, side) {
+  if (room.externo && room.mureta === false) return [];
   const H = plan.height;
   const len = roomEdges(room)[side].to - roomEdges(room)[side].from;
-  const gaps = openingsOnSide(plan, room, side);
-  const pieces = wallSpans(len, gaps).map((s) => ({ ...s, y0: 0, y1: H }));
+  // Janela toda acima de H (empena de teto alto) não abre a parede de baixo: o furo é só no trecho alto da casca.
+  const gaps = openingsOnSide(plan, room, side)
+    .filter(({ opening: o }) => !(room.teto === 'telhado' && o.kind === 'janela' && num(o.sill, 1.0) >= H - 0.01));
+  const abertos = vaosSemParede(plan, room, side);
+  const pieces = wallSpans(len, [...gaps, ...abertos]).map((s) => ({ ...s, y0: 0, y1: H }));
   for (const g of gaps) {
     const op = g.opening;
+    if (abertos.some((v) => (g.start + g.end) / 2 > v.start && (g.start + g.end) / 2 < v.end)) continue;
     const sill = op.kind === 'janela' ? num(op.sill, 1.0) : 0;
     const top = Math.min(H, sill + num(op.height, op.kind === 'janela' ? 1.2 : 2.1));
-    if (sill > 0.01) pieces.push({ start: g.start, end: g.end, y0: 0, y1: r3(sill) });
+    // Com teto de telhado a janela pode ficar acima do pé-direito: o peitoril para em H.
+    if (sill > 0.01) pieces.push({ start: g.start, end: g.end, y0: 0, y1: r3(room.teto === 'telhado' ? Math.min(sill, H) : sill) });
     if (top < H - 0.01) pieces.push({ start: g.start, end: g.end, y0: r3(top), y1: H });
   }
   return pieces;
@@ -199,6 +234,44 @@ export function suggestNewRoom(plan, w = 3, d = 3) {
 
 const andarSe = (o) => (andarDe(o) ? { andar: 1 } : {});
 
+const entre = (v, min, max, padrao) => r3(Math.min(max, Math.max(min, num(v, padrao))));
+const hex = (v) => /^#[0-9a-f]{6}$/i.test(v || '');
+const cleanDegrau = (d) => ({ x: r3(num(d?.x)), z: r3(num(d?.z)), w: entre(d?.w, 0.05, 10, 0.27), d: entre(d?.d, 0.05, 10, 1), h: entre(d?.h, 0.02, 8, 0.18) });
+
+/** Telhados, claraboias, fachada e esquadria: só entram na planta quando vierem nela. */
+function cleanCasca(raw) {
+  const out = {};
+  const telhados = (Array.isArray(raw.telhados) ? raw.telhados : []).slice(0, 12).filter((t) => t && typeof t === 'object').map((t, i) => ({
+    id: String(t.id || `t${i + 1}`).slice(0, 40),
+    nome: String(t.nome || `Telhado ${i + 1}`).slice(0, 40),
+    x: r3(num(t.x)),
+    z: r3(num(t.z)),
+    w: entre(t.w, 0.5, 40, 4),
+    d: entre(t.d, 0.5, 40, 4),
+    eixo: t.eixo === 'z' ? 'z' : 'x',
+    base: entre(t.base, 0, 20, 2.8),
+    inclinacao: entre(t.inclinacao, 0, 3, 0.4),
+    beiral: Object.fromEntries(SIDE_KEYS.map((k) => [k, entre(t.beiral?.[k], 0, 2, 0)])),
+    material: t.material === 'metal' ? 'metal' : 'shingle',
+    tipo: t.tipo === 'uma-agua' ? 'uma-agua' : 'duas-aguas',
+    ...(t.tipo === 'uma-agua' ? { cai: SIDE_KEYS.includes(t.cai) ? t.cai : 's' } : {}),
+    frontao: Object.fromEntries(['inicio', 'fim'].map((k) => [k, ['madeira', 'aberto'].includes(t.frontao?.[k]) ? t.frontao[k] : null])),
+  }));
+  if (telhados.length) out.telhados = telhados;
+  const claraboias = (Array.isArray(raw.claraboias) ? raw.claraboias : []).slice(0, 24)
+    .filter((c) => c && SIDE_KEYS.includes(c.lado) && telhados.some((t) => t.id === String(c.telhado)))
+    .map((c) => ({ telhado: String(c.telhado), lado: c.lado, pos: r3(num(c.pos)), altura: entre(c.altura, 0, 10, 1), largura: entre(c.largura, 0.2, 3, 0.8), comprimento: entre(c.comprimento, 0.2, 4, 1.2) }));
+  if (claraboias.length) out.claraboias = claraboias;
+  const pele = (p) => (p && hex(p.c) && /^[a-z-]{1,20}$/.test(p.m || '') ? { m: p.m, c: p.c.toLowerCase() } : null);
+  const base = pele(raw.fachada?.base);
+  const parede = pele(raw.fachada?.parede);
+  if (base || parede) {
+    out.fachada = { ...(base ? { base: { ...base, altura: entre(raw.fachada.base.altura, 0, 3, 1) } } : {}), ...(parede ? { parede } : {}) };
+  }
+  if (hex(raw.esquadria)) out.esquadria = raw.esquadria.toLowerCase();
+  return out;
+}
+
 /** Limpa um cômodo; ids guarda os já usados (não repete). */
 export function cleanRoom(r, i, ids = new Set()) {
   let id = String(r.id || `c${i + 1}`).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || `c${i + 1}`;
@@ -217,6 +290,11 @@ export function cleanRoom(r, i, ids = new Set()) {
     ...andarSe(r),
     ...(r.escada ? { escada: true } : {}),
     ...surfaceFields(r),
+    ...(r.teto === 'telhado' ? { teto: 'telhado' } : {}),
+    ...(r.grupo ? { grupo: String(r.grupo).slice(0, 40) } : {}),
+    ...(Array.isArray(r.degraus) && r.degraus.length ? { degraus: r.degraus.slice(0, 40).map(cleanDegrau) } : {}),
+    ...(r.mureta === false ? { mureta: false } : {}),
+    ...(r.guarda === 'metal' ? { guarda: 'metal' } : {}),
   };
 }
 
@@ -328,7 +406,9 @@ export function sanitizePlan(raw) {
       y: r3(Math.max(0, num(f.y, 0))),
       color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#c9c2b8',
       ...andarSe(f),
+      ...(f.kind === 'pilar-madeira' && f.soco === false ? { soco: false } : {}),
     })),
+    ...cleanCasca(raw),
   };
   if (num(raw.rev) > 0) clean.rev = num(raw.rev); // revisão do preset já aplicada
   if (['moveis', 'planta'].includes(raw.salaPendente)) clean.salaPendente = raw.salaPendente; // sala nova oferecida, ainda não aceita
@@ -438,6 +518,7 @@ export function setRoomRect(plan, roomId, rect) {
       }
     }
   }
+  if (moved && room.degraus) room.degraus = room.degraus.map((d) => ({ ...d, x: r3(d.x + nr.x - old.x), z: r3(d.z + nr.z - old.z) }));
   Object.assign(room, nr);
   return next;
 }

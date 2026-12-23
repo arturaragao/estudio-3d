@@ -3,7 +3,7 @@
  * janelas, símbolos dos móveis, medidas úteis e área por cômodo, cotas externas e área total.
  * 100 unidades do SVG = 1 metro.
  */
-import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, stairSteps, wallSpans } from './floorplan.js?v=0.18.1';
+import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, degrausDe, vaosSemParede, wallSpans } from './floorplan.js?v=0.18.1';
 
 const S = 100;
 const M = 110; // margem para as cotas
@@ -134,7 +134,7 @@ function andarSvg(plan, rooms, andar, furniture, b, top) {
   for (const room of rooms) {
     pisos += rect(X(room.x), Y(room.z), room.w * S, room.d * S, ` fill="${room.externo ? '#f3f3ef' : '#ffffff'}"`);
     if (room.escada) {
-      for (const st of stairSteps(room, plan.height + (plan.laje ?? 0.12))) {
+      for (const st of degrausDe(plan, room)) {
         pisos += rect(X(st.x), Y(st.z), st.w * S, st.d * S, ' fill="none" stroke="#8a9199" stroke-width="1"');
       }
     }
@@ -142,7 +142,8 @@ function andarSvg(plan, rooms, andar, furniture, b, top) {
     for (const side of SIDE_KEYS) {
       const e = edges[side];
       const gaps = openingsOnSide(plan, room, side);
-      for (const span of wallSpans(e.to - e.from, gaps)) {
+      const paredes2d = room.externo && room.mureta === false ? [] : wallSpans(e.to - e.from, [...gaps, ...vaosSemParede(plan, room, side)]);
+      for (const span of paredes2d) {
         const seg = line(...P(naParede(e, e.from + span.start)), ...P(naParede(e, e.from + span.end)));
         if (room.externo) muretas += seg;
         else paredes += seg;

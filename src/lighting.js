@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fundir } from './malhas.js?v=0.18.1';
 import { splitFloors } from './floorplan.js?v=0.18.1';
+import { forroEm, todasAguas } from './telhado.js?v=0.18.1';
 
 /**
  * Luminárias do apê (trilho com spots, pendente de vidro âmbar, plafons) e modos de luz (dia, fim de tarde, noite).
@@ -17,14 +18,13 @@ export const LIGHT_MODES = {
 
 const LUZ = 0xffeedd; // ~3000 K já com o olho adaptado: branco quente, sem lavar o piso de laranja
 
-function buildFloorLights(plan) {
+function buildFloorLights(plan, piso = 0) {
   const group = new THREE.Group();
   group.name = 'Luminarias';
   const corpos = new THREE.Group(); // some na vista de cima; as luzes ficam
   const plafons = new THREE.Group();
   plafons.userData.plafons = true;
   group.add(corpos, plafons);
-  const H = plan.height;
   const lights = [];
   const lampadas = [];
   const preto = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.45, metalness: 0.4 });
@@ -55,7 +55,17 @@ function buildFloorLights(plan) {
     return r ? Math.max(1, (r.w - plan.wallT) * (r.d - plan.wallT)) : 6;
   };
 
-  for (const s of specs) {
+  // Em cômodo de teto alto a luminária sai do forro inclinado, e o plafon automático vira pendente.
+  const aguas = todasAguas(plan);
+  const alturaDe = (s) => {
+    const alto = aguas.length && plan.rooms.some((r) => r.teto === 'telhado' && s.x >= r.x && s.x <= r.x + r.w && s.z >= r.z && s.z <= r.z + r.d);
+    const forro = alto ? forroEm(aguas, s.x, s.z) : null;
+    return forro === null ? plan.height : forro - piso;
+  };
+
+  for (let s of specs) {
+    const H = alturaDe(s);
+    if (!plan.lights?.length && H > plan.height + 0.4) s = { ...s, kind: 'pendente', drop: H - 2.45 };
     if (s.kind === 'trilho') {
       const len = s.len || 2;
       const dx = s.axis !== 'z' ? 1 : 0;
@@ -118,11 +128,11 @@ function buildFloorLights(plan) {
 /** Luminárias de todos os andares (o superior sobe para pé-direito + laje). */
 export function buildPlanLights(plan) {
   const floors = splitFloors(plan);
-  if (floors.length <= 1) return buildFloorLights(plan);
+  if (floors.length <= 1) return buildFloorLights(plan, floors[0]?.y || 0);
   const group = new THREE.Group();
   group.name = 'Luminarias';
   const parts = floors.map((f) => {
-    const part = buildFloorLights(f.plan);
+    const part = buildFloorLights(f.plan, f.y);
     part.group.position.y = f.y;
     group.add(part.group);
     return part;
@@ -146,6 +156,9 @@ export function buildCeilings(plan) {
   mat.userData.parede = true;
   for (const f of splitFloors(plan)) for (const r of f.plan.rooms) {
     if (r.status === 'remover') continue;
+    // Teto de telhado usa o forro inclinado da casca; a escada com degraus explícitos fica aberta para cima.
+    // Varanda de casa com telhado mostra o próprio telhado por baixo (um teto reto ali atravessaria o forro).
+    if (((r.teto === 'telhado' || r.externo) && plan.telhados) || r.degraus) continue;
     const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.04, r.d), mat);
     m.position.set(r.x + r.w / 2, f.y + plan.height + 0.02, r.z + r.d / 2);
     m.castShadow = true;

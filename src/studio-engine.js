@@ -195,6 +195,8 @@ export class StudioEngine {
     this.suppressStateChange = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.keysPressed = new Set();
+    this.mostrarTelhado = true; // botão "Telhado" (vale na Órbita)
+    this.telhadoVisivel = false;
     this.luz = new LuzSuave(this.renderer, { nivel: LEVE ? 1 : 2 });
     this.refino = new Refino(this, { leve: LEVE });
     this.tracejados = new THREE.Group();
@@ -1073,6 +1075,7 @@ export class StudioEngine {
     this._mostrarLuminarias();
     ajustarContorno({ noite: this.lightMode === 'noite', vista: mode });
     this.obra(mode === 'walk');
+    this._telhado();
     if (this.envMode !== 'site') this._applyLightLevels();
     if (mode === 'walk') this._paredes(() => 'alta');
     this._pecasDeParede();
@@ -1277,12 +1280,29 @@ export class StudioEngine {
     this._rebuildSurfaceSelection();
     this._mostrarLuminarias();
     this.ceilings.visible = this.cameraMode === 'walk';
+    this._telhado();
     this.setLightingMode(this.lightMode);
     if (this._sunArgs) this.updateSun(...this._sunArgs);
     this._pecasDeParede();
     this.invalidar();
     if (opts.clearAll) this._notifyStateChange();
     return built.meta;
+  }
+
+  /** Telhado: sempre no Passeio, nunca na vista de cima; na Órbita conforme o botão e com a casa inteira à vista. */
+  _telhado() {
+    const grupos = this.demoController?.telhados;
+    const inteira = !['terreo', 'superior'].includes(this.planView?.andar);
+    const ver = Boolean(grupos) && (this.cameraMode === 'walk' || (this.cameraMode === 'orbit' && this.mostrarTelhado && inteira));
+    for (const g of grupos || []) g.visible = ver;
+    this.telhadoVisivel = ver;
+    this.invalidar();
+  }
+
+  setTelhado(on) {
+    this.mostrarTelhado = Boolean(on);
+    this._telhado();
+    this._updateAutoCutaway();
   }
 
   /** Troca o andar/cenário mostrado ({ andar, cenario, diferenca }) sem mexer na planta. */
@@ -2290,7 +2310,8 @@ export class StudioEngine {
       this._paredes((wg) => (wg.corte ? 'corte' : 'alta'));
       return;
     }
-    if (!this.autoCutaway || this.cameraMode === 'walk') {
+    // Com o telhado à vista o corte de paredes não abre a casa.
+    if (!this.autoCutaway || this.cameraMode === 'walk' || this.telhadoVisivel) {
       this._paredes(() => 'alta');
       return;
     }

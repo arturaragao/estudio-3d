@@ -89,6 +89,21 @@ export function arquivosDoSitio(arquivos, meta = null) {
   };
 }
 
+/** Versões da planta do sítio no mesmo projeto: versao-<id>.json. */
+export const ehVersao = (nome) => /^versao-[a-z0-9-]{1,40}\.json$/i.test(nome);
+
+/** Nome curto da versão para o botão: `curto` ou o começo do nome da planta; senão o id do arquivo. */
+export function nomeVersao(texto, arquivo) {
+  const id = arquivo.replace(/^versao-|\.json$/gi, '');
+  try {
+    const d = JSON.parse(texto);
+    const nome = String(d.curto || d.name || '').split(/\s*[·—:(|]\s*|\s+-\s+/)[0].trim();
+    return nome && nome.length <= 24 ? nome : id;
+  } catch {
+    return id;
+  }
+}
+
 /** Lê o scan.json ({ versao: 1, nome, arquivo, encaixe }); devolve null se não servir. */
 export function validarScan(texto) {
   let d;
