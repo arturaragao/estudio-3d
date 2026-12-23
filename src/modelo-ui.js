@@ -1,5 +1,5 @@
-import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.17.0';
-import { toLocal } from './site-pack.js?v=0.17.0';
+import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.18.0';
+import { toLocal } from './site-pack.js?v=0.18.0';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };

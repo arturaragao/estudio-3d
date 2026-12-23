@@ -3,8 +3,8 @@
 // tudo o que conhece, e juntar é a união das anotações: nenhum aparelho apaga o que outro escreveu, e o que uma gravação
 // simultânea derrubar do índice volta na busca seguinte. As fotos são arquivos à parte (ft-<código>.jpg).
 // No aparelho, tudo fica em chaves da conta que gravou: outra conta, ou ninguém, não abre.
-import { esperaReenvio } from './nuvem.js?v=0.17.0';
-import { FORMATO, LIMITES, TIPO_JARDIM, contem, diaDe, juntar, lerArquivoJardim, lugarParaFoto, montarEstado, novaAnotacao } from './jardim-dados.js?v=0.17.0';
+import { esperaReenvio } from './nuvem.js?v=0.18.0';
+import { FORMATO, LIMITES, TIPO_JARDIM, contem, diaDe, juntar, lerArquivoJardim, lugarParaFoto, montarEstado, novaAnotacao } from './jardim-dados.js?v=0.18.0';
 
 const REENVIO_MS = 90000; // o índice do servidor pode demorar a mostrar o que acabou de subir
 export const TEXTOS_JARDIM = {
@@ -137,9 +137,10 @@ export function criarJardimSync({
         if (parar()) return;
         baixados.set(nome, { sha, ops: mandar });
         enviado = { ops: mandar, em: agora() };
+        pendente = true; // só a listagem da conta confirma
       }
     }
-    doc = await banco.mudar('docs', daqui.chave, (d) => ({ ...(d || doc), pendente: !contem(mandar, (d || doc).ops) }));
+    doc = await banco.mudar('docs', daqui.chave, (d) => ({ ...(d || doc), pendente: !contem(naConta, (d || doc).ops) }));
     if (parar()) return;
 
     // Fotos: as que só existem aqui sobem; as removidas saem da conta e do aparelho.
@@ -153,7 +154,7 @@ export function criarJardimSync({
       if (mortas.has(foto)) { await banco.apagar('fotos', k); continue; }
       if (!vivas.has(foto)) continue;
       if (remotas.has(foto)) {
-        await banco.mudar('fotos', k, (f) => (f ? { ...f, naConta: true } : null));
+        await banco.mudar('fotos', k, (f) => (f && !f.naConta ? { ...f, naConta: true } : null));
         continue;
       }
       if (agora() - (subidas.get(foto) ?? -Infinity) < REENVIO_MS) { pendente = true; continue; }
@@ -166,7 +167,7 @@ export function criarJardimSync({
       subidas.set(foto, agora());
       doc = await banco.mudar('docs', daqui.chave, (d) => ({ ...(d || doc), dia: hoje, noDia: ((d || doc).dia === hoje ? (d || doc).noDia : 0) + 1 }));
       if (parar()) return;
-      await banco.mudar('fotos', k, (x) => (x ? { ...x, naConta: true } : null));
+      pendente = true; // a cópia daqui só fica dispensável quando a conta listar a foto
     }
     for (const foto of mortas) if (remotas.has(foto)) {
       if (parar()) return;
@@ -176,7 +177,7 @@ export function criarJardimSync({
     if (parar()) return;
     falhas = 0;
     if (ops !== mandar) { agendar(); return dizer('enviando'); }
-    if (pendente) { agendar(REENVIO_MS / 3); return dizer('salvo'); }
+    if (pendente) agendar(REENVIO_MS / 3);
     dizer(amanha ? 'amanha' : 'salvo');
   }
 

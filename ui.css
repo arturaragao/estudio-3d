@@ -387,6 +387,7 @@ body:has(.sheet.on) .ficha-item { visibility: hidden; }
 .jardim-futuro .btn { min-height: 44px; background: #a3cf80; color: #1b1d21; }
 @media (max-width: 820px) {
   .ficha-item { width: auto; bottom: calc(78px + env(safe-area-inset-bottom)); max-height: 56dvh; }
-  .jardim-futuro { top: calc(env(safe-area-inset-top, 0px) + 184px); }
+  .jardim-futuro { top: calc(env(safe-area-inset-top, 0px) + 216px); }
+  #sync-aviso { top: calc(env(safe-area-inset-top, 0px) + 162px) !important; left: 8px !important; color: #1b1d21; } /* abaixo da versão: atrás dos botões 2D/3D ninguém lia */
 }
 @media (pointer: coarse) and (max-width: 820px) { .andar-botoes:not([hidden]) ~ .ficha-item { max-height: calc(100dvh - 420px); } }

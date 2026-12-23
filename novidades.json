@@ -1,6 +1,28 @@
 {
   "versoes": [
     {
+      "v": "0.18.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Ficha de cada planta",
+          "como": "No sítio, com a conta aberta, dê dois cliques (ou toques) numa planta: confirme a espécie, anote o plantio e veja os cuidados."
+        },
+        {
+          "t": "Fotos por ano",
+          "como": "Na ficha, tire ou escolha fotos e toque em Comparar para ver dois anos lado a lado. O local e os dados do celular são retirados antes de guardar."
+        },
+        {
+          "t": "Calendário do jardim",
+          "como": "Aba Jardim: o que fazer no mês, o que floresce e a época de plantar. Marque como feito ou adie."
+        },
+        {
+          "t": "Crescimento",
+          "como": "Aba Jardim: veja as plantas daqui a 2, 5 e 10 anos ou adultas. É estimativa e vale para as espécies que você confirmou."
+        }
+      ]
+    },
+    {
       "v": "0.17.0",
       "data": "23/12/2026",
       "itens": [

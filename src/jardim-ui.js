@@ -1,11 +1,11 @@
 // jardim-ui.js — telas do caderno do jardim: ficha da planta (espécie, plantio, notas, cuidados, fotos, histórico),
 // aba Jardim (crescimento, o que fazer agora, gramas, plantas), calendário do mês e comparação de fotos.
-import { ESPECIES, GRAMAS } from './jardim-catalogo.js?v=0.17.0';
+import { ESPECIES, GRAMAS } from './jardim-catalogo.js?v=0.18.0';
 import {
   ALVOS, LIMITES, MESES, TAREFAS, agrupar, bomParaPlantar, buscarEspecies, crescer, dataDaFoto, diaDe, especie, especieDaPlanta, esperado, fase, idade,
   idsVigentes, lerData, limparJpeg, mostrarData, nomesDasFontes, novaAnotacao, outraVersao, porteAdulto, registros, seguranca, somarDias, tarefasDoMes, valor,
-} from './jardim-dados.js?v=0.17.0';
-import { TEXTOS_JARDIM, criarBanco, criarJardimSync } from './jardim-sync.js?v=0.17.0';
+} from './jardim-dados.js?v=0.18.0';
+import { TEXTOS_JARDIM, criarBanco, criarJardimSync } from './jardim-sync.js?v=0.18.0';
 
 const $ = (id) => document.getElementById(id);
 const num = (v, d = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -186,7 +186,7 @@ export function criarJardimUI({ engine, nuvem, avisar = () => {}, registrarErro 
   function pintarAba() {
     const aberto = jardim.aberto;
     $('jardim-conteudo').hidden = !aberto;
-    if (!aberto) { for (const id of ['jardim-agora', 'jardim-gramas', 'jardim-plantas']) $(id).replaceChildren(); $('jardim-busca').value = filtro = ''; return; }
+    if (!aberto) { for (const id of ['jardim-agora', 'jardim-gramas', 'jardim-plantas']) $(id).replaceChildren(); $('jardim-busca').value = filtro = ''; $('jardim-futuro').hidden = true; return; }
     pintarCrescimento();
     const agora = new Date();
     const g = doMes(agora.getFullYear(), agora.getMonth() + 1);
@@ -296,7 +296,7 @@ export function criarJardimUI({ engine, nuvem, avisar = () => {}, registrarErro 
         quando !== '0' ? [h('dt', {}, quando === 'adulta' ? 'Adulta' : `Em ${quando} anos`), h('dd', {}, r ? `cerca de ${num(r.altura)} m (estimado)` : 'Sem dado para estimar')] : null,
         esp.dist ? [h('dt', {}, 'Distância da casa'), h('dd', {}, `${num(esp.dist.v)} m ou mais`, estimada ? h('small', {}, ' estimada pela copa adulta') : null, estimada || !esp.dist.f.some((x) => x !== 'comp') ? [' ', selo(false)] : null)] : linha('Distância da casa', null),
         esp.raiz ? linha('Raiz', esp.raiz, (x) => x.v) : null,
-        animal('Pôneis', 'poneis'), animal('Cães', 'caes'),
+        animal('Cavalos', 'cavalos'), animal('Cães', 'caes'),
         linha('Sol', esp.sol, (x) => x.v), linha('Água', esp.agua, (x) => x.v)),
       soltos.length ? h('details', { className: 'jd-fontes' }, h('summary', {}, 'Adubo e poda sem mês na fonte'), soltos.map((x) => h('p', {}, h('b', {}, `${TAREFAS[x.t]}: `), x.x, x.r ? h('small', {}, ` Vale para: ${x.r}.`) : null, x.ok ? null : [' ', selo(false)]))) : null,
       fontes([...usadas, ...(esp.dist?.f || []), ...soltos.flatMap((x) => x.f || [])]));

@@ -2,6 +2,12 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.18.0 (23/12/2026): caderno do jardim
+- `src/jardim-*.js`: registros só acrescentados; cada aparelho grava o próprio `jd-<aparelho>.json` e juntar é união. Edição simultânea mostra as duas.
+- Foto e anotação só contam como guardadas quando a listagem da conta as mostra; antes disso nunca saem do aparelho.
+- O Worker tem índice próprio para projetos `jardim-*` (`indice-jardim`), para foto nunca derrubar entrada do sítio ou do apê.
+- Dado sem fonte sai "a confirmar"; catálogo é de espécies em geral, nada do sítio fica no repositório.
+
 ## v0.16.1 (23/12/2026): apartamento salvo na conta
 - `src/sincronia.js`: projeto, ajustes (encaixe do scan, custo do m²) e cópias vão para o projeto `estudio-estado` no mesmo servidor, sem mudar o Worker.
 - O Worker não tem gravação condicional: cada aparelho grava só o próprio `ap-<aparelho>.json`, com vetor de versão; cópias são `copia-<quando>-<hash>.json` (a conta guarda as 10 mais novas; o aparelho baixa 3 sozinho e o resto a pedido). Ninguém sobrescreve ninguém; mudança nos dois lados pergunta e guarda a outra em cópia.

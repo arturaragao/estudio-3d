@@ -75,12 +75,12 @@ test('catálogo: toda fonte existe, todo dado com selo tem fonte de verdade, sem
   assert.ok(ESPECIES.length > 60 && GRAMAS.length > 8);
   assert.equal(new Set([...ESPECIES, ...GRAMAS].map((e) => e.id)).size, ESPECIES.length + GRAMAS.length);
   for (const e of [...ESPECIES, ...GRAMAS]) {
-    for (const x of [e.alt, e.copa, e.dist, e.raiz, e.sol, e.agua, e.poneis, e.caes, ...(e.t || []), ...(e.soltos || [])].filter(Boolean)) {
+    for (const x of [e.alt, e.copa, e.dist, e.raiz, e.sol, e.agua, e.cavalos, e.caes, ...(e.t || []), ...(e.soltos || [])].filter(Boolean)) {
       for (const f of x.f || []) assert.ok(FONTES[f], `${e.id}: ${f}`);
       if (x.ok) assert.ok(x.f.some((f) => f !== 'comp' && /^https?:/.test(FONTES[f][1])), `${e.id}: selo sem fonte`);
     }
     for (const t of e.t || []) assert.ok(t.m.length && t.m.every((m) => m >= 1 && m <= 12), e.id);
-    for (const k of ['poneis', 'caes']) {
+    for (const k of ['cavalos', 'caes']) {
       const s = seguranca(e, k);
       if (e[k]?.n) assert.ok(s.fontes.length, `${e.id}: toxicidade sem fonte`);
       else {
@@ -89,7 +89,7 @@ test('catálogo: toda fonte existe, todo dado com selo tem fonte de verdade, sem
       }
     }
   }
-  assert.ok(ESPECIES.some((e) => seguranca(e, 'poneis').nivel === 'toxica'));
+  assert.ok(ESPECIES.some((e) => seguranca(e, 'cavalos').nivel === 'toxica'));
 });
 
 test('época de plantar não oferece espécie proibida em SC', () => {
@@ -314,6 +314,8 @@ test('página fechada antes de enviar: ao reabrir, envia', async () => {
   await abrir(b);
   assert.equal(b.le(), 'guardada');
   assert.equal(naConta(srv, 'ft-'), 1);
+  assert.equal(await b.j.pendentes(), 2, 'enviado, mas a conta ainda não confirmou');
+  await b.j.sincronizar();
   assert.equal(await b.j.pendentes(), 0);
 });
 
@@ -396,10 +398,33 @@ test('foto que falhou no envio fica guardada e tenta de novo', async () => {
   await a.j.porFoto('p', foto(), { d: '2026-01-01', w: 1, h: 1 });
   await a.j.sincronizar();
   assert.equal(a.j.situacao, 'erro');
-  assert.equal(await a.j.pendentes(), 1);
+  assert.ok(await a.j.pendentes() >= 1);
   srv.falhar = null;
   await a.j.sincronizar();
+  await a.j.sincronizar();
   assert.equal(await a.j.pendentes(), 0);
+});
+
+test('foto que a conta não confirmou nunca sai do aparelho, e sobe de novo', async () => {
+  const srv = servidor();
+  const a = aparelho(srv);
+  await abrir(a);
+  await a.j.porFoto('p', foto(), { d: '2026-01-01', w: 1, h: 1 });
+  await a.j.sincronizar();
+  srv.projetos.get(P).clear(); // o índice perdeu tudo logo depois do envio
+  assert.ok(await a.j.pendentes() >= 2);
+  assert.equal(await a.j.liberar(), 0);
+  relogio += 100000;
+  await a.j.sincronizar();
+  assert.equal(naConta(srv, 'ft-'), 1);
+  await a.j.sincronizar();
+  assert.equal(await a.j.pendentes(), 0);
+  let gravou = 0;
+  const { mudar } = a.banco;
+  a.banco.mudar = (l, k, fn) => mudar(l, k, (x) => { const v = fn(x); if (l === 'fotos' && v !== null) gravou++; return v; });
+  await a.j.sincronizar();
+  assert.equal(gravou, 0, 'foto já confirmada não é regravada');
+  assert.equal(await a.j.liberar(), 1);
 });
 
 test('Estúdio mais novo na conta: não grava por cima', async () => {

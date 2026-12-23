@@ -234,3 +234,17 @@ test('CORS permitido e negado, inclusive em erro', async () => {
     assert.equal(r.headers.get('Vary'), 'Origin');
   }
 });
+
+test('jardim tem índice próprio: gravar foto não toca no índice do sítio e do apê', async () => {
+  const { chamar, kv } = montar();
+  assert.equal((await chamar('PUT', '/projetos/sitio/arquivos/a.json', { body: '1' })).status, 200);
+  const antes = await kv.get('indice');
+  assert.equal((await chamar('PUT', '/projetos/jardim-sitio/arquivos/ft-1.jpg', { body: '2' })).status, 200);
+  assert.equal(await kv.get('indice'), antes);
+  const lista = await (await chamar('GET', '/projetos')).json();
+  assert.deepEqual(lista.projetos.map((p) => p.id), ['sitio', 'jardim-sitio']);
+  assert.equal((await (await chamar('GET', '/versao')).json()).v, lista.v);
+  assert.equal(await (await chamar('GET', '/projetos/jardim-sitio/arquivos/ft-1.jpg')).text(), '2');
+  assert.equal((await chamar('DELETE', '/projetos/jardim-sitio/arquivos/ft-1.jpg')).status, 200);
+  assert.equal(await kv.get('indice'), antes);
+});
