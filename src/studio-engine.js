@@ -3,17 +3,17 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildDemoRoom } from './demo-room.js?v=0.16.0';
-import { buildPlan } from './plan-builder.js?v=0.16.0';
-import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.16.0';
-import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.16.0';
-import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.16.0';
-import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.16.0';
-import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.16.0';
-import { ajustarContorno } from './malhas.js?v=0.16.0';
-import { Refino } from './refino.js?v=0.16.0';
-import { LuzSuave, solSuave } from './luz-suave.js?v=0.16.0';
-import { toqueDuplo } from './toque.js?v=0.16.0';
+import { buildDemoRoom } from './demo-room.js?v=0.17.0';
+import { buildPlan } from './plan-builder.js?v=0.17.0';
+import { andarDe, floorY, roomEdges, snapRect, walkStart } from './floorplan.js?v=0.17.0';
+import { boundsFaces, replaceKeepingWall, snapPosition, wallFaces } from './snap.js?v=0.17.0';
+import { VISTA_PADRAO, planParaVista } from './scenarios.js?v=0.17.0';
+import { LIGHT_MODES, buildCeilings, buildPlanLights } from './lighting.js?v=0.17.0';
+import { buildRealisticFurniture, quandoCarregar } from './furniture-factory.js?v=0.17.0';
+import { ajustarContorno } from './malhas.js?v=0.17.0';
+import { Refino } from './refino.js?v=0.17.0';
+import { LuzSuave, solSuave } from './luz-suave.js?v=0.17.0';
+import { toqueDuplo } from './toque.js?v=0.17.0';
 import {
   CITIES,
   REFORM_STATUS,
@@ -25,9 +25,10 @@ import {
   getOrientedFootprintBox,
   polygonArea3D,
   snapAngleRad,
-} from './geometry.js?v=0.16.0';
-import { disposeCachedTextures } from './materials.js?v=0.16.0';
-import { buildSiteTerrain } from './site-terrain.js?v=0.16.0';
+} from './geometry.js?v=0.17.0';
+import { disposeCachedTextures } from './materials.js?v=0.17.0';
+import { buildSiteTerrain } from './site-terrain.js?v=0.17.0';
+import { ModeloFiel } from './modelo-fiel.js?v=0.17.0';
 
 /** Celular ou tela pequena: resolução, sombra e refinamento menores. */
 const LEVE = matchMedia('(max-width: 820px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
@@ -166,6 +167,9 @@ export class StudioEngine {
     this.planView = { ...VISTA_PADRAO }; // andar e cenário mostrados (a planta guardada continua a base)
     this.planRooms = [];
     this.siteController = null;
+    this.modelo = null; // modelo fiel do terreno (pacote da conta)
+    this.modeloQuerido = true;
+    this.modeloDesenhos = false;
     this.rayTargets = [];
     this.demoClippables = [];
     this.splatMesh = null;
@@ -208,6 +212,7 @@ export class StudioEngine {
   invalidar() {
     this.sombraSuja = true;
     this.refino?.reiniciar();
+    this.modelo?.sujar();
   }
 
   /** Metal e vidro refletem o ambiente com a força de cada material. */
@@ -255,6 +260,7 @@ export class StudioEngine {
     this._onContexto = () => {
       this.luz.esquecer();
       this.refino.esquecer();
+      this.modelo?.esquecer();
       this._criarAmbiente();
       this._ambientar(this.roomGroup);
       this._ambientar(this.furnitureGroup);
@@ -385,6 +391,11 @@ export class StudioEngine {
         this._toque = duplo ? null : agora;
         if (duplo) this._handleSceneClick(e);
         else this._soltarSelecao(e);
+      } else if (this.modeloAtivo() && !this.siteOcupado?.()) {
+        const agora = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+        const duplo = toqueDuplo(this._toque, agora, e.pointerType === 'touch');
+        this._toque = duplo ? null : agora;
+        if (duplo) this.cb.onItemTerreno?.(this.modelo.itemEm(e.clientX, e.clientY));
       }
     };
 
@@ -753,6 +764,7 @@ export class StudioEngine {
   setEnvironmentMode(mode, plateau) {
     this.envMode = mode === 'site' ? 'site' : 'house';
     const isSite = this.envMode === 'site';
+    this.modelo?.desligar();
 
     this.roomGroup.visible = !isSite && this.meshMode !== 'hidden';
     this.splatGroup.visible = !isSite && this.splatVisible;
@@ -792,6 +804,72 @@ export class StudioEngine {
       this.setCameraMode(this.cameraMode);
     }
     this.controls.update();
+    this._ligarModelo();
+  }
+
+  // ---------- MODELO FIEL DO TERRENO ----------
+  modeloAtivo() {
+    return Boolean(this.modelo?.ligado) && this.envMode === 'site';
+  }
+
+  /** Monta o modelo do pacote; cada etapa aparece assim que fica pronta. */
+  async abrirModelo(modelo, local, obter, aoAvancar = () => {}) {
+    this.fecharModelo();
+    const m = new ModeloFiel({ renderer: this.renderer, camera: this.camera, controls: this.controls, canvas: this.canvas, teclas: this.keysPressed, leve: LEVE });
+    this.modelo = m;
+    if (this._sol) m.definirSol(...this._sol);
+    await m.carregar(modelo, local, obter, (etapa, etapas) => {
+      this._ligarModelo();
+      aoAvancar(etapa, etapas);
+    });
+  }
+
+  fecharModelo() {
+    if (!this.modelo) return;
+    const ativo = this.modeloAtivo();
+    this.modelo.desligar();
+    this._ligarModelo(false);
+    this.modelo.dispose();
+    this.modelo = null;
+    if (ativo) this._frameSite();
+  }
+
+  quererModelo(on) {
+    this.modeloQuerido = Boolean(on);
+    if (!on) this.modelo?.desligar();
+    this._ligarModelo();
+    if (!on && this.envMode === 'site') { this._frameSite(); this.controls.update(); }
+  }
+
+  /** Desenhos do paisagismo e platô por cima do modelo. */
+  mostrarDesenhos(on) {
+    this.modeloDesenhos = Boolean(on);
+    this.modelo?.sujar();
+  }
+
+  /** Põe o modelo no lugar do terreno simples (ou o contrário). Medidas e desenhos vão junto. */
+  _ligarModelo(querer = true) {
+    const m = this.modelo;
+    if (!m) return;
+    const on = Boolean(querer && this.modeloQuerido && this.envMode === 'site' && m.etapa);
+    const mudou = on !== m.ligado;
+    if (on && mudou) {
+      m.ligar();
+      m.enquadrar(this.cameraMode);
+    }
+    (on ? m.scene : this.scene).add(this.siteGroup);
+    if (this.labelsEl) this.labelsEl.style.visibility = on ? 'hidden' : '';
+    if (!on) this._mostrarTerreno(true, true);
+    this.aoMudarModelo?.();
+  }
+
+  _mostrarTerreno(terreno, desenhos) {
+    const raiz = this.siteController?.root;
+    for (const g of this.siteGroup.children) if (g !== raiz && g !== this._siteMeasure) g.visible = desenhos;
+    for (const g of raiz?.children || []) {
+      if (g.name === 'plato') g.visible = desenhos;
+      else if (!terreno) { g.userData.antes ??= g.visible; g.visible = false; } else if (g.userData.antes !== undefined) { g.visible = g.userData.antes; delete g.userData.antes; }
+    }
   }
 
   /** Troca o terreno de exemplo pelo pacote do sítio (ou volta ao exemplo com pack = null). */
@@ -817,6 +895,7 @@ export class StudioEngine {
   }
 
   _frameSite() {
+    if (this.modeloAtivo()) { this.modelo.enquadrar(this.cameraMode); this.aoMudarModelo?.(); return; }
     const b = this.siteController?.bounds;
     const span = b ? Math.max(b.maxX - b.minX, b.maxZ - b.minZ) : 60;
     const r = Math.max(30, span * 0.55);
@@ -852,6 +931,8 @@ export class StudioEngine {
     if (!this.siteController) return null;
     this._updatePointer(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    const noModelo = this.modeloAtivo() ? this.modelo.pontoNoChao(this.raycaster) : null;
+    if (noModelo) return noModelo.clone();
     const hit = this.raycaster.intersectObject(this.siteController.terrainMesh, false)[0];
     return hit ? hit.point.clone() : null;
   }
@@ -869,7 +950,7 @@ export class StudioEngine {
       c.material?.dispose?.();
     }
     if (!pts?.length || !this.siteController) return;
-    const hf = this.siteController.heightFn;
+    const hf = (x, z) => (this.modeloAtivo() ? this.modelo.alturaNoTerreno(x, z) : null) ?? this.siteController.heightFn(x, z);
     for (const p of pts) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd9534f }));
       m.position.set(p.x, hf(p.x, p.z) + 0.35, p.z);
@@ -902,6 +983,7 @@ export class StudioEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.refino?.reiniciar();
+    this.modelo?.sujar();
   }
 
   setTheme(isDark) {
@@ -1052,6 +1134,10 @@ export class StudioEngine {
   }
 
   captureScreenshot() {
+    if (this.modeloAtivo()) {
+      this.modelo.terminar();
+      return this.canvas.toDataURL('image/png');
+    }
     if (this._podeRefinar() && this.refino.pronto) this.refino.apresentar();
     else this._desenhar();
     return this.canvas.toDataURL('image/png');
@@ -2071,6 +2157,8 @@ export class StudioEngine {
       c.z + sun.direction.z * dist
     );
     this.sunLight.target.position.copy(c);
+    this._sol = [sun.direction, sun.elevationDeg, `${month}:${hour}`];
+    if (this.envMode === 'site') this.modelo?.definirSol(...this._sol);
     this._sunBase = { dia: sun.isDaylight, sun: sun.isDaylight ? 1.45 : 0.15, hemi: sun.isDaylight ? 0.65 : 0.35 };
     this._applyLightLevels();
     return sun;
@@ -2354,7 +2442,7 @@ export class StudioEngine {
       return;
     }
 
-    if (this.keysPressed.size > 0) {
+    if (this.keysPressed.size > 0 && !(this.modeloAtivo() && this.modelo.andando)) {
       const speed = this.envMode === 'site' ? 0.3 : 0.05;
       const forward = new THREE.Vector3();
       this.camera.getWorldDirection(forward);
@@ -2373,6 +2461,13 @@ export class StudioEngine {
         this.camera.position.add(delta);
         this.controls.target.add(delta);
       }
+    }
+
+    if (this.modeloAtivo()) {
+      this._mostrarTerreno(false, this.modeloDesenhos);
+      if (!this.modelo.andando) this.controls.update();
+      this.modelo.quadro();
+      return;
     }
 
     this.controls.update();
@@ -2427,6 +2522,7 @@ export class StudioEngine {
     window.removeEventListener('resize', this._onResize);
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'change', 'input', 'keydown', 'keyup', 'wheel']) window.removeEventListener(t, this._onGesto, { capture: true });
     this.canvas.removeEventListener('webglcontextrestored', this._onContexto);
+    this.modelo?.dispose();
     this.refino.dispose();
     this.luz.dispose();
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);

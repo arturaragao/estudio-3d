@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { CITIES } from './geometry.js?v=0.16.0';
-import { heightAtLocal, heightAtUTM, polygonArea, toLocal, toUTM } from './site-pack.js?v=0.16.0';
+import { CITIES } from './geometry.js?v=0.17.0';
+import { heightAtLocal, heightAtUTM, polygonArea, toLocal, toUTM } from './site-pack.js?v=0.17.0';
 import {
   ROTULOS, TIPOS_AREA, TIPOS_LINHA, acharItem, apagarEspecie, apagarItem, contarCamadas, criarHistorico, editarObjeto,
   especiesDe, itemNoPonto, moverObjeto, novaArea, novaLinha, novoObjeto, poligonosTocam, salvarEspecie,
   serializarCamadas, sombrasEstacao, vazias,
-} from './site-layers.js?v=0.16.0';
-import { CORES_ESTACAO, construirCamadas, desenharRascunho, desenharSelecao, desenharSombras, idDoAcerto } from './site-paisagem.js?v=0.16.0';
+} from './site-layers.js?v=0.17.0';
+import { CORES_ESTACAO, construirCamadas, desenharRascunho, desenharSelecao, desenharSombras, idDoAcerto } from './site-paisagem.js?v=0.17.0';
 
 /**
  * Painel "Paisagismo" do Modo Sítio e a edição no terreno (pôr/mover/apagar plantas, desenhar áreas e linhas,
@@ -52,7 +52,8 @@ export function criarEditorSitio({ engine, canvas, aoMudar = () => {}, avisar = 
   grupoAjuda.add(grupoSel, grupoRascunho, grupoSombras);
   engine.siteGroup.add(grupoAjuda);
 
-  const hf = (x, z) => (pack ? heightAtLocal(pack, x, z) : 0);
+  // Com o modelo fiel na tela, os desenhos acompanham o chão dele; as medidas continuam pelo relevo oficial.
+  const hf = (x, z) => (engine.modeloAtivo?.() ? engine.modelo.alturaNoTerreno(x, z) : null) ?? (pack ? heightAtLocal(pack, x, z) : 0);
   const alturaUTM = (E, N) => heightAtUTM(pack, E, N);
 
   // ---------- HTML ----------

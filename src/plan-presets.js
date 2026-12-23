@@ -4,9 +4,9 @@
  * Coordenadas no eixo das paredes, em metros: x para a direita da planta, z para baixo (sacada embaixo).
  * Cotas que não fecharam na foto da planta estão em PLAN_PENDING.
  */
-import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.16.0';
-import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.16.0';
-import { sobrepostos } from './geometry.js?v=0.16.0';
+import { sanitizePlan, openingsOfRoom } from './floorplan.js?v=0.17.0';
+import { ANTES_014, APTO_014, ESBOCO, PLANTA_03 } from './apto-antigo.js?v=0.17.0';
+import { sobrepostos } from './geometry.js?v=0.17.0';
 
 export const PLAN_PRESETS = {
   'apto-2q': {
@@ -227,7 +227,7 @@ const APOIO = {
   'Árvore de madeira do carrinho': 'Carrinho sapateira', 'Porta-retrato dourado do rack': 'Rack branco', 'Planta do rack': 'Rack branco',
   'Árvore de Natal': 'Mesa lateral',
 };
-/** Peças fixas que a 0.16.0 criou (as outras já existiam). */
+/** Peças fixas que a 0.17.0 criou (as outras já existiam). */
 const OBRA_NOVA = /^(pilar-entrada|coluna-cozinha|azulejo-cozinha|meio-|nicho-)/;
 const perto = (a, b, tol) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < tol;
 const giroIgual = (a, b) => Math.abs(Math.sin((a - b) / 2)) < 0.01;
@@ -245,7 +245,7 @@ function encostarTv(lista) {
 }
 
 /**
- * Projeto salvo antes da 0.16.0: leva a sala e a cozinha para as medidas e peças do vídeo.
+ * Projeto salvo antes da 0.17.0: leva a sala e a cozinha para as medidas e peças do vídeo.
  * Só troca o que está exatamente como saiu de fábrica. Roda uma vez só (marca `rev` na planta). `aviso`:
  *  - 'sala-nova': atualizou;
  *  - 'moveis': não dá para saber o que a pessoa apagou (lista vazia ou curta). Nada muda; fica `salaPendente` e a tela
