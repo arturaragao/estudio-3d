@@ -141,3 +141,9 @@ Edição de móveis, acabamento por face e planta 2D.
 - O Kit UI escondia as abas no modo Mesa e deixava o aviso escondido na frente da tela; corrigido no `styles.css`.
 - Sala Exemplo e scan não têm acabamento por face nem planta 2D.
 - Folha fechada não recebe cliques (`.sheet:not(.on)` no styles.css); a folha "Abrir cômodo local" tinha `hidden` e nunca aparecia.
+
+## v0.16.0 (23/12/2026): tela da proposta B
+- `ui.css` por cima do kit (grafite; acento neutro na casa, verde no sítio, terracota em Paredes e Reforma por `:has()`); fontes Red Hat (OFL) em `assets/fonts`.
+- Os controles só mudaram de lugar no `index.html` (mesmos IDs e `data-*`, conferidos em `tests/tela.test.mjs`). Abas novas: Pintar e Camadas. `src/ui.js` cuida de menus, Mais, recolher e tecla H.
+- `src/distancias.js` (conta pura testada): folgas ao arrastar, em SVG por cima da cena, sem tocar na renderização.
+- Fora desta fatia: Dividir 2D/3D, andares no topo, barrinha junto da peça, conversa com IA, barras próprias de plantar e chão.

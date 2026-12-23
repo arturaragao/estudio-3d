@@ -8,8 +8,9 @@
   <title>Estúdio 3D — Casa &amp; Sítio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333658a' stroke-width='2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.15.0">
-  <link rel="stylesheet" href="styles.css?v=0.15.0">
+  <link rel="stylesheet" href="vendor/kit-ui.css?v=0.16.0">
+  <link rel="stylesheet" href="styles.css?v=0.16.0">
+  <link rel="stylesheet" href="ui.css?v=0.16.0">
   <script type="importmap">
   {
     "imports": {
@@ -25,7 +26,7 @@
   <pre id="debug-erros" hidden></pre>
   <div id="boot-error" class="tool-hint glass" hidden style="top:50%;transform:translate(-50%,-50%);max-width:90vw;white-space:normal;text-align:center;pointer-events:auto;z-index:50">
     <div id="boot-error-msg" class="t-sub" style="margin-bottom:8px">Não foi possível abrir o Estúdio 3D.</div>
-    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.15.0')">Recarregar limpo</button>
+    <button class="btn sm forte" type="button" onclick="localStorage.removeItem('estudio3d_projeto_v1');location.replace(location.pathname+'?v=0.16.0')">Recarregar limpo</button>
   </div>
   <script>
     window.addEventListener('error', function (e) {
@@ -60,52 +61,109 @@
 
   <!-- Barra superior flutuante -->
   <header class="topbar">
-    <div class="topbar-left">
-      <div class="scene-pill glass">
-        <div class="seg" role="group" aria-label="Ambiente">
-          <button type="button" data-env="house" aria-pressed="true">Casa</button>
-          <button type="button" data-env="site" aria-pressed="false">Sítio</button>
+    <div class="topbar-left grupo grafite">
+      <details id="menu-projeto" class="menu projeto">
+        <summary aria-label="Projeto: trocar ambiente, abrir e exportar" title="Projeto: trocar ambiente, abrir e exportar"><span id="scene-title" class="scene-title">Sala Exemplo</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="menu-flut grafite">
+          <div class="seg larga" role="group" aria-label="Ambiente">
+            <button type="button" data-env="house" aria-pressed="true">Casa</button>
+            <button type="button" data-env="site" aria-pressed="false">Sítio</button>
+          </div>
+          <div class="group">
+            <button data-fecha id="btn-open-files" class="cell" type="button"><span class="cell-t">Abrir arquivo ou projeto</span></button>
+            <button data-fecha id="btn-save-json" class="cell" type="button">
+            <span class="cell-t">Exportar projeto (.json)</span>
+            <span class="cell-v">Salvar cópia</span>
+          </button>
+            <button data-fecha id="btn-reset-demo" class="cell" type="button">
+            <span class="cell-t">Voltar para Sala Exemplo</span>
+            <span class="cell-v">5,20 × 4,10 m</span>
+          </button>
+            <button id="btn-theme" class="cell" type="button" aria-label="Alternar tema claro ou escuro" title="Tema claro/escuro">
+        <span class="cell-t">Tema claro ou escuro</span>
+      </button>
+            <button id="btn-limpo" data-fecha class="cell" type="button"><span class="cell-t">Esconder os painéis</span><span class="cell-v">tecla H</span></button>
+          </div>
+          <div id="nuvem-bloco" class="stack" hidden>
+            <div class="group-h">Projetos na nuvem</div>
+            <div id="nuvem-lista" class="group"></div>
+            <small id="nuvem-status" class="t-foot muted" style="padding:0 var(--s3)"></small>
+          </div>
         </div>
-        <span id="scene-title" class="scene-title">Sala Exemplo</span>
-        <button id="btn-open-files" class="btn sm" type="button">Abrir</button>
-      </div>
+      </details>
     </div>
 
-    <div id="compare-wrap" class="topbar-center glass">
+    <div class="topbar-center grupo grafite">
+      <div class="seg" role="group" aria-label="Modo de câmera">
+              <button type="button" data-cam="top" aria-pressed="false">2D</button>
+              <button type="button" data-cam="orbit" aria-pressed="true">3D</button>
+              <button type="button" data-cam="walk" aria-pressed="false">Passeio</button>
+            </div>
+      <details id="menu-vistas" class="menu vistas">
+        <summary aria-label="Vistas salvas e planta 2D" title="Vistas salvas e planta 2D"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></summary>
+        <div class="menu-flut grafite">
+          <small id="cam-label" class="t-foot muted menu-nota">Órbita livre</small>
+          <div class="group">
+          <div class="cell">
+            <span class="cell-t">Ângulos salvos</span>
+            <button id="btn-add-bookmark" class="btn sm" type="button">Salvar vista</button>
+          </div>
+          <div id="bookmark-list"></div>
+        </div>
+          <div class="group">
+            <button data-fecha id="btn-plan-2d-explorar" class="cell" type="button" hidden>
+            <span class="cell-t">Planta 2D: cotas e áreas</span>
+            <span class="cell-v">PNG · SVG</span>
+          </button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="nuvem-aviso" class="chip grafite" type="button" hidden>Toque para reconectar</button>
+      <div class="grupo grafite">
+        <button id="btn-undo" class="btn circ" type="button" aria-label="Desfazer última ação" title="Desfazer (Ctrl+Z)" disabled>
+        <svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+      </button>
+        <button id="btn-redo" class="btn circ" type="button" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled>
+        <svg class="ic" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0-5.5 5.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+      </button>
+        <div id="compare-wrap" class="comparar">
       <div class="seg" role="group" aria-label="Comparar Antes e Proposta">
         <button type="button" data-compare="before" aria-pressed="false">Antes</button>
         <button type="button" data-compare="proposal" aria-pressed="true">Proposta</button>
       </div>
     </div>
-
-    <div class="topbar-actions">
-      <button id="nuvem-aviso" class="chip glass" type="button" hidden>Toque para reconectar</button>
-      <div class="conta-wrap">
-        <button id="btn-conta" class="btn sm glass conta-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Projetos salvos na sua conta Google">
+        <button id="btn-sun-panel" class="btn circ com-hora" type="button" aria-label="Simulador solar" aria-pressed="false" title="Sol e sombras">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span id="sun-btn-hora" class="so-pc">10:00</span>
+      </button>
+        <details id="menu-foto" class="menu foto">
+        <summary aria-label="Fotos da vista" title="Fotos da vista"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></summary>
+        <div class="menu-flut grafite">
+          <div class="group">
+            <button data-fecha id="btn-snapshot" class="cell" type="button" aria-label="Salvar foto da tela" title="Salvar foto PNG">
+        <span class="cell-t">Salvar foto da tela</span><span class="cell-v">PNG</span>
+      </button>
+            <button data-fecha id="btn-pt" class="cell" type="button">
+            <span class="cell-t">Foto realista desta vista</span>
+            <span class="cell-v">Renderizar</span>
+          </button>
+          </div>
+        </div>
+      </details>
+        <div class="conta-wrap">
+        <button id="btn-conta" class="btn sm conta-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Projetos salvos na sua conta Google">
           <img id="conta-foto" class="conta-foto" alt="" referrerpolicy="no-referrer" hidden>
-          <span id="conta-txt"><span class="so-pc">Entrar com Google</span><span class="so-cel">Entrar</span></span>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span id="conta-txt"><span class="so-pc">Entrar com Google</span><span class="so-cel">Entrar</span></span>
         </button>
-        <div id="conta-menu" class="conta-menu glass" role="menu" hidden>
+        <div id="conta-menu" class="conta-menu grafite" role="menu" hidden>
           <div id="conta-nome" class="t-sub"></div>
           <div id="conta-status" class="t-foot muted">Projetos salvos na sua conta</div>
           <button id="btn-sair" class="btn sm gray wide" type="button" role="menuitem">Sair</button>
         </div>
       </div>
-      <button id="btn-undo" class="btn circ glass" type="button" aria-label="Desfazer última ação" title="Desfazer (Ctrl+Z)" disabled>
-        <svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
-      </button>
-      <button id="btn-redo" class="btn circ glass" type="button" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled>
-        <svg class="ic" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0-5.5 5.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
-      </button>
-      <button id="btn-snapshot" class="btn circ glass" type="button" aria-label="Salvar foto da tela" title="Salvar foto PNG">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-      </button>
-      <button id="btn-sun-panel" class="btn circ glass" type="button" aria-label="Simulador solar" aria-pressed="false" title="Sol e sombras">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      </button>
-      <button id="btn-theme" class="btn circ glass" type="button" aria-label="Alternar tema claro ou escuro" title="Tema claro/escuro">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-      </button>
+      </div>
     </div>
   </header>
 
@@ -122,7 +180,7 @@
   </div>
 
   <!-- Painel contextual -->
-  <aside id="studio-panel" class="studio-panel glass" aria-label="Controles do Estúdio">
+  <aside id="studio-panel" class="studio-panel grafite" aria-label="Controles do Estúdio">
     <div class="panel-head">
       <strong id="panel-title" class="t-head">Explorar</strong>
       <button id="btn-collapse-panel" class="btn sm plain" type="button">Ocultar</button>
@@ -138,120 +196,7 @@
           </div>
           <div id="sala-copias"></div>
         </div>
-        <div class="group">
-          <div class="cell">
-            <div class="cell-t">
-              <div>Câmera</div>
-              <small id="cam-label">Órbita livre</small>
-            </div>
-            <div class="seg" role="group" aria-label="Modo de câmera">
-              <button type="button" data-cam="orbit" aria-pressed="true">Órbita</button>
-              <button type="button" data-cam="walk" aria-pressed="false">Passeio</button>
-              <button type="button" data-cam="top" aria-pressed="false">Planta</button>
-            </div>
-          </div>
-          <label class="cell" for="chk-cutaway">
-            <span class="cell-t">Corte automático de paredes</span>
-            <input id="chk-cutaway" class="switch" type="checkbox" checked>
-          </label>
-          <label class="cell" id="cel-splat" for="chk-splat" hidden>
-            <span class="cell-t">Splat (.spz / .ply)</span>
-            <input id="chk-splat" class="switch" type="checkbox" checked>
-          </label>
-          <div class="cell" id="cel-malha" hidden>
-            <span class="cell-t">Malha (.glb)</span>
-            <div class="seg" role="group" aria-label="Modo da malha">
-              <button type="button" data-mesh="solid" aria-pressed="true">Sólida</button>
-              <button type="button" data-mesh="wire" aria-pressed="false">Grade</button>
-              <button type="button" data-mesh="ghost" aria-pressed="false">Transparente</button>
-              <button type="button" data-mesh="hidden" aria-pressed="false">Oculta</button>
-            </div>
-          </div>
-          <label class="cell" for="chk-grid">
-            <span class="cell-t">Piso métrico (1 m)</span>
-            <input id="chk-grid" class="switch" type="checkbox" checked>
-          </label>
-        </div>
 
-        <div class="group">
-          <div class="cell">
-            <div class="cell-t">
-              <div>Luz</div>
-              <small id="light-label">Dia, com o sol do simulador</small>
-            </div>
-            <div class="seg" role="group" aria-label="Modo de luz">
-              <button type="button" data-light="dia" aria-pressed="true">Dia</button>
-              <button type="button" data-light="tarde" aria-pressed="false">Tarde</button>
-              <button type="button" data-light="noite" aria-pressed="false">Noite</button>
-            </div>
-          </div>
-          <button id="btn-pt" class="cell" type="button">
-            <span class="cell-t">Foto realista desta vista</span>
-            <span class="cell-v">Renderizar</span>
-          </button>
-        </div>
-
-        <div class="group" id="splat-group" hidden>
-          <div class="panel-head" style="padding:var(--s2) var(--s3)">
-            <span class="t-foot" style="font-weight:600">Encaixe do scan na planta</span>
-          </div>
-          <div class="stack" style="padding:0 var(--s3) var(--s3)">
-            <div id="scan-view" class="seg" role="group" aria-label="O que mostrar: scan ou planta" hidden>
-              <button type="button" data-scan-view="scan" aria-pressed="false">Só o scan</button>
-              <button type="button" data-scan-view="paredes" aria-pressed="false">Com paredes</button>
-              <button type="button" data-scan-view="planta" aria-pressed="false">Só a planta</button>
-            </div>
-            <div class="grid-3">
-              <div class="field-compact"><label for="sp-x">X (m)</label><input id="sp-x" type="number" step="0.05" value="0"></div>
-              <div class="field-compact"><label for="sp-y">Altura (m)</label><input id="sp-y" type="number" step="0.05" value="0"></div>
-              <div class="field-compact"><label for="sp-z">Z (m)</label><input id="sp-z" type="number" step="0.05" value="0"></div>
-            </div>
-            <div class="grid-2">
-              <div class="field-compact"><label for="sp-rot">Giro (graus)</label><input id="sp-rot" type="number" step="1" value="0"></div>
-              <div class="field-compact"><label for="sp-scale">Escala</label><input id="sp-scale" type="number" step="0.01" min="0.01" value="1"></div>
-            </div>
-            <p class="t-foot muted" style="margin:0">Escala pela trena: meça algo no scan com a aba Medir e digite a medida real.</p>
-            <div class="grid-2">
-              <div class="field-compact"><label for="sp-meas">Medida no scan (m)</label><input id="sp-meas" type="number" step="0.01" min="0.01"></div>
-              <div class="field-compact"><label for="sp-real">Medida real (m)</label><input id="sp-real" type="number" step="0.01" min="0.01"></div>
-            </div>
-            <button id="btn-sp-scale" class="btn sm wide" type="button">Corrigir a escala</button>
-          </div>
-        </div>
-
-        <div class="group" id="finishes-group">
-          <div class="cell">
-            <span class="cell-t" id="wall-swatch-title">Cor das paredes</span>
-          </div>
-          <div id="wall-swatches" class="swatch-row"></div>
-          <div class="cell">
-            <span class="cell-t">Acabamento do piso</span>
-          </div>
-          <div id="floor-chips" class="chips" style="padding:0 var(--s4) var(--s3)"></div>
-        </div>
-
-        <div class="group">
-          <div class="cell">
-            <span class="cell-t">Ângulos salvos</span>
-            <button id="btn-add-bookmark" class="btn sm" type="button">Salvar vista</button>
-          </div>
-          <div id="bookmark-list"></div>
-        </div>
-
-        <div class="group">
-          <button id="btn-save-json" class="cell" type="button">
-            <span class="cell-t">Exportar projeto (.json)</span>
-            <span class="cell-v">Salvar cópia</span>
-          </button>
-          <button id="btn-plan-2d-explorar" class="cell" type="button" hidden>
-            <span class="cell-t">Planta 2D: cotas e áreas</span>
-            <span class="cell-v">PNG · SVG</span>
-          </button>
-          <button id="btn-reset-demo" class="cell" type="button">
-            <span class="cell-t">Voltar para Sala Exemplo</span>
-            <span class="cell-v">5,20 × 4,10 m</span>
-          </button>
-        </div>
       </section>
 
       <!-- ABA: PLANTA -->
@@ -334,6 +279,34 @@
         </div>
 
         <div id="clip-list" class="stack"></div>
+
+        <div class="group" id="splat-group" hidden>
+          <div class="panel-head" style="padding:var(--s2) var(--s3)">
+            <span class="t-foot" style="font-weight:600">Encaixe do scan na planta</span>
+          </div>
+          <div class="stack" style="padding:0 var(--s3) var(--s3)">
+            <div id="scan-view" class="seg" role="group" aria-label="O que mostrar: scan ou planta" hidden>
+              <button type="button" data-scan-view="scan" aria-pressed="false">Só o scan</button>
+              <button type="button" data-scan-view="paredes" aria-pressed="false">Com paredes</button>
+              <button type="button" data-scan-view="planta" aria-pressed="false">Só a planta</button>
+            </div>
+            <div class="grid-3">
+              <div class="field-compact"><label for="sp-x">X (m)</label><input id="sp-x" type="number" step="0.05" value="0"></div>
+              <div class="field-compact"><label for="sp-y">Altura (m)</label><input id="sp-y" type="number" step="0.05" value="0"></div>
+              <div class="field-compact"><label for="sp-z">Z (m)</label><input id="sp-z" type="number" step="0.05" value="0"></div>
+            </div>
+            <div class="grid-2">
+              <div class="field-compact"><label for="sp-rot">Giro (graus)</label><input id="sp-rot" type="number" step="1" value="0"></div>
+              <div class="field-compact"><label for="sp-scale">Escala</label><input id="sp-scale" type="number" step="0.01" min="0.01" value="1"></div>
+            </div>
+            <p class="t-foot muted" style="margin:0">Escala pela trena: meça algo no scan com a aba Medir e digite a medida real.</p>
+            <div class="grid-2">
+              <div class="field-compact"><label for="sp-meas">Medida no scan (m)</label><input id="sp-meas" type="number" step="0.01" min="0.01"></div>
+              <div class="field-compact"><label for="sp-real">Medida real (m)</label><input id="sp-real" type="number" step="0.01" min="0.01"></div>
+            </div>
+            <button id="btn-sp-scale" class="btn sm wide" type="button">Corrigir a escala</button>
+          </div>
+        </div>
       </section>
 
       <!-- ABA 4: MOBILIAR -->
@@ -376,41 +349,6 @@
           </div>
         </div>
 
-        <div class="group-h">Catálogo realista (metros)</div>
-        <div class="grid-2" id="catalog-grid"></div>
-
-        <div class="group">
-          <div class="panel-head" style="padding:var(--s2) var(--s3)">
-            <span class="t-foot" style="font-weight:600">Bloco com suas medidas</span>
-          </div>
-          <div class="stack" style="padding:var(--s3)">
-            <div class="field-compact">
-              <label for="custom-name">Nome</label>
-              <input id="custom-name" type="text" value="Móvel novo">
-            </div>
-            <div class="grid-3">
-              <div class="field-compact">
-                <label for="custom-w">Larg. (m)</label>
-                <input id="custom-w" type="number" step="0.05" min="0.15" value="1.20">
-              </div>
-              <div class="field-compact">
-                <label for="custom-d">Prof. (m)</label>
-                <input id="custom-d" type="number" step="0.05" min="0.15" value="0.60">
-              </div>
-              <div class="field-compact">
-                <label for="custom-h">Alt. (m)</label>
-                <input id="custom-h" type="number" step="0.05" min="0.15" value="0.80">
-              </div>
-            </div>
-            <div class="hrow">
-              <button id="btn-add-custom" class="btn forte sm wide" type="button">Inserir bloco</button>
-              <button id="btn-import-glb" class="btn sm" type="button">Abrir .glb</button>
-            </div>
-            <p class="t-foot muted" style="margin:0">Móvel a partir de foto: gere o .glb grátis no <a href="https://huggingface.co/spaces/microsoft/TRELLIS.2" target="_blank" rel="noopener">TRELLIS.2</a> e abra aqui; depois ajuste largura, profundidade e altura.</p>
-          </div>
-        </div>
-
-        <div id="furniture-list" class="group"></div>
       </section>
 
       <!-- ABA 5: REFORMA (Casa) / TERRENO (Sítio) -->
@@ -450,11 +388,6 @@
               <button id="btn-site-forget" class="btn sm plain" type="button" hidden>Esquecer cópia deste aparelho</button>
             </div>
           </div>
-          <div id="nuvem-bloco" class="stack" hidden>
-            <div class="group-h">Projetos na nuvem</div>
-            <div id="nuvem-lista" class="group"></div>
-            <small id="nuvem-status" class="t-foot muted" style="padding:0 var(--s3)"></small>
-          </div>
           <div id="site-measure-out" class="group" hidden></div>
           <div id="site-stats" class="metric-pair" hidden></div>
           <div id="site-buildings" class="group" hidden></div>
@@ -486,6 +419,48 @@
         </div>
       </section>
 
+      <!-- ABA: PINTAR -->
+      <section id="sec-paint" class="panel-section">
+        <p class="t-foot plan-note">Toque numa parede ou num piso na cena para pintar só aquela face.</p>
+        <div class="group" id="finishes-group">
+          <div class="cell">
+            <span class="cell-t" id="wall-swatch-title">Cor das paredes</span>
+          </div>
+          <div id="wall-swatches" class="swatch-row"></div>
+          <div class="cell">
+            <span class="cell-t">Acabamento do piso</span>
+          </div>
+          <div id="floor-chips" class="chips" style="padding:0 var(--s4) var(--s3)"></div>
+        </div>
+      </section>
+
+      <!-- ABA: CAMADAS -->
+      <section id="sec-layers" class="panel-section">
+        <div class="group">
+          <label class="cell" for="chk-cutaway">
+            <span class="cell-t">Corte automático de paredes</span>
+            <input id="chk-cutaway" class="switch" type="checkbox" checked>
+          </label>
+          <label class="cell" for="chk-grid">
+            <span class="cell-t">Piso métrico (1 m)</span>
+            <input id="chk-grid" class="switch" type="checkbox" checked>
+          </label>
+          <label class="cell" id="cel-splat" for="chk-splat" hidden>
+            <span class="cell-t">Splat (.spz / .ply)</span>
+            <input id="chk-splat" class="switch" type="checkbox" checked>
+          </label>
+          <div class="cell" id="cel-malha" hidden>
+            <span class="cell-t">Malha (.glb)</span>
+            <div class="seg" role="group" aria-label="Modo da malha">
+              <button type="button" data-mesh="solid" aria-pressed="true">Sólida</button>
+              <button type="button" data-mesh="wire" aria-pressed="false">Grade</button>
+              <button type="button" data-mesh="ghost" aria-pressed="false">Transparente</button>
+              <button type="button" data-mesh="hidden" aria-pressed="false">Oculta</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- PAINEL EXTRA: SOL -->
       <section id="sec-surface" class="panel-section">
         <p id="surface-name" class="t-sub room-sub plan-note"></p>
@@ -504,6 +479,20 @@
       </section>
 
       <section id="sec-sun" class="panel-section">
+        <div class="group">
+          <div class="cell">
+            <div class="cell-t">
+              <div>Luz</div>
+              <small id="light-label">Dia, com o sol do simulador</small>
+            </div>
+            <div class="seg" role="group" aria-label="Modo de luz">
+              <button type="button" data-light="dia" aria-pressed="true">Dia</button>
+              <button type="button" data-light="tarde" aria-pressed="false">Tarde</button>
+              <button type="button" data-light="noite" aria-pressed="false">Noite</button>
+            </div>
+          </div>
+          
+        </div>
         <div class="group">
           <div class="cell">
             <span class="cell-t">Cidade (SC)</span>
@@ -535,33 +524,96 @@
     </div>
   </aside>
 
-  <button id="btn-reopen-panel" class="btn pill glass panel-reopen" type="button">Painel</button>
+  <div id="barra-mobiliar" class="barra-mobiliar grafite" role="region" aria-label="Catálogo de móveis">
+    <div class="barra-topo">
+      <strong class="t-foot barra-titulo">Catálogo <span class="so-pc">realista (metros)</span></strong>
+      <details id="menu-custom" class="menu acima">
+        <summary aria-label="Bloco com suas medidas ou arquivo .glb" title="Bloco com suas medidas ou arquivo .glb"><span>Medidas e .glb</span></summary>
+        <div class="menu-flut grafite">
+          <div class="group">
+          <div class="panel-head" style="padding:var(--s2) var(--s3)">
+            <span class="t-foot" style="font-weight:600">Bloco com suas medidas</span>
+          </div>
+          <div class="stack" style="padding:var(--s3)">
+            <div class="field-compact">
+              <label for="custom-name">Nome</label>
+              <input id="custom-name" type="text" value="Móvel novo">
+            </div>
+            <div class="grid-3">
+              <div class="field-compact">
+                <label for="custom-w">Larg. (m)</label>
+                <input id="custom-w" type="number" step="0.05" min="0.15" value="1.20">
+              </div>
+              <div class="field-compact">
+                <label for="custom-d">Prof. (m)</label>
+                <input id="custom-d" type="number" step="0.05" min="0.15" value="0.60">
+              </div>
+              <div class="field-compact">
+                <label for="custom-h">Alt. (m)</label>
+                <input id="custom-h" type="number" step="0.05" min="0.15" value="0.80">
+              </div>
+            </div>
+            <div class="hrow">
+              <button id="btn-add-custom" class="btn forte sm wide" type="button">Inserir bloco</button>
+              <button id="btn-import-glb" class="btn sm" type="button">Abrir .glb</button>
+            </div>
+            <p class="t-foot muted" style="margin:0">Móvel a partir de foto: gere o .glb grátis no <a href="https://huggingface.co/spaces/microsoft/TRELLIS.2" target="_blank" rel="noopener">TRELLIS.2</a> e abra aqui; depois ajuste largura, profundidade e altura.</p>
+          </div>
+        </div>
+        </div>
+      </details>
+      <details id="menu-lista" class="menu acima">
+        <summary aria-label="Móveis já colocados" title="Móveis já colocados"><span>Já colocados</span></summary>
+        <div class="menu-flut grafite">
+          <div id="furniture-list" class="group"></div>
+        </div>
+      </details>
+      <button id="btn-barra" class="btn sm plain" type="button" aria-expanded="true">Recolher</button>
+    </div>
+    <div class="catalogo" id="catalog-grid"></div>
+  </div>
+
+  <button id="btn-voltar-paineis" class="btn pill grafite" type="button">Mostrar painéis</button>
+
+  <button id="btn-reopen-panel" class="btn pill grafite panel-reopen" type="button">Painel</button>
 
   <!-- Barra de abas flutuante -->
-  <nav class="tabbar flutua" aria-label="Ferramentas do Estúdio">
-    <button class="tab" type="button" data-tab="explore" aria-current="page">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-      <span>Explorar</span>
+  <nav class="tabbar flutua grafite" aria-label="Ferramentas do Estúdio">
+    <button class="tab principal" type="button" data-tab="explore" aria-current="page">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 8-6 1.5L10 19Z"/></svg>
+      <span>Selecionar</span>
     </button>
-    <button class="tab" type="button" data-tab="plan">
-      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h7v9"/><path d="M14 3v6h7"/><path d="M14 13h7"/></svg>
-      <span>Planta</span>
+    <button class="tab principal casa" type="button" data-tab="furnish">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z"/><path d="M4 18v2"/><path d="M20 18v2"/></svg>
+      <span>Mobiliar</span>
     </button>
-    <button class="tab" type="button" data-tab="measure">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+    <button class="tab principal casa" type="button" data-tab="plan">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9.3h18M3 14.6h18M9 4v5.3M15 9.3v5.3M9 14.6V20"/></svg>
+      <span>Paredes</span>
+    </button>
+    <button class="tab principal casa" type="button" data-tab="paint">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4 6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2Z"/><path d="M5 12h14M4 21h7"/></svg>
+      <span>Pintar</span>
+    </button>
+    <button class="tab principal-sitio" type="button" data-tab="reform">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span id="tab-reform-label">Reforma</span>
+    </button>
+    <button class="tab principal-sitio" type="button" data-tab="measure">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
       <span>Medir</span>
     </button>
     <button class="tab" type="button" data-tab="clip">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
       <span>Recortar</span>
     </button>
-    <button class="tab" type="button" data-tab="furnish">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z"/><path d="M4 18v2"/><path d="M20 18v2"/></svg>
-      <span>Mobiliar</span>
+    <button class="tab principal-sitio" type="button" data-tab="layers">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      <span>Camadas</span>
     </button>
-    <button class="tab" type="button" data-tab="reform">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-      <span id="tab-reform-label">Reforma</span>
+    <button id="btn-mais" class="tab mais-btn" type="button" aria-expanded="false">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      <span>Mais</span>
     </button>
   </nav>
 
@@ -613,7 +665,7 @@
 
   <input id="input-glb-furniture" type="file" accept=".glb,.gltf" hidden>
 
-  <script src="vendor/kit-ui.js?v=0.15.0"></script>
-  <script type="module" src="src/app.js?v=0.15.0"></script>
+  <script src="vendor/kit-ui.js?v=0.16.0"></script>
+  <script type="module" src="src/app.js?v=0.16.0"></script>
 </body>
 </html>

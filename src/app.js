@@ -1,4 +1,6 @@
-import { iniciarNovidades } from './novidades.js?v=0.15.0';
+import { iniciarNovidades } from './novidades.js?v=0.16.0';
+import { iniciarCasca } from './ui.js?v=0.16.0';
+import { iniciarDistancias } from './distancias.js?v=0.16.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -9,20 +11,20 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.15.0';
-import { StudioEngine } from './studio-engine.js?v=0.15.0';
-import { guardarCopia, listarCopias } from './copias.js?v=0.15.0';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.15.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.15.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.15.0';
-import { buildPlan } from './plan-builder.js?v=0.15.0';
-import { planParaVista } from './scenarios.js?v=0.15.0';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.15.0';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.15.0';
-import { planta2dSVG } from './planta2d.js?v=0.15.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.15.0';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.15.0';
-import { criarEditorSitio } from './site-editor.js?v=0.15.0';
+} from './geometry.js?v=0.16.0';
+import { StudioEngine } from './studio-engine.js?v=0.16.0';
+import { guardarCopia, listarCopias } from './copias.js?v=0.16.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.16.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.16.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.16.0';
+import { buildPlan } from './plan-builder.js?v=0.16.0';
+import { planParaVista } from './scenarios.js?v=0.16.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.16.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.16.0';
+import { planta2dSVG } from './planta2d.js?v=0.16.0';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.16.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.16.0';
+import { criarEditorSitio } from './site-editor.js?v=0.16.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -220,7 +222,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
     document.getElementById('compare-wrap').style.display = isSite ? 'none' : 'flex';
     document.getElementById('house-reform-view').style.display = isSite ? 'none' : 'flex';
     document.getElementById('site-plateau-view').style.display = isSite ? 'flex' : 'none';
-    document.getElementById('tab-reform-label').textContent = isSite ? 'Platô' : 'Reforma';
+    document.getElementById('tab-reform-label').textContent = isSite ? 'Terreno' : 'Reforma';
 
     if (isSite) {
       cityKey = 'itajai';
@@ -274,6 +276,8 @@ const TAB_TITLES = {
   furnish: 'Mobiliar',
   reform: 'Reforma & Ergonomia',
   sun: 'Simulador Solar',
+  paint: 'Pintar',
+  layers: 'Camadas',
 };
 
 function switchTab(tab) {
@@ -2728,6 +2732,9 @@ passo('cmdk', () => {
   ];
   window.kitui.cmdk(itens);
 });
+
+iniciarCasca();
+iniciarDistancias(engine, canvas);
 
 window.__estudioReady = true;
 

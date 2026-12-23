@@ -1,0 +1,219 @@
+/* Proposta B: cena na tela inteira, barras e painéis flutuantes grafite, um acento por assunto. */
+
+@font-face { font-family: 'Red Hat Display'; src: url('assets/fonts/RedHatDisplay.ttf') format('truetype'); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: 'Red Hat Text'; src: url('assets/fonts/RedHatText.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
+
+:root, [data-mode=mesa] {
+  --f: 'Red Hat Text', system-ui, sans-serif;
+  --tap: 44px;
+  --trilho: 76px;
+}
+body { font-family: var(--f); }
+.t-head, .t-1, .t-2, .t-hero, .sheet-h b, .scene-title, .barra-titulo { font-family: 'Red Hat Display', var(--f); }
+
+/* Acento: neutro na casa, verde na natureza, terracota na obra. */
+body { --acento: #ece6d8; }
+body:has(:where(#sec-plan, #sec-reform).ativa) { --acento: #ea9068; }
+body:has([data-env="site"][aria-pressed="true"]) { --acento: #a3cf80; }
+
+/* Grafite: redefine as cores do kit dentro das peças flutuantes (e das fichas), nos dois temas. */
+.grafite, .studio-panel.grafite, .sheet {
+  color-scheme: dark;
+  --bg: #1d2024;
+  --bg-2: #25282e;
+  --bg-3: #31353d;
+  --fill: rgba(255, 255, 255, .08);
+  --fill-2: rgba(255, 255, 255, .15);
+  --ink: #f4f2ed;
+  --ink-2: #c3c5cb;
+  --ink-3: #8b8f98;
+  --sep: rgba(255, 255, 255, .13);
+  --accent: var(--acento);
+  --accent-mid: var(--acento);
+  --accent-bg: #3a3e47;
+  --on-accent: #f4f2ed;
+  --btn-bg: #3a3e47;
+  --btn-ink: #f4f2ed;
+  --btn-forte-bg: var(--acento);
+  --btn-forte-ink: #1b1d21;
+  --tab-on: #1b1d21;
+  --tab-pill: var(--acento);
+  --switch-on: #6f8f5a;
+  --meter: var(--acento);
+  --chip-on-bg: var(--acento);
+  --chip-on-ink: #1b1d21;
+  --link: var(--acento);
+  --focus: var(--acento);
+  --bad: #ffb4ab;
+  --bad-bg: #55302e;
+  --warn: #ffd479;
+  --warn-bg: #4d3f1e;
+  --ok: #b7e3a0;
+  --ok-bg: #2f4527;
+  color: var(--ink);
+}
+.grupo.grafite, .tabbar.grafite, .studio-panel.grafite, .menu-flut.grafite, .conta-menu.grafite, .barra-mobiliar, .tool-hint, .pt-panel, .selo-versao, .btn.pill.grafite {
+  background: #25282e;
+  border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.tool-hint, .pt-panel, .selo-versao { color-scheme: dark; color: #f4f2ed; --ink: #f4f2ed; --ink-2: #c3c5cb; }
+
+:is(button, summary, input, select, a, [tabindex]):focus-visible { outline: 2px solid var(--focus, #33658a); outline-offset: 2px; }
+.grafite .seg [aria-pressed="true"] { color: #1b1d21; }
+.grafite .seg { --seg-thumb: var(--acento); background: var(--fill); }
+.grafite .seg button { min-height: 44px; }
+.grafite .seg button[aria-pressed="true"] { background: var(--acento); border-radius: 9px; }
+.grafite .seg .seg-thumb { display: none; }
+.studio-panel .btn.sm, .barra-mobiliar .btn.sm, .sheet .btn.sm, .menu-flut .btn.sm { min-height: 44px; }
+.studio-panel .seg { flex-wrap: wrap; }
+.studio-panel .cell:has(.seg) .cell-t { min-width: 120px; }
+.studio-panel .cell:has(.seg) { flex-wrap: wrap; }
+
+/* Topo */
+.topbar { flex-wrap: wrap; align-items: flex-start; z-index: 25; }
+.studio-panel .panel-body .hrow { flex-wrap: wrap; }
+.studio-panel .hrow > .btn { flex: 1 0 auto; padding: 0 12px; }
+#sec-sun .seg button { padding: 0 8px; }
+.grupo { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px; }
+.topbar .btn.circ { border: 0; box-shadow: none; background: none; color: var(--ink); border-radius: 10px; }
+.topbar .btn.circ[aria-pressed="true"] { background: var(--acento); color: #1b1d21; }
+.topbar .btn.com-hora { width: auto; padding: 0 10px; gap: 6px; font: var(--t-foot); font-weight: 600; }
+.comparar { display: flex; margin: 0 4px; }
+.topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+.conta-btn { background: none; min-height: 44px; min-width: 44px; padding: 0 10px; gap: 6px; border-radius: 10px; }
+.conta-btn .ic { width: 20px; height: 20px; flex: none; }
+.conta-btn .conta-foto:not([hidden]) + .ic { display: none; }
+.conta-menu.grafite { z-index: 30; }
+
+/* Menus suspensos */
+details.menu { position: relative; }
+details.menu > summary {
+  list-style: none; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+  min-width: 44px; min-height: 44px; border-radius: 10px; padding: 0 10px; font: var(--t-foot); font-weight: 600;
+}
+details.menu > summary::-webkit-details-marker { display: none; }
+details.menu > summary:hover, details.menu[open] > summary { background: var(--fill-2); }
+details.menu > summary .ic { width: 20px; height: 20px; flex: none; }
+.menu-flut {
+  position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(320px, calc(100vw - 24px));
+  max-height: min(70vh, calc(100dvh - 140px)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px; text-align: left;
+}
+.menu-flut .group { flex: none; }
+.projeto .menu-flut { left: -3px; right: auto; }
+.projeto > summary .scene-title { max-width: 190px; font-size: .875rem; }
+.projeto .seg.larga { display: flex; }
+.projeto .seg.larga button { flex: 1; }
+.menu-nota { display: block; padding: 0 6px; }
+button.cell { cursor: pointer; font: inherit; }
+
+/* Trilho de ferramentas */
+.tabbar.flutua.grafite, [data-mode=mesa] .tabbar.flutua.grafite { padding: 5px; border-radius: 16px; gap: 2px; }
+.tabbar.flutua.grafite .tab { min-height: 52px; min-width: 44px; padding: 4px 2px; border-radius: 11px; color: var(--ink-2); font-size: .6875rem; font-weight: 600; }
+.tabbar.flutua.grafite .tab .ic { width: 22px; height: 22px; padding: 0; background: none; }
+.tabbar.flutua.grafite .tab[aria-current="page"] { background: var(--acento); color: #1b1d21; }
+.mais-btn { display: none !important; }
+
+/* Painel da direita */
+.studio-panel.grafite { width: min(330px, calc(100vw - 24px)); border-radius: 18px; }
+.studio-panel.grafite.recolhido { transform: translateX(calc(100% + 16px)); }
+/* Sem nada a mostrar, o painel sai: só a cena. */
+.studio-panel:has(#sec-explore.ativa):not(:has(#sala-nova:not([hidden]))),
+.studio-panel:has(#sec-furnish.ativa #selected-furniture-card[style*="none"]) { visibility: hidden; opacity: 0; pointer-events: none; }
+body:has(.studio-panel :is(#sec-explore.ativa)):not(:has(#sala-nova:not([hidden]))) .panel-reopen { display: none; }
+
+/* Barra de baixo: só ao mobiliar */
+.barra-mobiliar {
+  display: none; position: fixed; z-index: var(--z-bar); left: calc(var(--trilho) + 24px); right: 12px; bottom: 12px;
+  border-radius: 18px; padding: 8px 10px; flex-direction: column; gap: 6px;
+}
+body:has(#sec-furnish.ativa) .barra-mobiliar { display: flex; }
+.barra-topo { display: flex; align-items: center; gap: 6px; }
+.barra-titulo { margin-right: auto; padding-left: 4px; white-space: nowrap; }
+.menu.acima .menu-flut { top: auto; bottom: calc(100% + 8px); max-height: min(58vh, 460px); }
+.catalogo { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior: contain; padding: 2px 2px 6px; }
+.catalogo .catalog-btn { flex: 0 0 128px; min-height: 64px; }
+.catalog-btn strong, .catalog-btn span { white-space: normal; overflow-wrap: anywhere; }
+body.barra-recolhida .catalogo { display: none; }
+body.barra-recolhida .barra-mobiliar { left: auto; }
+
+#btn-voltar-paineis { display: none; position: fixed; z-index: 40; right: 12px; bottom: 12px; min-height: 44px; }
+body.limpo :is(.topbar, .tabbar, .studio-panel, .barra-mobiliar, .panel-reopen, .selo-versao, .tool-hint) { display: none !important; }
+body.limpo #btn-voltar-paineis { display: inline-flex; }
+
+/* Distâncias ao vivo */
+#distancias { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+#distancias line { stroke: #25282e; stroke-width: 2; stroke-dasharray: 5 3; }
+#distancias rect { fill: #25282e; }
+#distancias text { fill: #f4f2ed; font: 700 12px 'Red Hat Text', system-ui, sans-serif; text-anchor: middle; }
+#distancias .apertada line { stroke: #f2b705; stroke-width: 3; }
+#distancias .apertada rect { fill: #ffc933; }
+#distancias .apertada text { fill: #1b1d21; }
+
+@media (min-width: 900px) {
+  .tabbar.flutua.grafite, [data-mode=mesa] .tabbar.flutua.grafite {
+    display: flex; flex-direction: column; left: 12px; right: auto; top: 50%; bottom: auto;
+    transform: translateY(-50%); width: var(--trilho); max-height: calc(100vh - 128px); overflow-y: auto;
+  }
+  .tabbar.flutua.grafite .tab { flex: none; width: 100%; }
+  .studio-panel.grafite { top: 72px; bottom: 12px; right: 12px; }
+  .panel-reopen { bottom: 12px; right: 12px; }
+  body:has(#sec-furnish.ativa):not(.barra-recolhida) .studio-panel.grafite { bottom: calc(var(--barra-h, 170px) + 20px); }
+  body:has(#sec-furnish.ativa) .panel-reopen { bottom: calc(var(--barra-h, 170px) + 20px); }
+  /* Sol: fita pequena embaixo, ao centro. */
+  .studio-panel.grafite:has(#sec-sun.ativa) { top: auto; left: calc(var(--trilho) + 24px); right: 12px; margin: 0 auto; width: min(760px, calc(100vw - var(--trilho) - 36px)); max-height: 46vh; }
+  #sec-sun.ativa { display: grid; grid-template-columns: 1.2fr 1fr; align-items: start; }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .topbar .so-pc, .conta-btn #conta-txt { display: none; }
+  .projeto > summary .scene-title { max-width: 120px; }
+}
+
+@media (max-width: 899px) {
+  .topbar { left: 8px; right: 8px; top: max(8px, env(safe-area-inset-top)); gap: 6px; row-gap: 6px; }
+  .topbar-left { order: 1; flex: 1 1 0; min-width: 0; margin-right: auto; }
+  .topbar-left.grupo { flex-grow: 0; flex-basis: auto; max-width: calc(100vw - 250px); }
+  .topbar-actions { order: 2; margin-left: auto; flex-wrap: nowrap; }
+  .topbar-center.grupo { display: flex; order: 3; margin: 0 auto; }
+  .topbar .grupo { gap: 0; }
+  .topbar .btn.circ, .conta-btn { width: 44px; padding: 0; }
+  .comparar, .topbar .so-pc, .topbar .so-cel, .conta-btn #conta-txt { display: none; }
+  .projeto > summary { padding: 0 6px; }
+  .projeto > summary .scene-title { display: block; white-space: normal; line-height: 1.15; max-width: calc(100vw - 290px); font-size: .8125rem; }
+  .projeto .menu-flut { position: fixed; left: 8px; top: 64px; }
+  .menu-flut { position: fixed; right: 8px; top: 64px; }
+  .vistas .menu-flut { top: 116px; }
+  .menu.acima .menu-flut { left: 8px; right: 8px; width: auto; top: auto; bottom: 84px; }
+  #nuvem-aviso:not([hidden]) { position: fixed; z-index: 26; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 122px); min-height: 44px; }
+
+  .tabbar.flutua.grafite {
+    display: grid; grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); left: 8px; right: 8px; width: auto; max-width: none;
+    bottom: calc(8px + env(safe-area-inset-bottom)); transform: none;
+  }
+  .tabbar.flutua.grafite .tab { min-width: 0; }
+  .tabbar .mais-btn { display: flex !important; }
+  .tabbar .tab:not(.principal, .mais-btn) { display: none; order: -1; }
+  body:has([data-env="site"][aria-pressed="true"]) .tabbar .tab.casa { display: none; }
+  body:has([data-env="site"][aria-pressed="true"]) .tabbar .tab.principal-sitio { display: flex; order: 0; }
+  body:has([data-env="site"][aria-pressed="true"]) .tabbar .mais-btn { order: 1; }
+  body.mais .tabbar .tab { display: flex !important; }
+  body.mais :is(.studio-panel, .barra-mobiliar, .panel-reopen) { visibility: hidden; }
+
+  .studio-panel.grafite { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(78px + env(safe-area-inset-bottom)); max-height: 46vh; }
+  .studio-panel.grafite.recolhido { transform: translateY(calc(100% + 100px)); }
+  .panel-reopen { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .barra-mobiliar { left: 8px; right: 8px; bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .barra-titulo { display: none; }
+  .barra-topo { justify-content: space-between; }
+  .catalogo .catalog-btn { flex-basis: 116px; }
+  /* Com a peça selecionada, o painel dela toma o lugar do catálogo (Ocultar devolve o catálogo). */
+  body:has(.studio-panel:not(.recolhido) #sec-furnish.ativa #selected-furniture-card:not([style*="none"])) .barra-mobiliar,
+  body:has(.studio-panel:not(.recolhido) #sec-furnish.ativa #selected-furniture-card:not([style*="none"])) .panel-reopen { display: none; }
+  .selo-versao { top: calc(env(safe-area-inset-top, 0px) + 122px); left: 8px; bottom: auto; }
+  .tool-hint { top: calc(max(8px, env(safe-area-inset-top)) + 158px); white-space: normal; width: max-content; max-width: calc(100vw - 110px); text-align: center; }
+  #btn-voltar-paineis { bottom: 20px; }
+}

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.15.0';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.15.0';
-import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.15.0';
-import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.15.0';
+import { REAL_MODELS, WALL_LIFT } from './geometry.js?v=0.16.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.16.0';
+import { arestasDoGrupo, contornar, linhas, recuarFaces } from './malhas.js?v=0.16.0';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.16.0';
 
 const realCache = new Map();
 /** Ângulo a partir do qual uma dobra do modelo ganha linha. */
