@@ -44,6 +44,26 @@ function simbolo(kind, w, d) {
     return s;
   }
   if (/^cadeira/.test(kind)) return rect(x, y, w, d, ' rx="10"') + line(x, y + d * 0.2, -x, y + d * 0.2);
+  const miolo = (m, extra = '') => rect(x + m, y + m, w - 2 * m, d - 2 * m, extra);
+  if (kind === 'geladeira') return base + line(x, -y - 6, -x, -y - 6) + line(-x - 8, -y - 6, -x - 8, -y) + [0, 60, 120].map((g) => { const a = (g * Math.PI) / 180, r = w * 0.2; return line(-Math.cos(a) * r, -Math.sin(a) * r, Math.cos(a) * r, Math.sin(a) * r); }).join('');
+  if (kind === 'cooktop') return base + [[-0.27, -0.22, 0.16], [0.24, -0.24, 0.13], [-0.25, 0.22, 0.13], [0.22, 0.2, 0.17]].map(([a, b, r]) => circle(a * w, b * d, r * d) + circle(a * w, b * d, 2)).join('');
+  if (kind === 'bancada-granito') return base + circle(w * 0.337, 0, Math.min(21, d * 0.36)) + circle(w * 0.337, 0, 3);
+  if (kind === 'balcao-gavetoes') return base + [1, 2].map((i) => line(x + (i * w) / 3, -y - 5, x + (i * w) / 3, -y)).join('');
+  if (kind === 'torneira') return circle(0, y + 4, 3) + line(0, y + 4, 0, -y);
+  if (kind === 'coifa') return base + rect(-12, y, 24, 24) + line(x, -y, -12, y + 24) + line(-x, -y, 12, y + 24);
+  if (/^aereo|^torre/.test(kind)) return base + xis();
+  if (kind === 'forno' || kind === 'microondas') return base + line(x + 6, 0, -x - 6, 0);
+  if (kind === 'rack-sala') return base + rect(x, y, w * 0.875, d) + line(x + w * 0.4375, y, x + w * 0.4375, -y);
+  if (/^(mesa-redonda|toca|cacto|fonte|alimentador)$/.test(kind)) return circle(0, 0, Math.min(w, d) / 2) + circle(0, 0, Math.min(w, d) * 0.3);
+  if (/^(palmeira|planta-pequena|planta-pendente|arvore-natal-mesa)$/.test(kind)) {
+    const r = Math.min(w, d) / 2;
+    let s = circle(0, 0, r * 0.35);
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; s += line(Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.35, Math.cos(a) * r, Math.sin(a) * r); }
+    return s;
+  }
+  if (kind === 'arranhador') return base + circle(w * 0.1, d * 0.15, w * 0.36) + circle(w * 0.1, d * 0.15, w * 0.24);
+  if (kind === 'carrinho-metal') return base + miolo(4);
+  if (kind === 'cortina-presa') return Array.from({ length: 12 }, (_, i) => line(x + (i * w) / 12, i % 2 ? -y : y, x + ((i + 1) * w) / 12, i % 2 ? y : -y)).join('');
   if (kind === 'banqueta') return circle(0, 0, Math.min(w, d) / 2);
   if (kind === 'mesa-6') {
     const tw = w * 0.9;
@@ -61,10 +81,13 @@ function simbolo(kind, w, d) {
   if (kind === 'luminaria' || kind === 'ventilador') return circle(0, 0, Math.min(w, d) / 2) + circle(0, 0, 4);
   if (/armario|guarda-roupa/.test(kind)) return base + xis();
   if (kind === 'escrivaninha') return base + rect(-22, -y + 4, 44, 36, ' rx="10"');
-  if (/tv$|^quadro|^espelho|^cortina/.test(kind)) return rect(x, y, w, Math.max(d, 4));
-  if (kind === 'tapete') return rect(x, y, w, d, ' stroke-dasharray="8 6" fill="none"');
+  if (/^tv|tv$|^quadr|^espelho|^cortina|^painel-liso/.test(kind)) return rect(x, y, w, Math.max(d, 4));
+  if (/^tapete/.test(kind)) return rect(x, y, w, d, ' stroke-dasharray="8 6" fill="none"');
   return base;
 }
+
+/** Tapete embaixo de tudo; o resto na ordem da altura. */
+const ordem = (f) => (/^tapete/.test(f.kind) ? -1 : Number(f.elevation) || 0);
 
 function movel(f, ox, oy) {
   const w = f.width * S;
@@ -171,11 +194,13 @@ function andarSvg(plan, rooms, andar, furniture, b, top) {
   let fixos = '';
   for (const f of (plan.fixtures || []).filter((x) => andarDe(x) === andar)) {
     const alto = f.y >= 1.2;
-    fixos += `<g fill="${alto ? 'none' : '#e6e8ea'}" stroke="#6b737c" stroke-width="1.2"${alto ? ' stroke-dasharray="6 4"' : ''}><title>${esc(f.name)}</title>${rect(X(f.x), Y(f.z), f.w * S, f.d * S)}</g>`;
+    if (alto && f.kind === 'parede') continue; // verga: já é parede no desenho
+    const obra = f.kind === 'parede' || f.kind === 'placa';
+    fixos += `<g fill="${alto ? 'none' : obra ? '#111111' : '#e6e8ea'}" stroke="#6b737c" stroke-width="1.2"${alto ? ' stroke-dasharray="6 4"' : ''}><title>${esc(f.name)}</title>${rect(X(f.x), Y(f.z), f.w * S, f.d * S)}</g>`;
   }
 
   const moveis = [...furniture]
-    .sort((x, y) => (x.kind === 'tapete' ? -1 : y.kind === 'tapete' ? 1 : (x.elevation || 0) - (y.elevation || 0)))
+    .sort((x, y) => ordem(x) - ordem(y))
     .map((f) => movel(f, ox, oy))
     .join('');
 

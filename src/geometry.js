@@ -30,6 +30,7 @@ export const WALL_FINISHES = [
 
 export const FLOOR_FINISHES = [
   { id: 'wood-light', name: 'Madeira Clara', type: 'wood', color: '#d6c1a5' },
+  { id: 'assoalho', name: 'Assoalho', type: 'assoalho', color: '#9b7961' },
   { id: 'wood-walnut', name: 'Nogueira', type: 'wood', color: '#9c7858' },
   { id: 'porcelain', name: 'Porcelanato Areia', type: 'tile', color: '#e6e1d8' },
   { id: 'concrete', name: 'Cimento Queimado', type: 'concrete', color: '#c7c9cc' },
@@ -41,6 +42,17 @@ export const REAL_MODELS = {
   'rack-nicho': { file: 'assets/moveis/rack-sala.glb', fallback: 'rack', tint: 'efeeeb' },
   'mesa-toalha': { file: 'assets/moveis/mesa-toalha.glb', fallback: 'mesa-centro', tint: 'ece6da' },
   'cadeira-concha': { file: 'assets/moveis/cadeira-concha.glb', fallback: 'cadeira', tint: 'e4decf' },
+};
+
+/** Altura padrão da base das peças de parede ou de bancada (m). */
+export const WALL_LIFT = {
+  tv: 1.05, quadro: 1.35, espelho: 0.8,
+  'bancada-granito': 0.85, torneira: 0.88, cooktop: 0.88, coifa: 1.67, 'aereo-vidro': 1.42, forno: 0.72,
+  microondas: 1.34, utensilios: 0.88, escorredor: 0.88, 'armario-alto': 1.82, garrafas: 2.18, 'porta-retrato': 0.95,
+  concha: 0.95, difusor: 0.95, estrela: 1.81, interfone: 1.29, 'arvore-madeira': 0.74, 'arranhador-parede': 0.19,
+  'arvore-natal-mesa': 0.62, 'planta-pequena': 0.45, 'tv-articulada': 0.99, prateleira: 1.75, quadrinho: 1.82, 'quadrinho-frase': 1.82,
+  'planta-pendente': 1.82, ar: 2.32, 'quadro-fotos': 1.3, peixe: 1.1, meia: 1.35, 'quadro-luz': 1.4,
+  camera: 1.02, arandela: 1.98,
 };
 
 export const FURNITURE_CATALOG = [
@@ -74,6 +86,54 @@ export const FURNITURE_CATALOG = [
   { id: 'tapete', kind: 'tapete', name: 'Tapete', width: 2.0, depth: 1.4, height: 0.01, color: '#d5cdc0' },
   { id: 'cortina', kind: 'cortina', name: 'Cortina', width: 1.6, depth: 0.12, height: 2.5, color: '#e6dfd5' },
   { id: 'ventilador', kind: 'ventilador', name: 'Ventilador', width: 0.42, depth: 0.38, height: 1.25, color: '#cbd3db' },
+  { id: 'balcao-gavetoes', kind: 'balcao-gavetoes', name: 'Balcão com gavetões', width: 2.08, depth: 0.56, height: 0.85, color: '#9b8470' },
+  { id: 'bancada-granito', kind: 'bancada-granito', name: 'Bancada de granito com cuba', width: 2.08, depth: 0.58, height: 0.03, color: '#24272b' },
+  { id: 'torneira', kind: 'torneira', name: 'Torneira alta', width: 0.12, depth: 0.2, height: 0.29, color: '#d3d6da' },
+  { id: 'cooktop', kind: 'cooktop', name: 'Cooktop de vidro 4 bocas', width: 0.6, depth: 0.46, height: 0.04, color: '#0d0f12' },
+  { id: 'coifa', kind: 'coifa', name: 'Coifa inox', width: 0.6, depth: 0.46, height: 0.95, color: '#cfd2d5' },
+  { id: 'aereo-vidro', kind: 'aereo-vidro', name: 'Armário aéreo com vidro', width: 1.01, depth: 0.3, height: 0.84, color: '#9b8470' },
+  { id: 'torre-fornos', kind: 'torre-fornos', name: 'Torre para fornos', width: 0.75, depth: 0.54, height: 2.31, color: '#9b8470' },
+  { id: 'forno', kind: 'forno', name: 'Forno embutido', width: 0.64, depth: 0.07, height: 0.58, color: '#d3d6da' },
+  { id: 'microondas', kind: 'microondas', name: 'Micro-ondas embutido', width: 0.69, depth: 0.07, height: 0.5, color: '#d3d6da' },
+  { id: 'utensilios', kind: 'utensilios', name: 'Pote de utensílios', width: 0.1, depth: 0.1, height: 0.3, color: '#1b1d20' },
+  { id: 'escorredor', kind: 'escorredor', name: 'Escorredor com pratos', width: 0.3, depth: 0.27, height: 0.27, color: '#eceae4' },
+  { id: 'geladeira', kind: 'geladeira', name: 'Geladeira com ímãs', width: 0.71, depth: 0.68, height: 1.78, color: '#a7a29b' },
+  { id: 'armario-alto', kind: 'armario-alto', name: 'Armário alto (sobre a geladeira)', width: 0.77, depth: 0.66, height: 0.4, color: '#9b8470' },
+  { id: 'armario-vidro', kind: 'armario-vidro', name: 'Armário com portas de vidro', width: 0.87, depth: 0.42, height: 2.56, color: '#f0f0ec' },
+  { id: 'garrafas', kind: 'garrafas', name: 'Garrafas e copos', width: 0.74, depth: 0.1, height: 0.23, color: '#0d0f12' },
+  { id: 'porta-retrato', kind: 'porta-retrato', name: 'Porta-retrato', width: 0.15, depth: 0.04, height: 0.2, color: '#b9914a' },
+  { id: 'concha', kind: 'concha', name: 'Imagem religiosa em concha', width: 0.12, depth: 0.06, height: 0.14, color: '#efece4' },
+  { id: 'difusor', kind: 'difusor', name: 'Difusor de varetas', width: 0.05, depth: 0.05, height: 0.25, color: '#1b1d20' },
+  { id: 'tapete-borda', kind: 'tapete-borda', name: 'Tapete com borda', width: 0.6, depth: 1.8, height: 0.012, color: '#a9adb2' },
+  { id: 'estrela', kind: 'estrela', name: 'Estrela decorativa', width: 0.32, depth: 0.03, height: 0.32, color: '#f4f2ea' },
+  { id: 'interfone', kind: 'interfone', name: 'Interfone', width: 0.09, depth: 0.05, height: 0.22, color: '#f4f4f2' },
+  { id: 'carrinho-metal', kind: 'carrinho-metal', name: 'Carrinho de metal', width: 0.79, depth: 0.34, height: 0.74, color: '#26282b' },
+  { id: 'arvore-madeira', kind: 'arvore-madeira', name: 'Árvore de madeira', width: 0.18, depth: 0.03, height: 0.26, color: '#6d4a36' },
+  { id: 'arranhador', kind: 'arranhador', name: 'Arranhador de gatos', width: 0.46, depth: 0.46, height: 0.99, color: '#474c59' },
+  { id: 'arranhador-parede', kind: 'arranhador-parede', name: 'Arranhador de sisal', width: 0.12, depth: 0.06, height: 0.49, color: '#d8c9a4' },
+  { id: 'alimentador', kind: 'alimentador', name: 'Alimentador de gatos', width: 0.19, depth: 0.19, height: 0.3, color: '#f2f2ef' },
+  { id: 'fonte', kind: 'fonte', name: 'Fonte de água para gatos', width: 0.2, depth: 0.2, height: 0.18, color: '#f2f2ef' },
+  { id: 'palmeira', kind: 'palmeira', name: 'Palmeira em vaso', width: 0.5, depth: 0.5, height: 0.75, color: '#cfcbc3' },
+  { id: 'mesa-redonda', kind: 'mesa-redonda', name: 'Mesa lateral redonda', width: 0.41, depth: 0.41, height: 0.62, color: '#7a4a2c' },
+  { id: 'arvore-natal-mesa', kind: 'arvore-natal-mesa', name: 'Árvore de Natal de mesa', width: 0.24, depth: 0.24, height: 0.52, color: '#c4283a' },
+  { id: 'cacto', kind: 'cacto', name: 'Arranhador cacto', width: 0.3, depth: 0.3, height: 0.58, color: '#3f8f55' },
+  { id: 'toca', kind: 'toca', name: 'Toca de gatos', width: 0.55, depth: 0.5, height: 0.28, color: '#232427' },
+  { id: 'painel-liso', kind: 'painel-liso', name: 'Painel de madeira lisa', width: 2.02, depth: 0.07, height: 2.25, color: '#66574f' },
+  { id: 'rack-sala', kind: 'rack-sala', name: 'Rack branco com base', width: 2, depth: 0.45, height: 0.45, color: '#f0f0ec' },
+  { id: 'planta-pequena', kind: 'planta-pequena', name: 'Planta pequena', width: 0.22, depth: 0.22, height: 0.18, color: '#dfe3e0' },
+  { id: 'tv-articulada', kind: 'tv-articulada', name: 'TV em braço articulado', width: 1.23, depth: 0.05, height: 0.69, color: '#1b1d20' },
+  { id: 'prateleira', kind: 'prateleira', name: 'Prateleira', width: 1.02, depth: 0.2, height: 0.07, color: '#f0f0ec' },
+  { id: 'quadrinho', kind: 'quadrinho', name: 'Quadrinho', width: 0.15, depth: 0.02, height: 0.2, color: '#b9a88f' },
+  { id: 'quadrinho-frase', kind: 'quadrinho-frase', name: 'Quadrinho com frase', width: 0.17, depth: 0.02, height: 0.24, color: '#f4f2ee' },
+  { id: 'planta-pendente', kind: 'planta-pendente', name: 'Planta pendente', width: 0.26, depth: 0.2, height: 0.18, color: '#5d8a55' },
+  { id: 'ar', kind: 'ar', name: 'Ar-condicionado', width: 0.85, depth: 0.22, height: 0.29, color: '#f4f4f2' },
+  { id: 'cortina-presa', kind: 'cortina-presa', name: 'Cortina presa com flores', width: 1.95, depth: 0.08, height: 2.5, color: '#b7c0cb' },
+  { id: 'quadro-fotos', kind: 'quadro-fotos', name: 'Quadro de fotos', width: 1.05, depth: 0.03, height: 0.58, color: '#2b2b2d' },
+  { id: 'peixe', kind: 'peixe', name: 'Peixe de madeira', width: 0.27, depth: 0.03, height: 0.7, color: '#5b3424' },
+  { id: 'meia', kind: 'meia', name: 'Meia da porta', width: 0.16, depth: 0.03, height: 0.34, color: '#1d1d20' },
+  { id: 'quadro-luz', kind: 'quadro-luz', name: 'Quadros de energia', width: 0.6, depth: 0.03, height: 0.4, color: '#f2f1ec' },
+  { id: 'camera', kind: 'camera', name: 'Câmera da parede', width: 0.06, depth: 0.08, height: 0.1, color: '#222428' },
+  { id: 'arandela', kind: 'arandela', name: 'Arandela de quadrinhos', width: 0.22, depth: 0.05, height: 0.16, color: '#8a5a38' },
 ];
 
 export function snapValue(v, step = 0.1) {
@@ -167,6 +227,19 @@ export function isTuckedChair(a, b) {
   return chair.x < t.minX || chair.x > t.maxX || chair.z < t.minZ || chair.z > t.maxZ;
 }
 
+/** Objetos que moram dentro do nicho do armário de vidro. */
+const NO_NICHO = ['garrafas', 'porta-retrato', 'concha', 'difusor', 'quadrinho', 'quadrinho-frase'];
+const base = (f) => Number(f.elevation ?? WALL_LIFT[f.kind] ?? 0);
+
+/** Os dois móveis ocupam o mesmo espaço? Tapete, peça acima da outra, cadeira sob a mesa e objeto no nicho não contam. */
+export function sobrepostos(a, b) {
+  if (a.height <= 0.03 || b.height <= 0.03) return false;
+  if (base(a) >= base(b) + b.height - 0.01 || base(b) >= base(a) + a.height - 0.01) return false;
+  if (isTuckedChair(a, b)) return false;
+  if ([[a, b], [b, a]].some(([x, y]) => x.kind === 'armario-vidro' && NO_NICHO.includes(y.kind))) return false;
+  return checkCollision(getOrientedFootprintBox(a), getOrientedFootprintBox(b));
+}
+
 export function checkCollision(boxA, boxB, margin = 0.005) {
   if (!boxA || !boxB) return false;
   return (
@@ -205,14 +278,14 @@ export function runErgonomicsChecks(furnitureItems = [], roomBounds = null, door
       const a = boxes[i];
       const b = boxes[j];
       if (isTuckedChair(a.item, b.item)) continue;
-      if (checkCollision(a.box, b.box)) {
+      if (sobrepostos(a.item, b.item)) {
         findings.push({
           severity: 'bad',
           title: `Sobreposição: ${a.item.name} e ${b.item.name}`,
           detail: 'Os dois móveis estão ocupando o mesmo espaço.',
           itemId: a.item.id,
         });
-      } else {
+      } else if ([a.item, b.item].every((f) => base(f) < 0.1 && f.height > 0.3)) { // passagem é entre peças do chão
         const gap = horizontalGap(a.box, b.box);
         if (gap > 0.02 && gap < 0.6) {
           findings.push({
@@ -353,7 +426,8 @@ export function computeCutFillVolume(plateau, heightFn = sampleTerrainHeight, st
   };
 }
 
-export function computeSunPosition(lat, lon, month, hour) {
+/** Sol na hora local. `giro`: azimute (graus) para onde aponta o -z da planta; 0 = norte no alto. */
+export function computeSunPosition(lat, lon, month, hour, giro = 0) {
   const rad = Math.PI / 180;
   const m = Math.min(12, Math.max(1, Number(month) || 6));
   const h = Math.min(24, Math.max(0, Number(hour) || 12));
@@ -379,7 +453,7 @@ export function computeSunPosition(lat, lon, month, hour) {
   let azDeg = Math.acos(Math.min(1, Math.max(-1, cosAz))) / rad;
   if (hourAngle > 0) azDeg = 360 - azDeg;
 
-  const azR = azDeg * rad;
+  const azR = (azDeg - (Number(giro) || 0)) * rad;
   const cosEl = Math.cos(elevR);
   const x = cosEl * Math.sin(azR);
   const y = Math.sin(elevR);

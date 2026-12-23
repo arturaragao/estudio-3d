@@ -24,6 +24,60 @@ function createCanvasTexture(key, drawFn, repeatX = 1, repeatY = 1) {
   return tex;
 }
 
+/** Textura desenhada uma vez e guardada; `repete` vezes por unidade de UV. */
+export function canvasTexture(chave, tamanho, desenhar, repete = 1) {
+  if (textureCache.has(chave)) return textureCache.get(chave);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = tamanho;
+  desenhar(canvas.getContext('2d'), tamanho);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repete, repete);
+  tex.anisotropy = 8;
+  tex.userData = { isCached: true };
+  textureCache.set(chave, tex);
+  return tex;
+}
+
+let semente = 7;
+const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+export function veios(g, x, y, w, h, n, alfa) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  for (let i = 0; i < n; i++) {
+    const vx = x + rnd() * w, amp = 2 + rnd() * 8, fase = rnd() * 6;
+    g.strokeStyle = `rgba(${rnd() > 0.3 ? '70,46,28' : '255,240,215'},${alfa * (0.3 + rnd())})`;
+    g.lineWidth = 0.6 + rnd() * 2.2;
+    g.beginPath();
+    for (let t = 0; t <= 1.001; t += 0.05) g.lineTo(vx + Math.sin(t * 5 + fase) * amp, y + t * h);
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** Assoalho: ladrilho de 2,4 m, réguas de 20 cm ao longo de z. A UV do piso precisa estar em metros. */
+function getAssoalhoTexture(base) {
+  const c = new THREE.Color(base).getHex(THREE.SRGBColorSpace);
+  const tom = (k) => `rgb(${[16, 8, 0].map((s) => Math.min(255, Math.round(((c >> s) & 255) * k))).join(',')})`;
+  return canvasTexture(`assoalho-${base}`, matchMedia('(max-width: 820px)').matches ? 1024 : 2048, (g, s) => {
+    const lw = s / 12, juntas = [];
+    for (let i = 0; i < 12; i++) {
+      for (let y = -rnd() * s * 0.5; y < s;) {
+        const len = s * (0.38 + rnd() * 0.35), k = 0.93 + rnd() * 0.12;
+        for (const dy of [0, s, -s]) { g.fillStyle = tom(k); g.fillRect(i * lw, y + dy, lw, Math.min(len, s)); }
+        veios(g, i * lw, y, lw, len, 16, 0.1);
+        juntas.push([i * lw, y]);
+        y += len;
+      }
+      g.fillStyle = 'rgba(70,45,25,0.35)'; g.fillRect(i * lw, 0, 2, s);
+    }
+    for (const [x, y] of juntas) g.fillRect(x, (y + s) % s, lw, 2);
+  }, 1 / 2.4);
+}
+
+/** Azulejo branco 45 x 30 cm: só a junta aparece (UV já em azulejos). */
+export const getAzulejoTexture = () => canvasTexture('azulejo', 512, (g, s) => { g.fillStyle = '#f3f3f0'; g.fillRect(0, 0, s, s); g.fillStyle = '#cfcfca'; g.fillRect(0, 0, 5, s); g.fillRect(0, 0, s, 7); });
+
 export function getWoodTexture(baseHex = '#d6c1a5', repeatX = 3, repeatY = 3) {
   return createCanvasTexture(`wood-${baseHex}`, (ctx, w, h) => {
     ctx.fillStyle = baseHex;
@@ -156,6 +210,7 @@ export function createSurfaceMaterial({ m, c }) {
 
 export function createFloorMaterial(finish) {
   const color = finish?.color || '#d6c1a5';
+  if (finish?.type === 'assoalho') return new THREE.MeshStandardMaterial({ map: getAssoalhoTexture(color), roughness: 0.42, metalness: 0 });
   if (finish?.type === 'tile') {
     return new THREE.MeshStandardMaterial({
       map: getTileTexture(color, 5, 4),

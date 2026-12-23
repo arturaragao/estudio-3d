@@ -1,40 +1,49 @@
 import * as THREE from 'three';
+import { fundir } from './malhas.js?v=0.14.0';
 import { splitFloors } from './floorplan.js?v=0.14.0';
 
 /**
- * Luminárias do apê (trilho com spots, pendente, plafons) e modos de luz (dia, fim de tarde, noite).
- * As luzes internas não fazem sombra para ficar leve em placa de vídeo fraca.
- * plan.lights (opcional): [{ kind: 'plafon'|'pendente'|'trilho', room?, x, z, len?, axis? }]
+ * Luminárias do apê (trilho com spots, pendente de vidro âmbar, plafons) e modos de luz (dia, fim de tarde, noite).
+ * Com a câmera andando cada luminária é uma luz sem sombra; parada, o refinamento (refino.js) usa `lampadas`,
+ * uma por uma, com sombra.
+ * plan.lights (opcional): [{ kind: 'plafon'|'pendente'|'trilho', room?, x, z, len?, axis?, spots?, mira?, canopla? }]
  * Sem plan.lights, cada cômodo ganha um plafon no centro.
  */
 export const LIGHT_MODES = {
-  dia: { label: 'Dia', hemi: 0.65, sun: 1, interior: 0, bg: 0xe8eff5, exposure: 1.06 },
-  tarde: { label: 'Fim de tarde', hemi: 0.32, sun: 0.55, interior: 0.6, bg: 0xf1d9c2, exposure: 1.0 },
-  noite: { label: 'Noite', hemi: 0.03, sun: 0, interior: 1, bg: 0x141b26, exposure: 1.0 },
+  dia: { label: 'Dia', hemi: 1.9, sun: 2.1, enche: 1.0, interior: 0, parede: 0.13, env: 0.12, bg: 0xf1f0ed, exposure: 1.0, solCor: 0xfff0dc },
+  tarde: { label: 'Fim de tarde', hemi: 0.95, sun: 1.5, enche: 0.45, interior: 0.6, parede: 0.05, env: 0.1, bg: 0xf1d9c2, exposure: 1.0, solCor: 0xffc890 },
+  noite: { label: 'Noite', hemi: 0.22, sun: 0, enche: 0.05, interior: 1, parede: 0, env: 0.03, bg: 0x141a2c, exposure: 1.1, solCor: 0x7f97cf },
 };
 
-const WARM = 0xffd9a8; // ~3000 K
+const LUZ = 0xffeedd; // ~3000 K já com o olho adaptado: branco quente, sem lavar o piso de laranja
 
 function buildFloorLights(plan) {
   const group = new THREE.Group();
   group.name = 'Luminarias';
+  const corpos = new THREE.Group(); // some na vista de cima; as luzes ficam
+  const plafons = new THREE.Group();
+  plafons.userData.plafons = true;
+  group.add(corpos, plafons);
   const H = plan.height;
   const lights = [];
-  const glowMats = [];
-  const blackMat = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.5, metalness: 0.4 });
+  const lampadas = [];
+  const preto = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.45, metalness: 0.4 });
+  const branco = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.6 });
+  const acesa = new THREE.MeshStandardMaterial({ color: 0xaaa79f, emissive: new THREE.Color(LUZ), emissiveIntensity: 0, roughness: 0.3 });
+  const ambar = new THREE.MeshStandardMaterial({ color: 0xd0b07a, emissive: 0xffb765, emissiveIntensity: 0, transparent: true, opacity: 0.42, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  ambar.userData.reflexo = 1;
 
-  const glow = () => {
-    const m = new THREE.MeshStandardMaterial({ color: 0xfff6e8, emissive: new THREE.Color(WARM), emissiveIntensity: 0, roughness: 0.4 });
-    glowMats.push(m);
-    return m;
-  };
+  const rascunho = new THREE.Group();
+  const rascunhoPlafons = new THREE.Group();
+  const por = (geo, mat, x, y, z, destino = rascunho) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (mat !== ambar && mat !== acesa) m.userData.linha = 40; destino.add(m); return m; };
   const point = (x, y, z, power, distance) => {
-    const l = new THREE.PointLight(WARM, 0, distance, 2);
+    const l = new THREE.PointLight(LUZ, 0, distance, 1.7);
     l.position.set(x, y, z);
     l.userData.power = power;
     group.add(l);
     lights.push(l);
   };
+  const lampada = (x, y, z, forca, angulo, mira = { x: 0, z: 0 }) => lampadas.push({ p: [x, y, z], alvo: [x + mira.x, 0, z + mira.z], forca, angulo });
 
   const specs = plan.lights?.length
     ? plan.lights
@@ -49,46 +58,59 @@ function buildFloorLights(plan) {
   for (const s of specs) {
     if (s.kind === 'trilho') {
       const len = s.len || 2;
-      const alongX = s.axis !== 'z';
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(alongX ? len : 0.035, 0.03, alongX ? 0.035 : len), blackMat);
-      bar.position.set(s.x, H - 0.015, s.z);
-      group.add(bar);
-      const n = Math.max(2, Math.round(len / 0.6));
+      const dx = s.axis !== 'z' ? 1 : 0;
+      const dz = 1 - dx;
+      por(new THREE.BoxGeometry(dx ? len : 0.034, 0.022, dz ? len : 0.034), preto, s.x, H - 0.012, s.z);
+      const n = s.spots || Math.max(2, Math.round(len / 0.6));
       for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n - 0.5;
-        const px = alongX ? s.x + t * len : s.x;
-        const pz = alongX ? s.z : s.z + t * len;
-        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 14), blackMat);
-        can.position.set(px, H - 0.1, pz);
-        group.add(can);
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 14), glow());
-        lens.rotation.x = Math.PI / 2;
-        lens.position.set(px, H - 0.161, pz);
-        group.add(lens);
+        const t = ((i + 0.5) / n - 0.5) * len * 0.97;
+        const x = s.x + dx * t;
+        const z = s.z + dz * t;
+        por(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 8), preto, x, H - 0.042, z).userData.linha = 0;
+        por(new THREE.CylinderGeometry(0.022, 0.036, 0.075, 18), preto, x, H - 0.097, z);
+        por(new THREE.SphereGeometry(0.031, 14, 10), acesa, x, H - 0.145, z);
+        lampada(x, H - 0.19, z, 3.1, 0.98, s.mira);
       }
-      point(s.x, H - 0.25, s.z, 50 * Math.min(1.6, areaOf(s) / 8), 7);
+      point(s.x, H - 0.3, s.z, 1.4 * n, 7);
     } else if (s.kind === 'pendente') {
       const drop = s.drop ?? 0.85;
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, drop, 6), blackMat);
-      cord.position.set(s.x, H - drop / 2, s.z);
-      const shade = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glow());
-      shade.position.set(s.x, H - drop - 0.08, s.z);
-      group.add(cord, shade);
-      point(s.x, H - drop - 0.2, s.z, 30, 5);
+      const y = H - drop;
+      const c = s.canopla || s;
+      por(new THREE.CylinderGeometry(0.05, 0.05, 0.025, 24), preto, c.x, H - 0.013, c.z);
+      if (s.canopla) { // fio em arco da canopla até o gancho
+        const pts = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return new THREE.Vector3(c.x + (s.x - c.x) * t, H - 0.03 - Math.sin(t * Math.PI) * 0.16, c.z + (s.z - c.z) * t); });
+        por(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0035, 6), preto, 0, 0, 0).userData.linha = 0;
+      }
+      por(new THREE.CylinderGeometry(0.0035, 0.0035, drop - 0.12, 6), preto, s.x, H - (drop - 0.12) / 2, s.z).userData.linha = 0;
+      por(new THREE.CylinderGeometry(0.02, 0.024, 0.07, 16), preto, s.x, y + 0.1, s.z);
+      por(new THREE.SphereGeometry(0.082, 28, 18), ambar, s.x, y, s.z);
+      por(new THREE.SphereGeometry(0.026, 14, 10), acesa, s.x, y + 0.01, s.z);
+      lampada(s.x, y - 0.03, s.z, 4, 1.32);
+      point(s.x, y - 0.1, s.z, 2.4, 5);
     } else {
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.05, 24), glow());
-      disc.position.set(s.x, H - 0.025, s.z);
-      group.add(disc);
-      point(s.x, H - 0.3, s.z, 45 * Math.min(1.5, areaOf(s) / 8), 6);
+      por(new THREE.CylinderGeometry(0.16, 0.17, 0.05, 28), branco, s.x, H - 0.025, s.z, rascunhoPlafons);
+      por(new THREE.CylinderGeometry(0.145, 0.145, 0.006, 28), acesa, s.x, H - 0.052, s.z, rascunhoPlafons);
+      const k = Math.min(1.5, Math.max(0.6, areaOf(s) / 8));
+      lampada(s.x, H - 0.09, s.z, 6.5 * k, 1.35);
+      point(s.x, H - 0.3, s.z, 4.8 * k, 6);
     }
   }
+  fundir(rascunho, corpos);
+  fundir(rascunhoPlafons, plafons);
+  group.traverse((o) => { o.castShadow = false; });
 
   return {
     group,
+    corpos: [corpos, plafons],
     lights,
+    lampadas,
     setLevel(level) {
-      for (const l of lights) l.intensity = l.userData.power * level;
-      for (const m of glowMats) m.emissiveIntensity = level > 0 ? 1.6 * Math.max(0.4, level) : 0;
+      for (const l of lights) {
+        l.intensity = l.userData.power * level;
+        l.visible = level > 0; // apagada não pesa no desenho de dia
+      }
+      acesa.emissiveIntensity = level > 0 ? 7 * Math.max(0.4, level) : 0;
+      ambar.emissiveIntensity = level * 0.9;
     },
   };
 }
@@ -107,7 +129,9 @@ export function buildPlanLights(plan) {
   });
   return {
     group,
+    corpos: parts.flatMap((p) => p.corpos),
     lights: parts.flatMap((p) => p.lights),
+    lampadas: parts.flatMap((p, i) => p.lampadas.map((l) => ({ ...l, p: [l.p[0], l.p[1] + floors[i].y, l.p[2]], alvo: [l.alvo[0], floors[i].y, l.alvo[2]] }))),
     setLevel(level) {
       for (const p of parts) p.setLevel(level);
     },
@@ -118,12 +142,14 @@ export function buildPlanLights(plan) {
 export function buildCeilings(plan) {
   const group = new THREE.Group();
   group.name = 'Tetos';
-  const mat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.95, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xeeeeea, emissive: 0xeeeeea, emissiveIntensity: 0, roughness: 1, side: THREE.DoubleSide });
+  mat.userData.parede = true;
   for (const f of splitFloors(plan)) for (const r of f.plan.rooms) {
     if (r.status === 'remover') continue;
     const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.04, r.d), mat);
     m.position.set(r.x + r.w / 2, f.y + plan.height + 0.02, r.z + r.d / 2);
-    m.receiveShadow = true;
+    m.castShadow = true;
+    m.receiveShadow = false;
     group.add(m);
   }
   group.visible = false;

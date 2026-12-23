@@ -10,7 +10,7 @@ import {
   serializeProject,
 } from './geometry.js?v=0.14.0';
 import { StudioEngine } from './studio-engine.js?v=0.14.0';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.14.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.14.0';
 import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.14.0';
 import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.14.0';
 import { buildPlan } from './plan-builder.js?v=0.14.0';
@@ -40,6 +40,7 @@ new MutationObserver((muts) => {
 window.addEventListener('load', () => document.querySelectorAll('.seg').forEach(sincronizarSeg));
 
 const STORAGE_KEY = 'estudio3d_projeto_v1';
+const COPIA_KEY = 'estudio3d_antes_da_sala_nova';
 const THEME_KEY = 'estudio3d_tema';
 const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -1622,7 +1623,7 @@ async function applySiteFiles(files, { save = true } = {}) {
   const planRaw = files.planta ? JSON.parse(files.planta) : pack.plan?.inline;
   if (planRaw && pack.plan) {
     const plan = sanitizePlan(planRaw);
-    planObject = buildPlan(planParaVista(plan, engine.planView)).root;
+    planObject = buildPlan(planParaVista(plan, engine.planView), { contorno: false }).root;
     planInfo = plan;
   }
   sitePack = pack;
@@ -2484,7 +2485,19 @@ function saveToLocal() {
   }
 }
 
-function applyLoadedProject(parsed) {
+function applyLoadedProject(lido) {
+  const { aviso, ...atual } = atualizarProjeto(lido.plan, lido.furniture);
+  const parsed = { ...lido, ...atual };
+  if (aviso) {
+    try {
+      if (!localStorage.getItem(COPIA_KEY)) localStorage.setItem(COPIA_KEY, serializeProject(lido)); // cópia do projeto como estava
+    } catch {
+      // Sem espaço para a cópia: segue sem ela
+    }
+    setTimeout(() => window.kitui?.toast(aviso === 'sala-nova'
+      ? 'Sala e cozinha novas. O que você tinha mudado foi mantido.'
+      : 'Mantive a sala com as suas paredes. Para ver a sala nova, use Abrir e escolha Apto 2 quartos.'), 600);
+  }
   sceneName = parsed.sceneName;
   sceneTitleEl.textContent = sceneName;
   cityKey = parsed.city;
@@ -2516,7 +2529,7 @@ function applyLoadedProject(parsed) {
     engine.loadDemoRoom({ wallFinish, floorFinish });
   }
   updatePlanUI();
-  engine.importState({ ...parsed, furniture: upgradeSavedFurniture(parsed.plan?.id, parsed.furniture) });
+  engine.importState({ ...parsed, furniture: parsed.furniture });
   if (isRestoringHistory) guardarAjuste(); // desfazer também desfaz o ajuste guardado
   refreshSplatPanel();
   buildFinishesUI();
