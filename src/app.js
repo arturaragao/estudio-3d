@@ -1,3 +1,4 @@
+import { iniciarNovidades } from './novidades.js?v=0.14.1';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -8,19 +9,19 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.14.0';
-import { StudioEngine } from './studio-engine.js?v=0.14.0';
-import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.14.0';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.14.0';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.14.0';
-import { buildPlan } from './plan-builder.js?v=0.14.0';
-import { planParaVista } from './scenarios.js?v=0.14.0';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.14.0';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.14.0';
-import { planta2dSVG } from './planta2d.js?v=0.14.0';
-import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.14.0';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.14.0';
-import { criarEditorSitio } from './site-editor.js?v=0.14.0';
+} from './geometry.js?v=0.14.1';
+import { StudioEngine } from './studio-engine.js?v=0.14.1';
+import { PLAN_PENDING, PLAN_PRESETS, upgradeSavedFurniture } from './plan-presets.js?v=0.14.1';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.14.1';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.14.1';
+import { buildPlan } from './plan-builder.js?v=0.14.1';
+import { planParaVista } from './scenarios.js?v=0.14.1';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.14.1';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.14.1';
+import { planta2dSVG } from './planta2d.js?v=0.14.1';
+import { ESPERA_SUBIDA_MS, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.14.1';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.14.1';
+import { criarEditorSitio } from './site-editor.js?v=0.14.1';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -2640,3 +2641,5 @@ passo('cmdk', () => {
 });
 
 window.__estudioReady = true;
+
+iniciarNovidades();
