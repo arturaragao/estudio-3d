@@ -1,6 +1,24 @@
 {
   "versoes": [
     {
+      "v": "0.21.0",
+      "data": "23/12/2026",
+      "itens": [
+        {
+          "t": "Casa e terreno num lugar só",
+          "como": "No modo Sítio, a casa mobiliada aparece dentro do terreno. Chegue andando por uma das portas, passe pelos cômodos e saia por outra; de fora dá para ver o interior pelas janelas."
+        },
+        {
+          "t": "Entrar e sair sem escurecer",
+          "como": "Entrar na casa e Sair da casa levam você para dentro e para a frente da porta no mesmo passeio, com o céu e o jardim sempre à vista. À noite, a casa fica acesa."
+        },
+        {
+          "t": "Mudou na planta, mudou no terreno",
+          "como": "O que você troca em Editar planta da casa aparece também no terreno."
+        }
+      ]
+    },
+    {
       "v": "0.20.1",
       "data": "23/12/2026",
       "itens": [

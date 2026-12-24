@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.20.1';
-import { pointInPolygon } from './site-pack.js?v=0.20.1';
-import { FRAGMENTO_AGUA, aplicarEfeito, criarAcabamento, criarValores } from './modelo-luz.js?v=0.20.1';
+import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.21.0';
+import { pointInPolygon } from './site-pack.js?v=0.21.0';
+import { montarInterior } from './casa-dentro.js?v=0.21.0';
+import { distanciaDaCasa, naCasa, oQueMostrar } from './casa-encaixe.js?v=0.21.0';
+import { FRAGMENTO_AGUA, aplicarEfeito, criarAcabamento, criarValores } from './modelo-luz.js?v=0.21.0';
 
 /**
  * Motor do modelo fiel: monta a cena a partir do pacote de dados (modelo-pacote.js) e a desenha com a câmera do Estúdio.
@@ -36,6 +38,8 @@ export class ModeloFiel {
     this.firmes = 0;
     this.descartes = [];
     this.finos = [];
+    this.trocas = { sem: [], com: [] }; // peças da casa por fora: só sem o interior, só com ele
+    this.interior = null;
     this.nevoa = new THREE.Fog('#aebcca', 28, 270);
     this.scene.fog = this.nevoa;
     this.direcao = V(0, 1, 0);
@@ -212,6 +216,7 @@ export class ModeloFiel {
       if (d.fino) { o.layers.set(1); this.finos.push(o); }
       if (d.quando) (this.condicao ||= []).push([o, d.quando]);
       if (d.solo) this.solo = o;
+      if (d.casa) { this.trocas[d.casa].push(o); o.visible = d.casa === 'sem'; }
       this.grupos[d.camada].add(o);
       if (performance.now() - desde > 24) { await respiro(); desde = performance.now(); }
     }
@@ -508,6 +513,7 @@ export class ModeloFiel {
     this.hemi.intensity = luz.ceu[2] * claro;
     this.scene.environmentIntensity = luz.ambiente * claro;
     this.scene.backgroundIntensity = claro;
+    this.valores.uLampada.value.set(1, 0.8, 0.56).multiplyScalar(0.7 + 5 * (1 - claro)); // de noite a casa fica acesa
     this.fundoAgora.copy(this.fundo).multiplyScalar(claro);
     this.nevoa.color.copy(this.corNevoa).multiplyScalar(claro);
     if (this.uClaro) this.uClaro.value = claro;
@@ -596,6 +602,15 @@ export class ModeloFiel {
     this.sujar();
   }
 
+  /** Põe a pessoa em pé num ponto, olhando para outro. */
+  _porEm(x, z, [ax, az]) {
+    if (!this.andando) this.caminhar(true);
+    Object.assign(this.pe, { x, z, y: this.colisao.piso(x, z), yaw: Math.atan2(-(ax - x), -(az - z)), pit: 0 });
+    this._olhar();
+    this._porta();
+    this.sujar();
+  }
+
   _olhar() {
     const { pe, camera } = this;
     camera.position.set(pe.x, pe.y + 1.65, pe.z).applyMatrix4(this.raiz.matrixWorld);
@@ -620,6 +635,110 @@ export class ModeloFiel {
     }
     pe.y += (this.colisao.piso(pe.x, pe.z) - pe.y) * Math.min(1, dt * 9);
     this._olhar();
+    this._porta();
+  }
+
+  // ---------- casa por dentro ----------
+  /** Casa de hoje: { texto (casa.json), planta (já conferida) } ou null. Trocar refaz o interior; o antigo fica até o novo chegar. */
+  definirCasa(casa) {
+    const texto = casa?.texto || null;
+    if (texto === this.textoCasa) return;
+    this.textoCasa = texto;
+    this.areaCasa = casa && { rooms: casa.planta.rooms.filter((r) => !r.externo), height: casa.planta.height };
+    this.casaFalhou = false;
+    this._casaVindo = null;
+    if (this.interior && texto) this.abrirCasa();
+    else this._tirarCasa();
+  }
+
+  /** O pacote antigo não diz o que o interior troca: nele a casa continua abrindo à parte. */
+  get temCasa() {
+    return Boolean(this.textoCasa && this.modelo?.casa && this.colisao && !this.casaFalhou);
+  }
+
+  get dentro() {
+    return Boolean(this.andando && this.interior && naCasa(this.interior.planta, this.pe.x, this.pe.z));
+  }
+
+  abrirCasa() {
+    const texto = this.textoCasa;
+    this._casaVindo ||= montarInterior({ plano: JSON.parse(texto), casa: this.modelo.casa, colisao: this.modelo.colisao, valores: this.valores, leve: this.leve }).then(async (novo) => {
+      const velho = () => this.morto || texto !== this.textoCasa;
+      if (velho()) return novo.soltar();
+      novo.grupo.visible = false;
+      this.grupos.construcoes.add(novo.grupo);
+      novo.grupo.updateMatrixWorld(true);
+      await this._compilar(null);
+      if (velho()) return novo.soltar();
+      this._trocar(false);
+      this.interior?.soltar();
+      this.interior = novo;
+      this._colidir(novo.colisao);
+      return undefined;
+    }).catch((err) => {
+      if (this.morto || texto !== this.textoCasa) return;
+      this.casaFalhou = true;
+      this._tirarCasa();
+      this.aoFalharCasa?.(err);
+    });
+    return this._casaVindo;
+  }
+
+  _tirarCasa() {
+    if (!this.interior) return;
+    const { dentro } = this;
+    this._trocar(false);
+    this.interior.soltar();
+    this.interior = null;
+    this._colidir(this.modelo.colisao);
+    if (dentro) this.sair(); // sem o interior as portas voltam a ser parede
+  }
+
+  _colidir(dados) {
+    this.colisao = criarColisao(dados, (x, z) => this.altura(x, z), pointInPolygon);
+    const { pe } = this;
+    if (this.andando && !this.colisao.cabe(pe.x, pe.z)) this.sair(); // a planta mudou e pôs uma parede em cima da pessoa
+    this.foco.R = 0;
+    this.sujar();
+  }
+
+  /** Leva para dentro da casa. Falso se o interior não pôde ser montado. */
+  async entrar() {
+    await this.abrirCasa();
+    if (!this.interior || !this.ligado) return false;
+    const { eye, look } = this.interior.inicio;
+    this._porEm(eye.x, eye.z, [look.x, look.z]);
+    return true;
+  }
+
+  /** Leva para fora, em frente à porta. */
+  sair() {
+    const { x, z, alvo } = this.modelo.casa.saida;
+    this._porEm(x, z, alvo);
+  }
+
+  _porta() {
+    if (this.dentro === this._dentro) return;
+    this._dentro = this.dentro;
+    this.aoPassarPorta?.(this._dentro);
+  }
+
+  /** Escolhe, pela distância, entre o interior e as peças simples do pacote. */
+  _verCasa(c) {
+    if (!this.temCasa || !this.areaCasa.rooms.length) return;
+    const i = this.interior;
+    const v = oQueMostrar(distanciaDaCasa(this.areaCasa, c.x, c.y, c.z), this.leve);
+    if (v.buscar && this.pronto) this.abrirCasa();
+    if (!i) return;
+    i.mobilia.visible = v.moveis;
+    if (i.grupo.visible !== v.casa) this._trocar(v.casa);
+  }
+
+  _trocar(on) {
+    if (this.interior) this.interior.grupo.visible = on;
+    for (const o of this.trocas.sem) o.visible = !on;
+    for (const o of this.trocas.com) o.visible = on;
+    this.foco.R = 0;
   }
 
   _gestos() {
@@ -766,6 +885,7 @@ export class ModeloFiel {
       this._niveis(d > 70 ? 0 : 12 * k, (d > 120 ? 36 : 34) * k);
     }
     this._semear(acima < 6);
+    this._verCasa(c);
     this._sombra(d > 90 ? V(8, 0, 0) : alvo.setY(0), d > 90 ? 92 : d > 32 ? 46 : 27);
   }
 
@@ -840,6 +960,7 @@ export class ModeloFiel {
     window.removeEventListener('pointermove', this._move);
     window.removeEventListener('pointerup', this._solta);
     window.removeEventListener('pointercancel', this._solta);
+    this.interior?.soltar();
     this.fim?.dispose();
     this.sol?.shadow.map?.dispose();
     for (const d of this.descartes) d.dispose?.();

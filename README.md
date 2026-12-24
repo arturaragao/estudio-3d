@@ -4,7 +4,8 @@ Visualizador e editor híbrido local-first para ambientes 3D (Gaussian Splat `.s
 
 - **Privacidade:** nenhum scan ou foto da casa é enviado para servidores externos. Os arquivos abrem direto do navegador (arrastar e soltar ou seletor local).
 - **Compatibilidade:** roda em WebGL2 (Three.js + Spark 2.4 carregado sob demanda) no PC (inclusive RX 550) e no celular.
-- **Novo na v0.20.1:** telhado de quatro águas na planta da casa.
+- **Novo na v0.21.0:** casa mobiliada dentro do modelo do terreno, para entrar e sair andando.
+- **v0.20.1:** telhado de quatro águas na planta da casa.
 - **v0.20.0:** telhado e teto alto na planta, fachada em 3D, botão Telhado e versões da casa.
 - **v0.19.0:** interior da casa de campo, com entrada direta pelo menu do projeto e pelo modo Sítio.
 - **v0.18.1:** quartos, banheiros, lavanderia e sacada do apartamento refeitos.

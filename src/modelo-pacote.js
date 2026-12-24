@@ -155,6 +155,17 @@ export function validarModelo(texto) {
   for (const x of m.malhas || []) {
     if (!CAMADAS_MODELO.includes(x.camada) || !m.geometrias?.[x.geo] || !m.materiais?.[x.material]) falha('peça sem camada, forma ou material');
   }
+  // Casa por dentro (opcional): o que o interior mobiliado troca. Ver casa-encaixe.js.
+  if (m.malhas?.some((x) => x.casa && !['sem', 'com'].includes(x.casa))) falha('marca da casa');
+  if (m.casa) {
+    const c = m.casa;
+    const indices = (l, de) => Array.isArray(l) && l.every((i) => Number.isInteger(i) && i >= 0 && i < (de?.length ?? 0));
+    if (![c.deFora, c.sem].every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string'))) falha('casa: listas');
+    if (!indices(c.paredes, m.colisao?.paredes) || !indices(c.redondos, m.colisao?.redondos)) falha('casa: paredes trocadas');
+    if (![c.saida?.x, c.saida?.z, ...(c.saida?.alvo || [NaN])].every(Number.isFinite)) falha('casa: saída');
+    if (!Object.values(c.vaos || {}).every((v) => v?.width > 0.3 && v.width < 8) || !Object.values(c.sobe || {}).every((v) => v >= 0) || !Object.values(c.desloca || {}).every((v) => v?.length === 2 && v.every(Number.isFinite))) falha('casa: ajustes');
+    if (!(c.paineis || []).every((p) => typeof p.comodo === 'string' && [p.de, p.ate, p.y].every((v) => v?.length === 2 && v.every(Number.isFinite)))) falha('casa: painéis');
+  }
   const ganhos = m.chao?.ganhos ?? [];
   if (!Array.isArray(ganhos) || ganhos.length > 4 || !ganhos.every((g) => [g?.x, g?.z].every((v) => v?.length === 4 && v.every(Number.isFinite)) && Number.isFinite(g.f))) falha('ganho do gramado');
   if (!Array.isArray(m.itens)) falha('lista de plantas');

@@ -20,6 +20,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 export const criarValores = () => ({
   tCeu: { value: null }, uCeuMin: { value: V(0, 0, 0) }, uCeuTam: { value: V(1, 1, 1) }, uCeu: { value: 0 },
   uInv: { value: new THREE.Matrix4() },
+  uLampada: { value: V(0, 0, 0) },
 });
 
 function luzDoCeu(s, valores, peso) {
@@ -76,6 +77,11 @@ function solo(s, extras) {
       vec3 cf = (gr * mk.r + br * mk.g + fo * mk.b) / max(soma3, .001); diffuseColor.rgb = mix(ch, cf, min(1., soma3));`)}`;
 }
 
+/** Interior da casa: a cor de cada ponto vem pela raiz quadrada e, as lâmpadas de dentro (fracas de dia) clareiam tudo por igual. */
+function dentroDeCasa(s) {
+  s.fragmentShader = `uniform vec3 uLampada;\n${trocar(trocar(s.fragmentShader, '#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;'), '#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance += uLampada;')}`;
+}
+
 /** Aplica o efeito pedido no pacote a um material comum. extras: valores do chão. */
 export function aplicarEfeito(material, efeito, peso, valores, extras) {
   material.onBeforeCompile = (s) => {
@@ -83,6 +89,7 @@ export function aplicarEfeito(material, efeito, peso, valores, extras) {
     if (efeito === 'folha') folhagem(s);
     else if (efeito === 'relva') faceUnica(s);
     else if (efeito === 'chao') solo(s, extras);
+    else if (efeito === 'dentro') dentroDeCasa(s);
   };
   material.customProgramCacheKey = () => `modelo-${efeito}-${peso}`; // o three compara só o texto da função
 }
