@@ -2,6 +2,9 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.22.2 (24/12/2026): cortina xadrez, sofá-cama listrado e fogão a lenha
+- Peças desenhadas em `src/moveis-apto.js`. Os riscos da cortina são uma segunda malha transparente: a cor do material continua sendo a do pano. No sofá a trama é branca com risco escuro, em metros (`emPlano`).
+
 ## v0.22.1 (24/12/2026): cor dos tecidos
 - A trama do tecido era pintada com a cor da peça e o material multiplicava a mesma cor de novo: tudo saía mais escuro. A trama ficou neutra e a cor vem só do material, também quando a peça muda de cor no painel.
 

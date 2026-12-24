@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildPlan, uvEmMetros } from './plan-builder.js?v=0.22.1';
-import { buildCeilings, buildPlanLights } from './lighting.js?v=0.22.1';
-import { buildRealisticFurniture, modelosProntos } from './furniture-factory.js?v=0.22.1';
-import { sanitizePlan, walkStart } from './floorplan.js?v=0.22.1';
-import { createSurfaceMaterial } from './materials.js?v=0.22.1';
-import { planParaVista } from './scenarios.js?v=0.22.1';
-import { aplicarEfeito } from './modelo-luz.js?v=0.22.1';
-import { ladosDeFora, moveisDentro, plantaDentro, somarColisao } from './casa-encaixe.js?v=0.22.1';
+import { buildPlan, uvEmMetros } from './plan-builder.js?v=0.22.2';
+import { buildCeilings, buildPlanLights } from './lighting.js?v=0.22.2';
+import { buildRealisticFurniture, modelosProntos } from './furniture-factory.js?v=0.22.2';
+import { sanitizePlan, walkStart } from './floorplan.js?v=0.22.2';
+import { createSurfaceMaterial } from './materials.js?v=0.22.2';
+import { planParaVista } from './scenarios.js?v=0.22.2';
+import { aplicarEfeito } from './modelo-luz.js?v=0.22.2';
+import { ladosDeFora, moveisDentro, plantaDentro, somarColisao } from './casa-encaixe.js?v=0.22.2';
 
 /**
  * Interior mobiliado no modelo do terreno: monta a planta de hoje e os móveis com as mesmas peças do modo Casa,

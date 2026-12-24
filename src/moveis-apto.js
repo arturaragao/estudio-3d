@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTexture, veios } from './materials.js?v=0.22.1';
-import { fundir } from './malhas.js?v=0.22.1';
+import { canvasTexture, veios } from './materials.js?v=0.22.2';
+import { fundir } from './malhas.js?v=0.22.2';
 
 let semente = 7;
 const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
@@ -547,6 +547,13 @@ const F = {
 // ---------- casa de campo: móveis rústicos e objetos de parede ----------
 const pano = (chave, lado, desenho, repete, rugoso = 0.95) => fis({ map: canvasTexture(chave, lado, desenho, repete), roughness: rugoso });
 const xadrez = (base, repete) => pano(`xadrez${base}`, 128, (g, s) => { g.fillStyle = '#f1ece2'; g.fillRect(0, 0, s, s); g.fillStyle = `${base}99`; for (let i = 0; i < s; i += s / 4) { g.fillRect(i, 0, s / 8, s); g.fillRect(0, i, s, s / 8); } }, repete);
+const RISCADO = 0.21; // lado do desenho, em metros: três riscos
+/** Riscos finos a cada 7 cm: em pé, ou nos dois sentidos sobre fundo transparente. */
+const riscado = (chave, risco, cruzado) => canvasTexture(chave, 256, (g, s) => {
+  if (!cruzado) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s); }
+  g.fillStyle = risco;
+  for (let i = 0; i < 3; i++) { const p = ((i + 0.5) * s) / 3; g.fillRect(p, 0, 5, s); if (cruzado) g.fillRect(0, p, s, 5); }
+});
 const renda = () => pano('renda', 256, (g, s) => { g.fillStyle = '#f4f0e7'; g.fillRect(0, 0, s, s); g.strokeStyle = '#cfc6b4'; g.lineWidth = 2; for (let y = 16; y < s; y += 32) for (let x = 16; x < s; x += 32) { g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); g.beginPath(); g.arc(x, y, 4, 0, 7); g.stroke(); } }, 3);
 const retalhos = () => pano('retalhos', 512, (g, s) => {
   const n = 6, l = s / n;
@@ -633,6 +640,55 @@ Object.assign(F, {
     caixa(g, w - 0.14, 0.08, 0.04, 0, h - 0.02, -d / 2 + 0.02, m, 0.012);
   },
   'mesa-xadrez'(g, f) { mesaComToalha(g, f, xadrez(f.color.length === 7 ? '#b32d2d' : '#555555', 5), false, 0.14); },
+  'cortina-xadrez'(g, f) { // uma folha se for estreita, duas se for larga; os riscos ficam por cima da cor do tecido
+    const { width: w, depth: d, height: h } = f, folhas = w < 0.8 ? [[0, w]] : [[-w / 4 - 0.01, w / 2 - 0.02], [w / 4 + 0.01, w / 2 - 0.02]];
+    const riscos = fis({ map: riscado('riscos-xadrez', 'rgba(232,206,172,0.75)', true), transparent: true, depthWrite: false, roughness: 0.95, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...DOIS });
+    cil(g, 0.012, 0.012, w, 0, h - 0.015, 0, M.preto, 12, false).rotation.z = Math.PI / 2;
+    for (const [x, larg] of folhas) {
+      const pregas = Math.max(3, Math.round(larg / 0.075)), geo = new THREE.PlaneGeometry(larg, h - 0.03, pregas * 10, 8), p = geo.attributes.position, uv = geo.attributes.uv;
+      for (let i = 0; i < p.count; i++) {
+        const a = p.getX(i) / larg + 0.5, k = p.getY(i) / (h - 0.03) + 0.5;
+        p.setZ(i, Math.sin(a * pregas * 6.283) * Math.min(0.03, d * 0.3) * (1 - 0.4 * k));
+        uv.setXY(i, (a * larg * 1.8) / RISCADO, (k * h) / RISCADO); // pano franzido: 1,8 m por metro
+      }
+      geo.computeVertexNormals();
+      malha(g, geo, M.pano, x, h / 2 - 0.015, 0, false); malha(g, geo.clone(), riscos, x, h / 2 - 0.015, 0, false);
+    }
+  },
+  'sofa-cama-listrado'(g, f) { // estofado baixo com riscos finos; braços arredondados
+    const { width: w, depth: d, height: h } = f, m = pintado(f.color, { map: riscado('riscos-sofa', 'rgba(52,44,38,0.75)', false), roughness: 0.95 }), b = Math.min(0.2, w * 0.12), a = h * 0.68;
+    const riscar = (o) => { emPlano(o, RISCADO); return o; };
+    riscar(bloco(g, -w / 2 + b, w / 2 - b, -d / 2 + 0.06, d / 2 - 0.03, 0.05, h * 0.32, m, 0.02));
+    for (const [x0, x1] of [[-w / 2 + b, 0], [0, w / 2 - b]]) riscar(bloco(g, x0, x1, -d / 2 + 0.2, d / 2, h * 0.32, h * 0.54, m, 0.04));
+    riscar(bloco(g, -w / 2 + b, w / 2 - b, -d / 2, -d / 2 + 0.22, h * 0.3, h, m, 0.06));
+    // o risco dá a volta no braço: desenhado de lado e girado
+    for (const s of [-1, 1]) riscar(caixa(g, d - 0.02, a - 0.04, b, s * (w / 2 - b / 2), a / 2 + 0.02, 0, m, 0.05)).rotation.y = Math.PI / 2;
+    pes(g, w - 0.1, d - 0.1, 0.05, 0.05, M.preto);
+  },
+  'fogao-lenha'(g, f) { // esmaltado, com chapa de ferro, portinholas de metal e panelas ao lado da toalha
+    const { width: w, depth: d, height: h } = f, c = cor(f.color, 0.28), z = d / 2 - 0.02, y0 = 0.08, y1 = h - 0.05, alto = y1 - y0, meio = y0 + alto * 0.45;
+    c.userData.reflexo = 0.5;
+    pes(g, w - 0.06, d - 0.06, y0, 0.05, M.preto);
+    bloco(g, -w / 2 + 0.02, w / 2 - 0.02, -d / 2 + 0.02, z, y0, y1, c, 0.02);
+    bloco(g, -w / 2, w / 2, -d / 2, d / 2, y1, h - 0.012, c, 0.012);
+    bloco(g, -w / 2 - 0.004, w / 2 + 0.004, -d / 2 - 0.004, d / 2 + 0.004, y1 - 0.012, y1, M.cromado, 0.003);
+    bloco(g, -w / 2 + 0.05, w / 2 - 0.05, -d / 2 + 0.05, d / 2 - 0.05, h - 0.012, h, M.preto, 0.003);
+    const porta = (a, b, e, t) => { // moldura de metal, folha esmaltada e puxador
+      bloco(g, a * w, b * w, z, z + 0.006, e, t, M.cromado, 0.002);
+      bloco(g, a * w + 0.008, b * w - 0.008, z + 0.004, z + 0.014, e + 0.008, t - 0.008, c, 0.004);
+      caixa(g, 0.012, Math.min(0.09, (t - e) * 0.5), 0.02, b * w - 0.028, (e + t) / 2, z + 0.022, M.cromado, 0.004);
+    };
+    for (const [a, b] of [[-0.46, -0.2], [-0.17, 0.46]]) { porta(a, b, meio, y1 - 0.04); porta(a, b, y0 + 0.03, meio - 0.02); }
+    for (let i = 0; i < 4; i++) caixa(g, 0.01, alto * 0.24, 0.006, (-0.08 + i * 0.09) * w, (meio + y1 - 0.04) / 2, z + 0.016, M.cromado, 0.002, false);
+    const toalha = xadrez('#b04a5c', 3);
+    bloco(g, w * 0.17, w * 0.47, -d / 2 + 0.03, d / 2 + 0.004, h, h + 0.005, toalha, 0.002, false);
+    bloco(g, w * 0.17, w * 0.47, d / 2 + 0.004, d / 2 + 0.009, h - 0.07, h + 0.005, toalha, 0.002, false);
+    const k = Math.min(1, d / 0.45);
+    for (const [x, r, alt, t] of [[-0.27, 0.115, 0.12, '#b98a55'], [0.0, 0.105, 0.1, '#2b3140']]) {
+      const panela = cor(t, 0.35), pz = -d * 0.12;
+      cil(g, r * k, r * 0.82 * k, alt, x * w, h + alt / 2, pz, panela, 28); cil(g, r * 0.35 * k, r * 1.04 * k, 0.035, x * w, h + alt + 0.017, pz, panela, 28); bola(g, 0.016, x * w, h + alt + 0.045, pz, panela);
+    }
+  },
   'mesa-renda'(g, f) {
     mesaComToalha(g, f, renda(), true, 0.2);
     for (const [x, z, r, alt, c] of [[-0.18, 0.05, 0.05, 0.14, '#9a6b3f'], [0.22, -0.08, 0.09, 0.05, '#d9cdb4']]) cil(g, r, r * 0.8, alt, x * f.width, f.height + alt / 2, z * f.depth, cor(c, 0.4), 24);
