@@ -3,11 +3,11 @@
  * pequeno, sem tocar na cena; só começa quando a imagem aparece na tela, uma por vez.
  */
 import * as THREE from 'three';
-import { buildRealisticFurniture } from './furniture-factory.js?v=0.22.0';
-import { FURNITURE_CATALOG, usaModeloReal } from './geometry.js?v=0.22.0';
+import { buildRealisticFurniture } from './furniture-factory.js?v=0.22.1';
+import { FURNITURE_CATALOG, usaModeloReal } from './geometry.js?v=0.22.1';
 
 const W = 160, H = 112;
-const chave = (id) => `estudio3d_mini:0.22.0:${id}`;
+const chave = (id) => `estudio3d_mini:0.22.1:${id}`;
 const fila = [];
 const prontas = new Map();
 let desenhador = null, ocupado = false;

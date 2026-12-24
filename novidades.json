@@ -1,6 +1,16 @@
 {
   "versoes": [
     {
+      "v": "0.22.1",
+      "data": "24/12/2026",
+      "itens": [
+        {
+          "t": "Cor dos tecidos",
+          "como": "Sofás, cortinas, tapetes e outras peças simples aparecem agora no tom escolhido. Antes saíam mais escuros."
+        }
+      ]
+    },
+    {
       "v": "0.22.0",
       "data": "24/12/2026",
       "itens": [

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { fundir } from './malhas.js?v=0.22.0';
-import { splitFloors } from './floorplan.js?v=0.22.0';
-import { createSurfaceMaterial } from './materials.js?v=0.22.0';
-import { forroEm, todasAguas } from './telhado.js?v=0.22.0';
+import { fundir } from './malhas.js?v=0.22.1';
+import { splitFloors } from './floorplan.js?v=0.22.1';
+import { createSurfaceMaterial } from './materials.js?v=0.22.1';
+import { forroEm, todasAguas } from './telhado.js?v=0.22.1';
 
 /**
  * Luminárias do apê (trilho com spots, pendente de vidro âmbar, plafons) e modos de luz (dia, fim de tarde, noite).

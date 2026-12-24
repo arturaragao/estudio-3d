@@ -137,6 +137,12 @@ test('envio: índice por último, versão anterior guardada, mais antigas apagad
   assert.ok(!c.linhas.join().includes('segredo'));
 });
 
+test('envio: o arquivo da casa de reforma não é apagado como sobra', async () => {
+  const c = conta({ 'reforma.json': '{"arquivos":[{"nome":"modelo-reforma-x.bin"}]}', 'modelo-reforma-x.bin': 'r', 'modelo-solto.bin': 's' });
+  for (const t of ['um', 'dois', 'três']) await c.envio.enviar(pacote(t));
+  assert.ok(c.arqs.has('modelo-reforma-x.bin') && !c.arqs.has('modelo-solto.bin'));
+});
+
 test('envio: entrada que sumiu do índice é avisada e só ela é regravada', async () => {
   let uma = true;
   const c = conta({ 'terreno.json': '{"a":1}', 'camadas.json': '{}' }, (nome, arqs) => { if (nome === 'modelo.json' && uma) { uma = false; arqs.delete('terreno.json'); } });

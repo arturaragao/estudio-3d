@@ -5,7 +5,7 @@
 // v = valor (null = removido); em = quando; s = códigos das anotações que ela substitui (as que a pessoa estava vendo).
 // Juntar dois aparelhos é a união das listas. O valor de um campo é a anotação que nenhuma outra substitui; se sobram
 // duas, os dois aparelhos mudaram sem se ver: a tela mostra a mais nova e oferece a outra.
-import { ESPECIES, FONTES, GRAMAS } from './jardim-catalogo.js?v=0.22.0';
+import { ESPECIES, FONTES, GRAMAS } from './jardim-catalogo.js?v=0.22.1';
 
 export const FORMATO = 1;
 export const TIPO_JARDIM = 'jardim';

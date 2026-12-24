@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.22.0';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.22.0';
-import { arestasDoGrupo, contornar, enxugar, linhas, recuarFaces } from './malhas.js?v=0.22.0';
-import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.22.0';
+import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.22.1';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.22.1';
+import { arestasDoGrupo, contornar, enxugar, linhas, recuarFaces } from './malhas.js?v=0.22.1';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.22.1';
 
 const realCache = new Map();
 /** Ângulo a partir do qual uma dobra do modelo ganha linha. */
@@ -105,7 +105,7 @@ export function buildRealisticFurniture(spec) {
 
   const fabricMat = new THREE.MeshStandardMaterial({
     color: mainColor,
-    map: getFabricTexture(color, 3, 3),
+    map: getFabricTexture('#ffffff', 3, 3), // trama neutra: a cor vem só do material
     roughness: 0.88,
   });
   const woodMat = new THREE.MeshStandardMaterial({

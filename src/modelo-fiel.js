@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.22.0';
-import { pointInPolygon } from './site-pack.js?v=0.22.0';
-import { montarInterior } from './casa-dentro.js?v=0.22.0';
-import { distanciaDaCasa, naCasa, noTerreo, oQueMostrar, somarReforma } from './casa-encaixe.js?v=0.22.0';
-import { FRAGMENTO_AGUA, aplicarEfeito, acender, lampadasFixas, luzesDaNoite, maisPertas, mirarLampadas, criarAcabamento, criarValores } from './modelo-luz.js?v=0.22.0';
+import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.22.1';
+import { pointInPolygon } from './site-pack.js?v=0.22.1';
+import { montarInterior } from './casa-dentro.js?v=0.22.1';
+import { distanciaDaCasa, naCasa, noTerreo, oQueMostrar, somarReforma } from './casa-encaixe.js?v=0.22.1';
+import { FRAGMENTO_AGUA, aplicarEfeito, acender, lampadasFixas, luzesDaNoite, maisPertas, mirarLampadas, criarAcabamento, criarValores } from './modelo-luz.js?v=0.22.1';
 
 /**
  * Motor do modelo fiel: monta a cena a partir do pacote de dados (modelo-pacote.js) e a desenha com a câmera do Estúdio.

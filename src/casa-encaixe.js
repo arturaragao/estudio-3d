@@ -1,5 +1,5 @@
-import { SIDE_KEYS, andarDe, openingsOnSide, roomEdges, wallPieces } from './floorplan.js?v=0.22.0';
-import { WALL_LIFT } from './geometry.js?v=0.22.0';
+import { SIDE_KEYS, andarDe, openingsOnSide, roomEdges, wallPieces } from './floorplan.js?v=0.22.1';
+import { WALL_LIFT } from './geometry.js?v=0.22.1';
 
 /**
  * Encaixe da casa mobiliada (casa.json) dentro do modelo do terreno: o que cada um desenha e onde se anda.
