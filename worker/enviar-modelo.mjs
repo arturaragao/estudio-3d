@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LIMITE_ARQUIVO, NOME_MODELO, TETOS, validarModelo } from '../src/modelo-pacote.js';
+import { LIMITE_ARQUIVO, NOME_MODELO, NOME_REFORMA, TETOS, validarModelo } from '../src/modelo-pacote.js';
 
 export const NOME_ANTERIOR = 'modelo-anterior.json';
 const URL_PADRAO = 'https://estudio-api.artur123452010.workers.dev';
@@ -146,8 +146,9 @@ export function criarEnvio({ id, chave, base = URL_PADRAO, buscar = fetch, esper
         await subir(NOME_MODELO, pacote.texto, 'application/json');
         await confirmar([[NOME_MODELO, sha]]);
       }
-      if (anterior) { // sai o que não serve nem à versão atual nem à anterior
-        const usados = new Set([...pacote.modelo.arquivos, ...validarModelo(anterior).arquivos].map((a) => a.nome));
+      if (anterior) { // sai o que não serve nem à versão atual, nem à anterior, nem à casa de reforma
+        const reforma = tem.has(NOME_REFORMA) ? JSON.parse(await lerTexto(NOME_REFORMA)).arquivos : [];
+        const usados = new Set([...pacote.modelo.arquivos, ...validarModelo(anterior).arquivos, ...reforma].map((a) => a.nome));
         for (const nome of tem.keys()) {
           if (!/^modelo-.+\.bin$/.test(nome) || usados.has(nome)) continue;
           apagados.add(nome);

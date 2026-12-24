@@ -4,8 +4,8 @@
  * "mostrar diferença" e o cartão de comparação (áreas, cômodos e custo estimado).
  * A lógica fica em scenarios.js; aqui é só tela.
  */
-import { andarDe } from './floorplan.js?v=0.22.0';
-import { CUSTO_M2_PADRAO, VISTA_PADRAO, compararCenario, findScenario } from './scenarios.js?v=0.22.0';
+import { andarDe } from './floorplan.js?v=0.22.1';
+import { CUSTO_M2_PADRAO, VISTA_PADRAO, compararCenario, findScenario } from './scenarios.js?v=0.22.1';
 
 const CHAVE_CUSTO = 'estudio3d-custo-m2';
 const ANDARES = [['terreo', 'Térreo'], ['superior', 'Superior'], ['ambos', 'Os dois']];

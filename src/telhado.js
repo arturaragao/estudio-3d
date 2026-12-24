@@ -4,7 +4,7 @@
  * `base` = altura da face de cima da telha na linha da parede do beiral; o forro fica ESPESSURA abaixo.
  * O que se vê é a união dos volumes: cada água é recortada pelas outras (polígonos convexos e semiplanos).
  */
-import { andarDe, floorY, openingsOnSide, roomEdges, vaosSemParede } from './floorplan.js?v=0.22.0';
+import { andarDe, floorY, openingsOnSide, roomEdges, vaosSemParede } from './floorplan.js?v=0.22.1';
 
 export const ESPESSURA = 0.2; // telha + forro
 const EPS = 1e-6;

@@ -2,6 +2,9 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.22.1 (24/12/2026): cor dos tecidos
+- A trama do tecido era pintada com a cor da peça e o material multiplicava a mesma cor de novo: tudo saía mais escuro. A trama ficou neutra e a cor vem só do material, também quando a peça muda de cor no painel.
+
 ## v0.22.0 (24/12/2026): casa reformada dentro do terreno
 - Arquivo opcional `reforma.json` (com um binário) no projeto do sítio: traz o exterior e os cômodos novos, a planta da reforma e a colisão. Os cômodos que já existem são montados por `montarInterior` com essa planta. Sem o arquivo, nada muda. A escolha fica no painel Terreno.
 - Falha ao baixar ou validar a reforma não toca no modelo do terreno. Trocar ou reenviar descarta a anterior antes de montar.

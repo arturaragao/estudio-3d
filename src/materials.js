@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.22.0';
+import { SURFACE_MATERIALS, surfaceMaterial } from './surfaces.js?v=0.22.1';
 
 const textureCache = new Map();
 
@@ -153,7 +153,7 @@ export function getFabricTexture(baseHex = '#8fa6bc', repeatX = 4, repeatY = 4) 
   return createCanvasTexture(`fabric-${baseHex}`, (ctx, w, h) => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.strokeStyle = baseHex === '#ffffff' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.08)'; // fio claro não aparece no branco
     ctx.lineWidth = 1;
     for (let i = 0; i < w; i += 4) {
       ctx.beginPath();

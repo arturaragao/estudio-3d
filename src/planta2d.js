@@ -3,7 +3,7 @@
  * janelas, símbolos dos móveis, medidas úteis e área por cômodo, cotas externas e área total.
  * 100 unidades do SVG = 1 metro.
  */
-import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, degrausDe, vaosSemParede, wallSpans } from './floorplan.js?v=0.22.0';
+import { SIDE_KEYS, andarDe, openingsOnSide, planBounds, roomEdges, degrausDe, vaosSemParede, wallSpans } from './floorplan.js?v=0.22.1';
 
 const S = 100;
 const M = 110; // margem para as cotas
