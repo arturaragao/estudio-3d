@@ -2,6 +2,13 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.22.0 (24/12/2026): casa reformada dentro do terreno
+- Arquivo opcional `reforma.json` (com um binário) no projeto do sítio: traz o exterior e os cômodos novos, a planta da reforma e a colisão. Os cômodos que já existem são montados por `montarInterior` com essa planta. Sem o arquivo, nada muda. A escolha fica no painel Terreno.
+- Falha ao baixar ou validar a reforma não toca no modelo do terreno. Trocar ou reenviar descarta a anterior antes de montar.
+- Dois andares: a altura só filtra os pisos da reforma; nos outros vale a recusa de degrau alto de sempre.
+- "Editar planta" volta para a casa de hoje: a reforma é só para ver.
+- Noite: vidros e luminárias emissivos, com 16 lâmpadas calculadas no shader (8 no celular).
+
 ## v0.21.0 (23/12/2026): casa mobiliada dentro do terreno
 - O interior de `casa.json` é montado com as peças do modo Casa (`casa-dentro.js`), fundido por aparência e posto na cena do modelo fiel. É uma cópia só para ver: nada desse caminho grava projeto. Mudou o arquivo, o interior é refeito.
 - O pacote do modelo pode trazer `casa` no índice e `casa: 'sem' | 'com'` nas malhas: o que some e o que só aparece com o interior. Por fora vale a casca do pacote; por dentro, a planta. Regras puras em `casa-encaixe.js`. Site antigo ignora esses campos; pacote antigo, sem eles, abre a casa à parte como na 0.19.0. A ordem entre publicar o site e enviar o pacote é livre.

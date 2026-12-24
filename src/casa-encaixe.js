@@ -1,5 +1,5 @@
-import { SIDE_KEYS, andarDe, openingsOnSide, roomEdges, wallPieces } from './floorplan.js?v=0.21.0';
-import { WALL_LIFT } from './geometry.js?v=0.21.0';
+import { SIDE_KEYS, andarDe, openingsOnSide, roomEdges, wallPieces } from './floorplan.js?v=0.22.0';
+import { WALL_LIFT } from './geometry.js?v=0.22.0';
 
 /**
  * Encaixe da casa mobiliada (casa.json) dentro do modelo do terreno: o que cada um desenha e onde se anda.
@@ -108,6 +108,23 @@ export function somarColisao(dados, casa, planta, moveis) {
     redondos: sai(dados.redondos, casa.redondos),
     pisos: [...dados.pisos, ...planta.rooms.filter((r) => andarDe(r) === 0).map((r) => [r.x - 0.1, r.z - 0.1, r.x + r.w + 0.1, r.z + r.d + 0.1, 0])],
   };
+}
+
+/** Colisão com a casa de reforma: dentro da caixa dela saem paredes e postes de hoje e entram os da reforma. */
+export function somarReforma(dados, reforma, [x0, z0, x1, z1]) {
+  const na = (x, z) => x > x0 && x < x1 && z > z0 && z < z1;
+  return {
+    ...dados,
+    paredes: [...dados.paredes.filter(([a, b, c, d]) => !(na(a, b) && na(c, d))), ...reforma.paredes],
+    redondos: [...dados.redondos.filter(([x, z]) => !na(x, z)), ...reforma.redondos],
+    pisos: [...dados.pisos, ...reforma.pisos.map((p) => [...p.slice(0, 5), 1])],
+  };
+}
+
+/** Paredes do interior (sem altura) dentro da caixa só barram quem está no térreo. */
+export function noTerreo(dados, [x0, z0, x1, z1], [de, ate]) {
+  const na = (x, z) => x > x0 && x < x1 && z > z0 && z < z1;
+  return { ...dados, paredes: dados.paredes.map((p) => (p.length === 4 && na(p[0], p[1]) && na(p[2], p[3]) ? [...p, de, ate] : p)) };
 }
 
 /** Distância (m) até a caixa da casa no chão; 0 = dentro dela. */

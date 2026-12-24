@@ -16,7 +16,7 @@ function montar() {
   const el = () => ({ hidden: false, textContent: '', dataset: {}, addEventListener() {}, setAttribute() {}, replaceChildren() {} });
   globalThis.document = { getElementById: (id) => { if (!els.has(id)) els.set(id, el()); return els.get(id); }, querySelectorAll: () => [], addEventListener() {}, createElement: el };
   const banco = new Map([['pacote', 'terreno'], ['scan:casa', 'scan']]);
-  const t = { banco, els, conta: 'A', online: true, baixados: 0, aoBaixar: () => {} };
+  const t = { banco, els, conta: 'A', online: true, baixados: 0, aoBaixar: () => {}, extra: [], erros: [], semModelo: false };
   const engine = {
     cb: {}, keysPressed: new Set(), modelo: null, modeloAtivo: () => Boolean(engine.modelo),
     fecharModelo() { engine.modelo = null; },
@@ -24,11 +24,11 @@ function montar() {
   };
   t.engine = engine;
   t.ui = criarModeloUI({
-    engine, ler: async (k) => banco.get(k) || null, chaves: async () => [...banco.keys()],
+    engine, registrarErro: (o) => t.erros.push(o), ler: async (k) => banco.get(k) || null, chaves: async () => [...banco.keys()],
     gravar: async (v, k) => { if (v) banco.set(k, v); else banco.delete(k); },
     situacao: () => ({
       projeto: 'p', pack: { cE: 0, cN: 0, baseH: 0 }, noSitio: true, conta: t.conta,
-      remotos: t.online ? [{ nome: 'modelo.json', sha: sha(MODELO) }] : null,
+      remotos: t.online ? (t.semModelo ? [] : [{ nome: 'modelo.json', sha: sha(MODELO) }, ...t.extra]) : null,
       baixar: async (nome) => { t.baixados++; t.aoBaixar(nome); return new Blob([nome === 'modelo.json' ? MODELO : BIN]); },
     }),
   });
@@ -71,5 +71,31 @@ test('Esquecer apaga tudo do modelo, de qualquer projeto, e só dele', async () 
   t.banco.set('modelo-arq:sobra', 'x').set('modelo:outro', 'x');
   await t.ui.esquecer();
   assert.equal(t.engine.modelo, null);
+  assert.deepEqual([...t.banco.keys()], ['pacote', 'scan:casa']);
+});
+
+test('falha ao baixar ou ler a casa de reforma não toca no modelo aberto', async () => {
+  for (const falha of [() => { throw new Error('rede'); }, () => {}]) { // sem rede; arquivo que não é um índice
+    const t = montar();
+    let aberturas = 0;
+    const abrir = t.engine.abrirModelo;
+    t.engine.abrirModelo = (...x) => { aberturas++; return abrir(...x); };
+    t.extra = [{ nome: 'reforma.json', sha: 'r1' }];
+    t.aoBaixar = (nome) => { if (nome === 'reforma.json') falha(); };
+    await t.ui.atualizar();
+    await t.ui.atualizar();
+    assert.ok(t.engine.modelo);
+    assert.equal(aberturas, 1);
+    assert.ok(!t.erros.includes('modelo do sítio'), t.erros.join());
+    assert.ok(t.erros.includes('casa de reforma'));
+  }
+});
+
+test('modelo.json apagado da conta leva junto a cópia da reforma no aparelho', async () => {
+  const t = montar();
+  await t.ui.atualizar();
+  t.banco.set('modelo:p:reforma', { conta: 'A', arqs: ['r'] }).set('modelo-arq:r', 'x');
+  t.semModelo = true;
+  await t.ui.atualizar();
   assert.deepEqual([...t.banco.keys()], ['pacote', 'scan:casa']);
 });

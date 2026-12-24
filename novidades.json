@@ -1,6 +1,24 @@
 {
   "versoes": [
     {
+      "v": "0.22.0",
+      "data": "24/12/2026",
+      "itens": [
+        {
+          "t": "Reforma dentro do terreno",
+          "como": "No modo Terreno, abra o Painel e escolha entre a casa de hoje e a reforma. As duas aparecem no mesmo lugar, por fora e por dentro."
+        },
+        {
+          "t": "Passeio com dois andares",
+          "como": "Na reforma dá para entrar andando, subir a escada e passar por todos os cômodos."
+        },
+        {
+          "t": "Reforma acesa à noite",
+          "como": "Mude a hora para a noite: janelas e luminárias da reforma acendem."
+        }
+      ]
+    },
+    {
       "v": "0.21.0",
       "data": "23/12/2026",
       "itens": [

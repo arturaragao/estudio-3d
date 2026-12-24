@@ -1,5 +1,5 @@
-import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.21.0';
-import { toLocal } from './site-pack.js?v=0.21.0';
+import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.22.0';
+import { toLocal } from './site-pack.js?v=0.22.0';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };
@@ -19,6 +19,9 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
   let vez = 0; // sobe ao sair da conta ou esquecer: o que estava em andamento para sem escrever nada
   let emCurso = Promise.resolve();
   const falhou = new Set();
+  let reforma = null; // { texto, sha, nome, projeto, chave } da casa de reforma desta conta, se houver
+  let querReforma = false;
+  let trocando = false;
 
   const estado = (texto) => { $('modelo-estado').textContent = texto; };
   function pintar() {
@@ -30,6 +33,109 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     for (const b of document.querySelectorAll('[data-camada]')) b.setAttribute('aria-pressed', String(m.grupos[b.dataset.camada].visible));
     $('btn-modelo-desenhos').setAttribute('aria-pressed', String(engine.modeloDesenhos));
     $('btn-modelo-luz').hidden = !m.porHora;
+    pintarCasas();
+  }
+  function pintarCasas() {
+    const caixa = $('modelo-casas');
+    caixa.hidden = !reforma || !engine.modelo?.pronto;
+    if (caixa.hidden) return;
+    caixa.replaceChildren(...[[false, 'Casa de hoje'], [true, reforma.nome]].map(([qual, rotulo]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: rotulo, disabled: trocando });
+      b.setAttribute('aria-pressed', String(qual === Boolean(engine.modelo.reformaAtiva)));
+      b.addEventListener('click', () => { querReforma = qual; mostrarCasa(); });
+      return b;
+    }));
+  }
+
+  /** Põe na cena a casa escolhida; a reforma só é baixada quando pedida pela primeira vez. */
+  async function mostrarCasa() {
+    const m = engine.modelo;
+    if (trocando || !m?.pronto || !reforma) return pintar();
+    const minha = vez;
+    const alvo = reforma; // pode ser trocada ou apagada enquanto baixa
+    trocando = true;
+    pintarCasas();
+    try {
+      if (querReforma && m.reforma?.sha !== alvo.sha) {
+        const s = situacao();
+        const modelo = validarModelo(alvo.texto);
+        carga('Abrindo a reforma…');
+        const novos = [];
+        await m.carregarReforma(modelo, async (a) => {
+          const g = await ler(`modelo-arq:${a.sha}`).catch(() => null);
+          if (g) return new Uint8Array(await g.arrayBuffer());
+          const blob = await s.baixar(a.nome);
+          if (minha !== vez) throw new Error('interrompido');
+          if (!blob) throw new Error('arquivo sem acesso');
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          if (bytes.length !== a.tamanho || (await sha256(bytes)) !== a.sha) throw new Error('arquivo chegou incompleto');
+          novos.push([blob, `modelo-arq:${a.sha}`]);
+          return bytes;
+        });
+        if (minha !== vez || engine.modelo !== m || !m.reforma) return;
+        m.reforma.sha = alvo.sha;
+        for (const n of novos) await gravar(...n).catch((err) => registrarErro('reforma: guardar no aparelho', err));
+      }
+      if (minha !== vez || engine.modelo !== m) return;
+      if (reforma?.sha !== alvo.sha) return m.soltarReforma();
+      m.usarReforma(querReforma);
+      aoMudarModelo();
+    } catch (err) {
+      if (minha !== vez) return;
+      querReforma = false;
+      registrarErro('casa de reforma', err);
+      avisar(`Não deu para abrir a reforma (${err.message})`);
+    } finally {
+      trocando = false;
+      carga('');
+      if (minha === vez) pintar();
+      if (minha === vez && querReforma && reforma && reforma.sha !== alvo.sha) mostrarCasa();
+    }
+  }
+
+  /** Há casa de reforma no projeto (ou já guardada aqui)? Só o índice é baixado agora. */
+  async function conferirReforma(s, minha) {
+    // Nada daqui pode derrubar o terreno já aberto: a falha é só da reforma.
+    const falha = (err) => {
+      registrarErro('casa de reforma', err);
+      if (err?.codigo === 'auth') aoErroDeConta(err);
+    };
+    try {
+      const chave = `modelo:${s.projeto}:reforma`;
+      const antigo = await ler(chave).catch(() => null);
+      const guardado = antigo?.conta === s.conta ? antigo : null;
+      const remoto = s.remotos?.find((a) => a.nome === NOME_REFORMA);
+      let alvo = guardado;
+      if (s.remotos && !remoto) {
+        if (antigo) await apagarCopia(chave, antigo);
+        alvo = null;
+      } else if (remoto && remoto.sha !== guardado?.sha && !falhou.has(remoto.sha)) {
+        try {
+          const blob = await s.baixar(NOME_REFORMA);
+          if (blob) alvo = { texto: await blob.text(), sha: remoto.sha, conta: s.conta };
+        } catch (err) { falha(err); }
+      }
+      if (minha !== vez) return;
+      let modelo = null;
+      try {
+        if (alvo) modelo = validarModelo(alvo.texto);
+      } catch (err) {
+        falhou.add(alvo.sha);
+        falha(err);
+      }
+      reforma = modelo && { sha: alvo.sha, texto: alvo.texto, nome: modelo.reforma.nome, projeto: s.projeto };
+      if (modelo && alvo !== guardado) {
+        const arqs = modelo.arquivos.map((a) => a.sha);
+        await gravar({ ...alvo, arqs }, chave);
+        for (const sha of guardado?.arqs || []) if (!arqs.includes(sha)) await gravar(null, `modelo-arq:${sha}`);
+      }
+    } catch (err) {
+      falha(err);
+    }
+    if (minha !== vez) return;
+    if (!reforma) { querReforma = false; engine.modelo?.soltarReforma?.(); }
+    else if (querReforma && engine.modelo?.reforma?.sha !== reforma.sha) await mostrarCasa();
+    pintar();
   }
   const carga = (texto) => {
     $('modelo-carga').hidden = !texto;
@@ -97,6 +203,8 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
   function fechar() {
     engine.fecharModelo();
     aberta = '';
+    reforma = null;
+    querReforma = false;
     fecharFicha();
     carga('');
     pintar();
@@ -111,6 +219,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
       estado('Entre com o Google para ver o modelo do seu sítio.');
       return pintar();
     }
+    if (reforma && reforma.projeto !== s.projeto) { reforma = null; querReforma = false; engine.modelo?.soltarReforma?.(); }
     if (!s.pack || !s.projeto) {
       if (aberta) { engine.fecharModelo(); aberta = ''; }
       estado('Nenhum sítio aberto da sua conta.');
@@ -123,6 +232,9 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     const remoto = s.remotos?.find((a) => a.nome === NOME_MODELO);
     if (s.remotos && !remoto) {
       if (antigo) await apagarCopia(chave, antigo);
+      await apagarCopia(`${chave}:reforma`, await ler(`${chave}:reforma`).catch(() => null)); // sem o modelo, a cópia da reforma não serve
+      reforma = null;
+      querReforma = false;
       if (aberta) { engine.fecharModelo(); aberta = ''; }
       estado('Este sítio ainda não tem modelo fiel na sua conta. O terreno aparece como antes.');
       return pintar();
@@ -139,9 +251,10 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
       estado(s.remotos ? 'Reconecte sua conta para baixar o modelo.' : 'O modelo ainda não está neste aparelho. Conecte a internet e entre na conta uma vez.');
       return pintar();
     }
-    if (`${s.projeto}:${alvo.sha}` === aberta) return pintar();
+    if (`${s.projeto}:${alvo.sha}` === aberta) return conferirReforma(s, minha);
     try {
       await montar(s, alvo, chave, antigo, minha);
+      if (minha === vez) await conferirReforma(s, minha);
     } catch (err) {
       if (minha !== vez) return; // saiu da conta no meio: já foi fechado
       if (novo) falhou.add(novo.sha);
@@ -229,6 +342,12 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
         }
       })();
       await emCurso;
+    },
+    /** Antes de editar a planta: ela é a da casa de hoje, então é ela que volta para a cena. */
+    casaDeHoje() {
+      querReforma = false;
+      engine.modelo?.usarReforma?.(false);
+      pintar();
     },
     /** Espera a carga em andamento terminar (ou falhar). */
     esperar: () => emCurso,
