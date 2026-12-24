@@ -21,7 +21,55 @@ export const criarValores = () => ({
   tCeu: { value: null }, uCeuMin: { value: V(0, 0, 0) }, uCeuTam: { value: V(1, 1, 1) }, uCeu: { value: 0 },
   uInv: { value: new THREE.Matrix4() },
   uLampada: { value: V(0, 0, 0) },
+  uForca: { value: 1 }, // lâmpadas fixas da casa de reforma
 });
+
+/** Lâmpadas de dentro sem sombra, como pontos de luz, só nos materiais que as pedem: [x, y, z, força, alcance, r, g, b]. */
+export const lampadasFixas = (lista, queda = 2) => ({
+  uLampQueda: { value: queda },
+  uLampPos: { value: lista.map(([x, y, z, , d]) => new THREE.Vector4(x, y, z, d)) },
+  uLampCor: { value: lista.map(([, , , i, , r, g, b]) => new THREE.Vector3(r * i, g * i, b * i)) },
+});
+
+/** As `n` lâmpadas mais perto do ponto: é o que o celular acende de cada vez. */
+export const maisPertas = (lista, n, x, y, z) => lista.map((l) => [Math.hypot(l[0] - x, l[1] - y, l[2] - z), l]).sort((a, b) => a[0] - b[0]).slice(0, n).map((p) => p[1]);
+export function mirarLampadas(u, lista) {
+  lista.forEach(([x, y, z, i, d, r, g, b], k) => { u.uLampPos.value[k].set(x, y, z, d); u.uLampCor.value[k].set(r * i, g * i, b * i); });
+}
+
+// Casa de reforma de noite, como na maquete: luminárias e janelas em luz quente, só com material emissivo.
+const DE_NOITE = { luzQuente: 3.2, janela: 0.62, vidroDuplo: 0.48 };
+export function luzesDaNoite(pecas) {
+  const lista = [];
+  for (const o of pecas) {
+    const forte = DE_NOITE[o.name];
+    const m = o.userData.porFora || o.material;
+    if (!forte || lista.some(([x]) => x === m)) continue;
+    const emite = o.name === 'luzQuente';
+    if (!emite) m.emissive.set('#ffbd68');
+    lista.push([m, emite ? m.emissiveIntensity : 0, forte]);
+  }
+  return lista;
+}
+export function acender(lista, claro) {
+  for (const [m, dia, noite] of lista) m.emissiveIntensity = dia + (noite - dia) * (1 - claro);
+}
+
+function comLampadas(s, extras, valores) {
+  const alvo = '#include <lights_fragment_end>';
+  const n = extras.uLampPos.value.length;
+  if (!n || !s.fragmentShader.includes(alvo)) return;
+  Object.assign(s.uniforms, extras, { uForca: valores.uForca, uInv: valores.uInv });
+  const temInv = s.fragmentShader.includes('uniform mat4 uInv');
+  s.fragmentShader = `uniform vec4 uLampPos[${n}]; uniform vec3 uLampCor[${n}]; uniform float uForca, uLampQueda;${temInv ? '' : ' uniform mat4 uInv;'}\n${s.fragmentShader.replace(alvo, `{
+    vec3 nL = mat3(uInv) * inverseTransformDirection(normal, viewMatrix), pL = (uInv * vec4(cameraPosition - vViewPosition * mat3(viewMatrix), 1.)).xyz;
+    for (int i = 0; i < ${n}; i++) {
+      vec3 v = uLampPos[i].xyz - pL; float d = max(length(v), .05), j = saturate(1. - pow(d / uLampPos[i].w, 4.));
+      irradiance += uLampCor[i] * uForca * saturate(dot(nL, v / d)) * j * j * pow(d, -uLampQueda);
+    }
+  }
+  ${alvo}`)}`;
+}
 
 function luzDoCeu(s, valores, peso) {
   const alvo = '#include <lights_fragment_maps>';
@@ -90,8 +138,9 @@ export function aplicarEfeito(material, efeito, peso, valores, extras) {
     else if (efeito === 'relva') faceUnica(s);
     else if (efeito === 'chao') solo(s, extras);
     else if (efeito === 'dentro') dentroDeCasa(s);
+    if (extras?.uLampPos) comLampadas(s, extras, valores);
   };
-  material.customProgramCacheKey = () => `modelo-${efeito}-${peso}`; // o three compara só o texto da função
+  material.customProgramCacheKey = () => `modelo-${efeito}-${peso}-${extras?.uLampPos?.value.length || 0}`; // o three compara só o texto da função
 }
 
 export const FRAGMENTO_AGUA = `uniform sampler2D mirrorSampler, normalSampler, tBorda; uniform vec4 uCaixa; uniform vec3 eye, waterColor; uniform mat4 uInv; uniform float uClaro; varying vec4 mirrorCoord; varying vec4 worldPosition;

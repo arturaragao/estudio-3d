@@ -3,7 +3,7 @@
  * Um cenário descreve, sobre a planta atual, os cômodos que adiciona, remove e altera:
  * { id, nome, descricao, adiciona: [cômodos], remove: [ids], altera: [{ id, ...campos }] }.
  */
-import { andarDe, cleanRoom, roomArea } from './floorplan.js?v=0.21.0';
+import { andarDe, cleanRoom, roomArea } from './floorplan.js?v=0.22.0';
 
 export const CUSTO_M2_PADRAO = 3000;
 export const VISTA_PADRAO = Object.freeze({ andar: 'ambos', cenario: 'atual', diferenca: false });

@@ -4,6 +4,8 @@
  * Funções puras, usadas no site, no gerador do pacote e nos testes.
  */
 export const NOME_MODELO = 'modelo.json';
+/** Casa de reforma (opcional): outro índice no mesmo formato, só com a casa que entra no lugar da de hoje. */
+export const NOME_REFORMA = 'reforma.json';
 export const LIMITE_ARQUIVO = 24 * 1024 * 1024;
 export const CAMADAS_MODELO = ['construcoes', 'arvores', 'canteiros', 'agua', 'cercas', 'chao'];
 export const EFEITOS = ['padrao', 'folha', 'relva', 'chao', 'agua'];
@@ -156,15 +158,30 @@ export function validarModelo(texto) {
     if (!CAMADAS_MODELO.includes(x.camada) || !m.geometrias?.[x.geo] || !m.materiais?.[x.material]) falha('peça sem camada, forma ou material');
   }
   // Casa por dentro (opcional): o que o interior mobiliado troca. Ver casa-encaixe.js.
-  if (m.malhas?.some((x) => x.casa && !['sem', 'com'].includes(x.casa))) falha('marca da casa');
-  if (m.casa) {
-    const c = m.casa;
-    const indices = (l, de) => Array.isArray(l) && l.every((i) => Number.isInteger(i) && i >= 0 && i < (de?.length ?? 0));
+  const indices = (l, de) => Array.isArray(l) && l.every((i) => Number.isInteger(i) && i >= 0 && i < (de?.length ?? 0));
+  const casa = (c) => {
     if (![c.deFora, c.sem].every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string'))) falha('casa: listas');
     if (!indices(c.paredes, m.colisao?.paredes) || !indices(c.redondos, m.colisao?.redondos)) falha('casa: paredes trocadas');
     if (![c.saida?.x, c.saida?.z, ...(c.saida?.alvo || [NaN])].every(Number.isFinite)) falha('casa: saída');
     if (!Object.values(c.vaos || {}).every((v) => v?.width > 0.3 && v.width < 8) || !Object.values(c.sobe || {}).every((v) => v >= 0) || !Object.values(c.desloca || {}).every((v) => v?.length === 2 && v.every(Number.isFinite))) falha('casa: ajustes');
     if (!(c.paineis || []).every((p) => typeof p.comodo === 'string' && [p.de, p.ate, p.y].every((v) => v?.length === 2 && v.every(Number.isFinite)))) falha('casa: painéis');
+  };
+  if (m.malhas?.some((x) => x.casa && !['sem', 'com'].includes(x.casa))) falha('marca da casa');
+  if (m.casa) casa(m.casa);
+  // Casa de reforma (opcional): o que ela mantém do pacote, a planta e os ajustes dos cômodos que já existem,
+  // onde a colisão é dela e as lâmpadas fixas.
+  if (m.reforma) {
+    const r = m.reforma;
+    const nums = (l, n) => Array.isArray(l) && l.length === n && l.every(Number.isFinite);
+    const ponto = (p) => Number.isFinite(p?.x) && Number.isFinite(p.z) && nums(p.alvo, 2);
+    if (typeof r.nome !== 'string' || !r.nome || r.nome.length > 40 || !Array.isArray(r.mantem) || !r.mantem.every((x) => typeof x === 'string' && x)) falha('reforma: nome');
+    if (!nums(r.caixa, 4) || !nums(r.terreo, 2) || !Array.isArray(r.comodos) || !r.comodos.every((c) => nums(c, 4)) || !ponto(r.inicio) || !ponto(r.saida)) falha('reforma: medidas');
+    if (!Array.isArray(r.lampadas) || r.lampadas.length > 24 || !r.lampadas.every((l) => nums(l, 8)) || !(r.queda >= 0)) falha('reforma: lâmpadas');
+    const c = m.colisao;
+    if (!c?.paredes?.every((p) => nums(p, 6)) || !c.redondos?.every((p) => nums(p, 3)) || !c.pisos?.every((p) => nums(p, 5))) falha('reforma: colisão');
+    const p = r.planta;
+    if (!Array.isArray(p?.rooms) || !p.rooms.length || !Array.isArray(p.openings) || !Array.isArray(p.furniture) || !r.casa) falha('reforma: planta');
+    casa({ ...r.casa, saida: r.saida });
   }
   const ganhos = m.chao?.ganhos ?? [];
   if (!Array.isArray(ganhos) || ganhos.length > 4 || !ganhos.every((g) => [g?.x, g?.z].every((v) => v?.length === 4 && v.every(Number.isFinite)) && Number.isFinite(g.f))) falha('ganho do gramado');
@@ -201,7 +218,11 @@ export function itemNaTela(itens, ponto, projetar, limite = Infinity) {
   return melhor;
 }
 
-/** Colisão da caminhada. dados: { paredes: [[x,z,x,z]], redondos: [[x,z,r]], pisos: [[x,z,x,z,y]], limite, vedados }. */
+/**
+ * Colisão da caminhada. dados: { paredes: [[x,z,x,z]], redondos: [[x,z,r]], pisos: [[x,z,x,z,y]], limite, vedados }.
+ * Dois andares: a parede pode trazer [.., de, ate] (só barra quem está nessa altura) e, informando a altura de
+ * quem anda, os pisos acima do alcance de um passo não contam. Sem altura, vale o piso mais alto, como antes.
+ */
 export function criarColisao(dados, altura, dentro) {
   const { paredes, redondos, pisos, limite, vedados = [] } = dados;
   const RAIO = 0.28;
@@ -211,14 +232,18 @@ export function criarColisao(dados, altura, dentro) {
     const t = Math.max(0, Math.min(1, ((x - a) * vx + (z - b) * vz) / (vx * vx + vz * vz || 1)));
     return [x - a - vx * t, z - b - vz * t];
   };
-  const piso = (x, z) => {
+  const PASSO = 0.55;
+  const piso = (x, z, de = Infinity) => {
     let h = altura(x, z);
-    for (const [a, b, c, d, y] of pisos) if (x > a && x < c && z > b && z < d && y > h) h = y;
+    // só os pisos de reforma (marcados) são andares, ignorados por quem está embaixo; os demais valem sempre
+    for (const [a, b, c, d, y, andar] of pisos) if (x > a && x < c && z > b && z < d && y > h && (!andar || y <= de + PASSO)) h = y;
     return h;
   };
-  const empurra = (x, z) => {
+  const vale = (p, y) => p.length < 6 || y === undefined || (y >= p[4] && y < p[5]);
+  const empurra = (x, z, y) => {
     for (let volta = 0; volta < 4; volta++) {
       for (const p of paredes) {
+        if (!vale(p, y)) continue;
         const [dx, dz] = maisPerto(p, x, z);
         const l = Math.hypot(dx, dz);
         if (l < RAIO && l > 1e-5) { x += (dx * (RAIO - l)) / l; z += (dz * (RAIO - l)) / l; }
@@ -233,13 +258,14 @@ export function criarColisao(dados, altura, dentro) {
     }
     return [x, z];
   };
-  const cabe = (x, z) => dentro([x, z], limite) && !vedados.some((v) => dentro([x, z], v)) && paredes.every((p) => Math.hypot(...maisPerto(p, x, z)) > 0.24);
+  const cabe = (x, z, y) => dentro([x, z], limite) && !vedados.some((v) => dentro([x, z], v)) && paredes.every((p) => !vale(p, y) || Math.hypot(...maisPerto(p, x, z)) > 0.24);
   /** Anda em passos curtos, para nunca pular uma parede. */
   const andar = (pe, dx, dz) => {
     const n = Math.ceil(Math.hypot(dx, dz) / 0.1);
     for (let i = 0; i < n; i++) {
-      const [x, z] = empurra(pe.x + dx / n, pe.z + dz / n);
-      if (!cabe(x, z) || Math.hypot(x - pe.x, z - pe.z) > 0.35 || piso(x, z) - piso(pe.x, pe.z) > 0.55) return;
+      const h = piso(pe.x, pe.z, pe.y); // o andar em que se está
+      const [x, z] = empurra(pe.x + dx / n, pe.z + dz / n, h);
+      if (!cabe(x, z, h) || Math.hypot(x - pe.x, z - pe.z) > 0.35 || piso(x, z, h) - h > PASSO) return;
       pe.x = x;
       pe.z = z;
     }
