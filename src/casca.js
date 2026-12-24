@@ -4,12 +4,12 @@
  * Planta sem telhados, fachada, pilar ou guarda não ganha nada.
  */
 import * as THREE from 'three';
-import { canvasTexture, createSurfaceMaterial } from './materials.js?v=0.20.1';
-import { linhas } from './malhas.js?v=0.20.1';
-import { andarDe, roomEdges } from './floorplan.js?v=0.20.1';
+import { canvasTexture, createSurfaceMaterial } from './materials.js?v=0.21.0';
+import { linhas } from './malhas.js?v=0.21.0';
+import { andarDe, roomEdges } from './floorplan.js?v=0.21.0';
 import {
   ESPESSURA, aguasVisiveis, alturaEm, bochechas, bordasLivres, ehBorda, frontoes, paredeComTelhado, recortar, semiplanos, semJuntasEmT, subtrair, todasAguas, area,
-} from './telhado.js?v=0.20.1';
+} from './telhado.js?v=0.21.0';
 
 const PELE = -0.012; // a fachada fica um pouco para fora da linha da parede, sem disputar face com ela
 const MADEIRA = '#7a4e2d';

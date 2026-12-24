@@ -1,9 +1,9 @@
-import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.20.1';
-import { iniciarCasca } from './ui.js?v=0.20.1';
-import { iniciarDistancias } from './distancias.js?v=0.20.1';
-import { medidaCurta } from './catalogo.js?v=0.20.1';
-import { iniciarPaineis } from './paineis.js?v=0.20.1';
-import { iniciarEnquadramento } from './enquadrar.js?v=0.20.1';
+import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.21.0';
+import { iniciarCasca } from './ui.js?v=0.21.0';
+import { iniciarDistancias } from './distancias.js?v=0.21.0';
+import { medidaCurta } from './catalogo.js?v=0.21.0';
+import { iniciarPaineis } from './paineis.js?v=0.21.0';
+import { iniciarEnquadramento } from './enquadrar.js?v=0.21.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -14,25 +14,25 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.20.1';
-import { StudioEngine } from './studio-engine.js?v=0.20.1';
-import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.20.1';
-import { criarCasaPendente } from './casa-conta.js?v=0.20.1';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.20.1';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.20.1';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.20.1';
-import { buildPlan } from './plan-builder.js?v=0.20.1';
-import { planParaVista } from './scenarios.js?v=0.20.1';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.20.1';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.20.1';
-import { planta2dSVG } from './planta2d.js?v=0.20.1';
-import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, ehVersao, nomeVersao, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.20.1';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.20.1';
-import { TIPO_PROJETO, CHAVE_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.20.1';
-import { criarEditorSitio } from './site-editor.js?v=0.20.1';
-import { criarModeloUI } from './modelo-ui.js?v=0.20.1';
-import { criarJardimUI } from './jardim-ui.js?v=0.20.1';
-import { TIPO_JARDIM } from './jardim-dados.js?v=0.20.1';
+} from './geometry.js?v=0.21.0';
+import { StudioEngine } from './studio-engine.js?v=0.21.0';
+import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.21.0';
+import { criarCasaPendente } from './casa-conta.js?v=0.21.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.21.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.21.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.21.0';
+import { buildPlan } from './plan-builder.js?v=0.21.0';
+import { planParaVista } from './scenarios.js?v=0.21.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.21.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.21.0';
+import { planta2dSVG } from './planta2d.js?v=0.21.0';
+import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, ehVersao, nomeVersao, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.21.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.21.0';
+import { TIPO_PROJETO, CHAVE_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.21.0';
+import { criarEditorSitio } from './site-editor.js?v=0.21.0';
+import { criarModeloUI } from './modelo-ui.js?v=0.21.0';
+import { criarJardimUI } from './jardim-ui.js?v=0.21.0';
+import { TIPO_JARDIM } from './jardim-dados.js?v=0.21.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -1686,7 +1686,7 @@ engine.siteOcupado = () => siteMeasureOn || editorSitio.editando();
 const jardimUI = criarJardimUI({ engine, nuvem: criarNuvem(), avisar: (m) => window.kitui?.toast(m), registrarErro });
 const modeloSitio = criarModeloUI({
   aoSituar: (s) => jardimUI.situar(s),
-  aoMudarModelo: () => jardimUI.modeloMudou(),
+  aoMudarModelo: () => { jardimUI.modeloMudou(); botoesCasa(); },
   engine,
   ler: siteDbGet,
   gravar: siteDbPut,
@@ -1763,7 +1763,7 @@ async function applySiteFiles(files, { save = true } = {}) {
   sitePlanId = planInfo?.id || null;
   plantaSitioSuja = false;
   if (!naCasaSitio()) plantaSitioUltimo = null; // dentro da casa a próxima edição continua contando
-  engine.setSitePack(pack, { orthoImage, planObject }, plateau);
+  engine.setSitePack(pack, { orthoImage, planObject, casa: planInfo && { texto: files.planta || JSON.stringify(planRaw), planta: planInfo } }, plateau);
   aplicarCamadas(files, pack);
   if (save) await siteDbPut(files);
   renderSitePanel(planInfo, Boolean(orthoImage));
@@ -2000,9 +2000,9 @@ function arquivoDaCopia() {
 
 function botoesCasa() {
   const tem = Boolean(siteFiles?.planta && sitePlanId);
-  const dentro = naCasaSitio() && envMode === 'house';
+  const dentro = envMode === 'house' ? naCasaSitio() : Boolean(engine.modeloAtivo() && engine.modelo.dentro);
   document.getElementById('btn-casa-menu').hidden = !tem || dentro;
-  document.getElementById('btn-entrar-casa').hidden = !tem || envMode !== 'site';
+  document.getElementById('btn-entrar-casa').hidden = !tem || dentro || envMode !== 'site';
   document.getElementById('btn-sair-casa').hidden = !dentro;
   document.getElementById('btn-casa-copia').hidden = !siteFiles?.planta || !arquivoDaCopia();
 }
@@ -2045,6 +2045,37 @@ function entrarNaCasa(vista = 'walk', arquivo = 'casa.json') {
   botoesCasa();
 }
 
+/** Entra andando na casa mobiliada dentro do terreno. Sem o modelo (ou com pacote antigo), abre a casa à parte. */
+let entrando = false;
+async function entrarPeloTerreno() {
+  if (entrando) return;
+  entrando = true;
+  const aviso = document.getElementById('modelo-carga');
+  try {
+    if (envMode !== 'site') document.querySelector('[data-env="site"]').click();
+    await modeloSitio.esperar();
+    if (envMode !== 'site') return; // mudou de ideia durante a carga
+    if (!engine.modeloQuerido && engine.modelo?.temCasa) engine.quererModelo(true);
+    let foi = false;
+    if (engine.modeloAtivo() && engine.modelo.temCasa) {
+      aviso.textContent = 'Abrindo a casa…';
+      aviso.hidden = false;
+      foi = await engine.modelo.abrirCasa().then(() => envMode === 'site' && Boolean(engine.modelo?.interior));
+      if (envMode !== 'site') return;
+    }
+    if (!foi) { entrarNaCasa(); return; }
+    setCamera('walk');
+    await engine.modelo.entrar();
+    collapsePanel();
+  } finally {
+    aviso.hidden = true;
+    entrando = false;
+    botoesCasa();
+  }
+}
+engine.aoPassarPorta = botoesCasa;
+engine.aoFalharCasa = (err) => { registrarErro('casa no terreno', err); botoesCasa(); };
+
 /** Volta ao projeto que estava aberto antes, sem regravar nada. */
 function sairDaCasa() {
   if (!naCasaSitio()) return;
@@ -2081,9 +2112,9 @@ function renderVersoes() {
 }
 
 document.getElementById('btn-site-edit-plan').addEventListener('click', () => entrarNaCasa('plan'));
-document.getElementById('btn-casa-menu').addEventListener('click', () => entrarNaCasa());
-document.getElementById('btn-entrar-casa').addEventListener('click', () => entrarNaCasa());
-document.getElementById('btn-sair-casa').addEventListener('click', sairDaCasa);
+document.getElementById('btn-casa-menu').addEventListener('click', entrarPeloTerreno);
+document.getElementById('btn-entrar-casa').addEventListener('click', entrarPeloTerreno);
+document.getElementById('btn-sair-casa').addEventListener('click', () => { if (naCasaSitio()) sairDaCasa(); else engine.modelo?.sair(); });
 
 let plantaSitioTimer = null;
 function notarPlantaSitio() {

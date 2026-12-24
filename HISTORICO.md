@@ -2,6 +2,13 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.21.0 (23/12/2026): casa mobiliada dentro do terreno
+- O interior de `casa.json` é montado com as peças do modo Casa (`casa-dentro.js`), fundido por aparência e posto na cena do modelo fiel. É uma cópia só para ver: nada desse caminho grava projeto. Mudou o arquivo, o interior é refeito.
+- O pacote do modelo pode trazer `casa` no índice e `casa: 'sem' | 'com'` nas malhas: o que some e o que só aparece com o interior. Por fora vale a casca do pacote; por dentro, a planta. Regras puras em `casa-encaixe.js`. Site antigo ignora esses campos; pacote antigo, sem eles, abre a casa à parte como na 0.19.0. A ordem entre publicar o site e enviar o pacote é livre.
+- Colisão: saem as paredes cheias que o pacote marca, entram as da planta (abertas nas portas) e os móveis, com folga para portas estreitas.
+- Luz: a cena é uma só. Os materiais de dentro recebem uma luz de preenchimento, fraca de dia e forte à noite. O interior só é montado perto da casa e some de longe; os móveis somem antes, mais cedo no celular.
+- Empate de superfícies coplanares: o interior é empurrado para trás (polygonOffset). Puxar o pacote para a frente fazia o forro furar a telha de longe.
+
 ## v0.20.1 (23/12/2026): telhado de quatro águas
 - Novo tipo em `plan.telhados`: `tipo: 'quatro-aguas'` com `aguas: {n,s,w,e}` (cada uma `{base, inclinacao}`; lado sem água vira empena) e `frontao` por lado sem água. A altura é a menor entre as águas presentes; a união com os outros telhados segue a regra de sempre (vale o mais alto). Planta sem o tipo novo não muda.
 

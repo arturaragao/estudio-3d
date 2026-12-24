@@ -1,5 +1,5 @@
-import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.20.1';
-import { toLocal } from './site-pack.js?v=0.20.1';
+import { NOME_MODELO, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.21.0';
+import { toLocal } from './site-pack.js?v=0.21.0';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };
@@ -230,6 +230,8 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
       })();
       await emCurso;
     },
+    /** Espera a carga em andamento terminar (ou falhar). */
+    esperar: () => emCurso,
     /** Saiu da conta: tira da tela na hora, mesmo no meio da carga. A cópia fica, mas só abre para a mesma conta. */
     sair() {
       vez++;

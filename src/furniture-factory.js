@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.20.1';
-import { getFabricTexture, getWoodTexture } from './materials.js?v=0.20.1';
-import { arestasDoGrupo, contornar, enxugar, linhas, recuarFaces } from './malhas.js?v=0.20.1';
-import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.20.1';
+import { REAL_MODELS, usaModeloReal, WALL_LIFT } from './geometry.js?v=0.21.0';
+import { getFabricTexture, getWoodTexture } from './materials.js?v=0.21.0';
+import { arestasDoGrupo, contornar, enxugar, linhas, recuarFaces } from './malhas.js?v=0.21.0';
+import { buildMovelApto, refinarModelo, temMovelApto } from './moveis-apto.js?v=0.21.0';
 
 const realCache = new Map();
 /** Ângulo a partir do qual uma dobra do modelo ganha linha. */
@@ -14,6 +14,8 @@ const COM_LINHA = { 'sofa-capa': (o) => ['cfd2d4', 'a7aec2', 'lateral'].includes
 let aoCarregar = () => {};
 /** Avisa quando um modelo .glb troca o provisório (a cena precisa ser redesenhada). */
 export function quandoCarregar(fn) { aoCarregar = fn; }
+/** Espera os modelos .glb pedidos até aqui (os que falharem ficam no genérico). */
+export const modelosProntos = () => Promise.allSettled([...realCache.values()]);
 /** Modelo fiel (.glb) no lugar do bloco genérico, que fica só até carregar ou se falhar. */
 function buildRealModel(spec, real, w, d, h) {
   const lift = Number.isFinite(Number(spec.elevation)) ? Number(spec.elevation) : (WALL_LIFT[spec.kind] || 0);

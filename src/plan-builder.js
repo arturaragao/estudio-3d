@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.20.1';
-import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.20.1';
-import { arestasDaUniao } from './arestas.js?v=0.20.1';
-import { fundir, linhas, recuarFaces } from './malhas.js?v=0.20.1';
-import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, degrausDe, wallPieces } from './floorplan.js?v=0.20.1';
-import { criarCasca } from './casca.js?v=0.20.1';
+import { FLOOR_FINISHES, WALL_FINISHES } from './geometry.js?v=0.21.0';
+import { getAzulejoTexture, createFloorMaterial, createSurfaceMaterial, getWoodTexture } from './materials.js?v=0.21.0';
+import { arestasDaUniao } from './arestas.js?v=0.21.0';
+import { fundir, linhas, recuarFaces } from './malhas.js?v=0.21.0';
+import { SIDE_KEYS, andarDe, openingsOfRoom, openingsOnSide, planBounds, roomEdges, splitFloors, degrausDe, wallPieces } from './floorplan.js?v=0.21.0';
+import { criarCasca } from './casca.js?v=0.21.0';
 
 const findWall = (id) => WALL_FINISHES.find((f) => f.id === id) || WALL_FINISHES[0];
 const findFloor = (id) => FLOOR_FINISHES.find((f) => f.id === id) || FLOOR_FINISHES[0];
@@ -432,7 +432,7 @@ export function buildPlan(plan, { contorno = true } = {}) {
 }
 
 /** Coordenadas de textura em metros, para tijolo, ripa e tábua terem o tamanho real em qualquer peça. */
-function uvEmMetros(mesh, [ku, kv] = [1, 1]) {
+export function uvEmMetros(mesh, [ku, kv] = [1, 1]) {
   const { position: p, normal: n, uv } = mesh.geometry.attributes;
   const o = mesh.position;
   for (let i = 0; i < p.count; i++) {
