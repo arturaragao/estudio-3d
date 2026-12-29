@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.23.0';
-import { pointInPolygon } from './site-pack.js?v=0.23.0';
-import { montarInterior } from './casa-dentro.js?v=0.23.0';
-import { distanciaDaCasa, naCasa, noTerreo, oQueMostrar, somarReforma } from './casa-encaixe.js?v=0.23.0';
-import { FRAGMENTO_AGUA, aplicarEfeito, acender, lampadasFixas, luzesDaNoite, maisPertas, mirarLampadas, criarAcabamento, criarValores } from './modelo-luz.js?v=0.23.0';
+import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.23.1';
+import { pointInPolygon } from './site-pack.js?v=0.23.1';
+import { montarInterior } from './casa-dentro.js?v=0.23.1';
+import { distanciaDaCasa, naCasa, noTerreo, oQueMostrar, somarReforma } from './casa-encaixe.js?v=0.23.1';
+import { FRAGMENTO_AGUA, aplicarEfeito, acender, lampadasFixas, luzesDaNoite, maisPertas, mirarLampadas, criarAcabamento, criarValores } from './modelo-luz.js?v=0.23.1';
 
 /**
  * Motor do modelo fiel: monta a cena a partir do pacote de dados (modelo-pacote.js) e a desenha com a câmera do Estúdio.
@@ -592,7 +592,9 @@ export class ModeloFiel {
     const [p, a] = this.modelo.vistas[nome];
     const alvo = V(...a).applyMatrix4(this.raiz.matrixWorld);
     this.controls.target.copy(alvo);
-    if (modo === 'top') this.camera.position.set(alvo.x, alvo.y + 150 / Math.min(1, this.camera.aspect), alvo.z + 0.01);
+    // vistas.topo: altura da vista de cima em metros (terreno pequeno pede câmera mais baixa); sem ela, 150 m como no sítio.
+    const topo = Number(this.modelo.vistas.topo) > 0 ? Number(this.modelo.vistas.topo) : 150;
+    if (modo === 'top') this.camera.position.set(alvo.x, alvo.y + topo / Math.min(1, this.camera.aspect), alvo.z + 0.01);
     else {
       const de = V(...p).applyMatrix4(this.raiz.matrixWorld);
       this.camera.position.copy(alvo).addScaledVector(de.sub(alvo), 1 / Math.min(1, this.camera.aspect * 0.9));

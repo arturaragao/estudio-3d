@@ -1,5 +1,5 @@
-import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.23.0';
-import { toLocal } from './site-pack.js?v=0.23.0';
+import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.23.1';
+import { toLocal } from './site-pack.js?v=0.23.1';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };
@@ -29,6 +29,10 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     const tem = Boolean(m?.etapa);
     $('modelo-controles').hidden = !tem;
     if (!tem) return;
+    // modelo.json com "sempre": true abre sempre no modelo, sem a troca para o terreno simples.
+    const sempre = Boolean(m.modelo?.sempre);
+    if (sempre && !engine.modeloQuerido) engine.quererModelo(true);
+    $('btn-modelo-ligar').hidden = sempre;
     $('btn-modelo-ligar').textContent = engine.modeloQuerido ? 'Ver o terreno simples' : 'Ver o modelo fiel';
     for (const b of document.querySelectorAll('[data-camada]')) b.setAttribute('aria-pressed', String(m.grupos[b.dataset.camada].visible));
     $('btn-modelo-desenhos').setAttribute('aria-pressed', String(engine.modeloDesenhos));
