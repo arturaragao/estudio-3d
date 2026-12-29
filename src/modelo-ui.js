@@ -1,5 +1,5 @@
-import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.23.2';
-import { toLocal } from './site-pack.js?v=0.23.2';
+import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.23.3';
+import { toLocal } from './site-pack.js?v=0.23.3';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };
@@ -185,7 +185,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
     $('ficha-nome').textContent = a.nome;
     const linhas = [
       ['Código', a.cod],
-      ['Porte', a.tipo === 'canteiro' ? `Canteiro de ${num(a.copa)} m` : `${num(a.altura)} m de altura, copa de ${num(a.copa)} m`],
+      ['Porte', a.tipo === 'solo' ? 'Forração / cobertura do chão' : a.tipo === 'canteiro' ? `Canteiro de ${num(a.copa)} m` : `${num(a.altura)} m de altura, copa de ${num(a.copa)} m`],
       ['Identificação', a.certeza || (a.tipo === 'canteiro' ? 'Canteiro, sem espécie definida' : 'A confirmar')],
       ['Posição', a.posicao],
       ['Fonte', a.fonte],

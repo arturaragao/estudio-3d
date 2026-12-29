@@ -1,6 +1,16 @@
 {
   "versoes": [
     {
+      "v": "0.23.3",
+      "data": "29/12/2026",
+      "itens": [
+        {
+          "t": "Dois cliques no chão e olhar invertido",
+          "como": "No modo modelo fiel, clicar duas vezes no gramado ou forração abre a ficha da espécie daquela faixa do chão. No passeio a pé, arrastar a vista segue o sentido inverso."
+        }
+      ]
+    },
+    {
       "v": "0.23.2",
       "data": "29/12/2026",
       "itens": [

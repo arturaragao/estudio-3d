@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.23.2';
-import { pointInPolygon } from './site-pack.js?v=0.23.2';
-import { montarInterior } from './casa-dentro.js?v=0.23.2';
-import { distanciaDaCasa, naCasa, noTerreo, oQueMostrar, somarReforma } from './casa-encaixe.js?v=0.23.2';
-import { FRAGMENTO_AGUA, aplicarEfeito, acender, lampadasFixas, luzesDaNoite, maisPertas, mirarLampadas, criarAcabamento, criarValores } from './modelo-luz.js?v=0.23.2';
+import { CAMADAS_MODELO, criarColisao, decodificar, descompactar, desquantizar, itemNaTela, tamanhoWebp, TETOS } from './modelo-pacote.js?v=0.23.3';
+import { pointInPolygon } from './site-pack.js?v=0.23.3';
+import { montarInterior } from './casa-dentro.js?v=0.23.3';
+import { distanciaDaCasa, naCasa, noTerreo, oQueMostrar, somarReforma } from './casa-encaixe.js?v=0.23.3';
+import { FRAGMENTO_AGUA, aplicarEfeito, acender, lampadasFixas, luzesDaNoite, maisPertas, mirarLampadas, criarAcabamento, criarValores } from './modelo-luz.js?v=0.23.3';
 
 /**
  * Motor do modelo fiel: monta a cena a partir do pacote de dados (modelo-pacote.js) e a desenha com a câmera do Estúdio.
@@ -911,8 +911,8 @@ export class ModeloFiel {
     this._baixo = (e) => { if (this.andando && this.ligado && e.isPrimary) antes = [e.clientX, e.clientY]; };
     this._move = (e) => {
       if (!antes || !e.isPrimary) return;
-      this.pe.yaw += (e.clientX - antes[0]) * 0.0032;
-      this.pe.pit = THREE.MathUtils.clamp(this.pe.pit + (e.clientY - antes[1]) * 0.0032, -1.3, 1.3);
+      this.pe.yaw -= (e.clientX - antes[0]) * 0.0032;
+      this.pe.pit = THREE.MathUtils.clamp(this.pe.pit - (e.clientY - antes[1]) * 0.0032, -1.3, 1.3);
       antes = [e.clientX, e.clientY];
     };
     this._solta = () => { antes = null; };
@@ -922,8 +922,20 @@ export class ModeloFiel {
     window.addEventListener('pointercancel', this._solta);
   }
 
+  /** Zona de cobertura do chão no ponto do mundo (usada ao clicar duas vezes no gramado/forração). */
+  zonaEm(pontoMundo) {
+    const d = this.modelo?.chao?.zonas;
+    if (!d || !this.zonas) return null;
+    const local = pontoMundo.clone().applyMatrix4(this.inv);
+    const [px, py] = this._foto(local.x, local.z);
+    if (px < 0 || py < 0 || px >= this.modelo.chao.foto[0] || py >= this.modelo.chao.foto[1]) return null;
+    const i = THREE.MathUtils.clamp(Math.floor((px * d.metro) / d.passo), 0, d.nx - 1);
+    const j = THREE.MathUtils.clamp(Math.floor((py * d.metro) / d.passo), 0, d.nz - 1);
+    return d.lista[this.zonas[j * d.nx + i]] || null;
+  }
+
   // ---------- escolher e mostrar ----------
-  /** Planta ou canteiro sob o ponto da tela, sem atravessar parede nem telhado. */
+  /** Planta, zona do chão ou canteiro sob o ponto da tela, sem atravessar parede nem telhado. */
   itemEm(clientX, clientY) {
     if (!this.itens) return null;
     const r = this.canvas.getBoundingClientRect();
@@ -935,15 +947,35 @@ export class ModeloFiel {
     raio.setFromCamera(new THREE.Vector2((ponto.x / r.width) * 2 - 1, 1 - (ponto.y / r.height) * 2), c);
     const casa = this.grupos.construcoes.visible ? raio.intersectObjects(this.grupos.construcoes.children, false)[0]?.distance : undefined;
     const p = V();
-    const lista = this.itens.filter((i) => this.grupos[i.tipo === 'canteiro' ? 'canteiros' : 'arvores'].visible)
-      .map((de) => ({ de, mundo: de.mundo, altura: de.altura * (de.fh || 1), copa: de.copa * (de.fc || 1) }));
-    return itemNaTela(lista, ponto, (a) => {
+    const projetar = (a) => {
       p.copy(a.mundo);
       p.y += a.altura * 0.55;
       const dist = p.distanceTo(c.position);
       p.project(c);
       return p.z < 1 ? { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, dist, escala: h / dist } : null;
-    }, casa ?? Infinity)?.de || null;
+    };
+    const plantas = this.itens.filter((i) => i.tipo !== 'canteiro' && this.grupos.arvores.visible)
+      .map((de) => ({ de, mundo: de.mundo, altura: de.altura * (de.fh || 1), copa: de.copa * (de.fc || 1) }));
+    const hitPlanta = itemNaTela(plantas, ponto, projetar, casa ?? Infinity)?.de || null;
+    if (hitPlanta) return hitPlanta;
+    const hitChao = this.pontoNoChao(raio);
+    if (hitChao && hitChao.distanceTo(c.position) < (casa ?? Infinity)) {
+      const z = this.zonaEm(hitChao);
+      if (z && (z.titulo || z.cientifico || z.obs)) {
+        return {
+          id: `zona:${z.nome}`,
+          cod: z.cod || 'Z',
+          tipo: 'solo',
+          nome: z.titulo || z.nome,
+          certeza: z.cientifico || '',
+          posicao: z.obs || '',
+          fonte: 'camada do chão',
+        };
+      }
+    }
+    const canteiros = this.itens.filter((i) => i.tipo === 'canteiro' && this.grupos.canteiros.visible)
+      .map((de) => ({ de, mundo: de.mundo, altura: de.altura * (de.fh || 1), copa: de.copa * (de.fc || 1) }));
+    return itemNaTela(canteiros, ponto, projetar, casa ?? Infinity)?.de || null;
   }
 
   mostrarCamada(nome, on) {
