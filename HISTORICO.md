@@ -2,6 +2,9 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.23.0 (29/12/2026): aba Praia
+- O menu do projeto tem três abas: Apê (modo casa), Sítio e Praia. Praia e Sítio usam o mesmo modo terreno; a aba Praia abre o projeto da conta cujo id tem "praia", e a aba Sítio abre o último projeto de terreno que não é a praia. Cliques feitos pelo próprio código só trocam o modo, sem trocar de terreno. Endereço: `?ambiente=praia`. A aba marcada segue o projeto aberto (`marcarAbas`).
+
 ## v0.22.2 (24/12/2026): cortina xadrez, sofá-cama listrado e fogão a lenha
 - Peças desenhadas em `src/moveis-apto.js`. Os riscos da cortina são uma segunda malha transparente: a cor do material continua sendo a do pano. No sofá a trama é branca com risco escuro, em metros (`emPlano`).
 
