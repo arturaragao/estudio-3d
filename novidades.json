@@ -1,6 +1,16 @@
 {
   "versoes": [
     {
+      "v": "0.23.1",
+      "data": "29/12/2026",
+      "itens": [
+        {
+          "t": "Modelo sempre aberto e vista de cima mais perto",
+          "como": "Um terreno pode pedir para abrir sempre no modelo fiel, sem a troca para o terreno simples. Em terreno pequeno, a vista 2D já abre enquadrada no lote."
+        }
+      ]
+    },
+    {
       "v": "0.23.0",
       "data": "29/12/2026",
       "itens": [
