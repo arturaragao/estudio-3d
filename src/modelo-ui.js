@@ -1,5 +1,5 @@
-import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.23.1';
-import { toLocal } from './site-pack.js?v=0.23.1';
+import { NOME_MODELO, NOME_REFORMA, faltamBaixar, sha256, validarModelo } from './modelo-pacote.js?v=0.23.2';
+import { toLocal } from './site-pack.js?v=0.23.2';
 
 /** Abre, guarda no aparelho e controla o modelo fiel do terreno: camadas, ficha das plantas e avisos. */
 const ROTULOS = { construcoes: 'Construções', arvores: 'Árvores', canteiros: 'Canteiros', agua: 'Água', cercas: 'Cercas', chao: 'Chão' };
@@ -147,7 +147,7 @@ export function criarModeloUI({ engine, ler, gravar, chaves, situacao, avisar = 
   };
 
   $('modelo-camadas').innerHTML = Object.entries(ROTULOS).map(([k, r]) => `<button type="button" class="chip" data-camada="${k}" aria-pressed="true">${r}</button>`).join('')
-    + '<button type="button" class="chip" id="btn-modelo-desenhos" aria-pressed="false">Meus desenhos e platô</button>';
+    + '<button type="button" class="chip" id="btn-modelo-desenhos" aria-pressed="false" hidden>Meus desenhos e platô</button>';
   $('modelo-camadas').addEventListener('click', (e) => {
     const b = e.target.closest('[data-camada]');
     if (!b || !engine.modelo) return;

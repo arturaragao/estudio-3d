@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { sampleTerrainHeight } from './geometry.js?v=0.23.1';
-import { heightAtLocal, planPointToLocal, toLocal } from './site-pack.js?v=0.23.1';
+import { sampleTerrainHeight } from './geometry.js?v=0.23.2';
+import { heightAtLocal, planPointToLocal, toLocal } from './site-pack.js?v=0.23.2';
 
 /**
  * Constrói o Sítio em 3D: terreno com curvas de nível (1 m; 5 m mais fortes) e o platô de corte/aterro.
@@ -291,6 +291,7 @@ export function buildSiteTerrain(plateau = { x: 0, z: 0, w: 12, d: 10, elevation
   // Platô visual
   const plateauGroup = new THREE.Group();
   plateauGroup.name = 'plato';
+  plateauGroup.visible = false; // o dono não usa o platô (29/12/2026): fica guardado, sem aparecer
   root.add(plateauGroup);
 
   function updatePlateau(nextPlateau) {

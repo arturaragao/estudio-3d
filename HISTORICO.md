@@ -2,6 +2,9 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.23.2 (29/12/2026): abre no Sítio, platô escondido
+- Sem `ambiente`, `planta` ou `pacote` no endereço, o app abre na aba Sítio e pede o último sítio (não a praia). O platô (caixa, painel e o chip "Meus desenhos e platô") fica escondido; o código continua.
+
 ## v0.23.1 (29/12/2026): modelo sempre aberto e vista de cima por modelo
 - `modelo.json` pode ter `"sempre": true`: o painel esconde "Ver o terreno simples" e o modelo fica ligado. `vistas.topo` (metros) é a altura da vista de cima; sem ela continua 150 m, como no sítio.
 
