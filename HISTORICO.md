@@ -2,6 +2,9 @@
 
 Resumo para retomar o projeto em outra conversa ou computador. Contexto pessoal fica na memória privada (repo `memoria`, `areas/mapeamento-3d.md`).
 
+## v0.23.3 (29/12/2026): seleção do chão e olhar invertido
+- No modo `modelo-fiel`, `itemEm` passa a checar primeiro as plantas, depois a zona do chão sob o raio (`zonaEm`) para abrir a ficha da grama/forração quando o modelo fornece metadados, e por fim os canteiros. `_gestos` inverte o sentido de arraste horizontal/vertical no modo caminhada.
+
 ## v0.23.2 (29/12/2026): abre no Sítio, platô escondido
 - Sem `ambiente`, `planta` ou `pacote` no endereço, o app abre na aba Sítio e pede o último sítio (não a praia). O platô (caixa, painel e o chip "Meus desenhos e platô") fica escondido; o código continua.
 

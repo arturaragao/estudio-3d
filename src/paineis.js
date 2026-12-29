@@ -2,9 +2,9 @@
  * Catálogo (categorias e busca), "Trocar por" com miniaturas, fita do sol e nome do projeto no Sítio.
  * Tudo aciona os controles que o app.js já liga.
  */
-import { CATEGORIAS, categoriaDe, passaNoFiltro } from './catalogo.js?v=0.23.2';
-import { mostrarMiniaturas } from './miniaturas.js?v=0.23.2';
-import { FURNITURE_CATALOG } from './geometry.js?v=0.23.2';
+import { CATEGORIAS, categoriaDe, passaNoFiltro } from './catalogo.js?v=0.23.3';
+import { mostrarMiniaturas } from './miniaturas.js?v=0.23.3';
+import { FURNITURE_CATALOG } from './geometry.js?v=0.23.3';
 
 const $ = (id) => document.getElementById(id);
 
