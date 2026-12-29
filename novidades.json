@@ -1,6 +1,16 @@
 {
   "versoes": [
     {
+      "v": "0.23.0",
+      "data": "29/12/2026",
+      "itens": [
+        {
+          "t": "Aba Praia",
+          "como": "No menu do projeto agora há três abas: Apê, Sítio e Praia. A aba Praia abre a casa da praia salva na sua conta; a aba Sítio volta para o sítio."
+        }
+      ]
+    },
+    {
       "v": "0.22.2",
       "data": "24/12/2026",
       "itens": [

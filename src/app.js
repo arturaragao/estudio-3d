@@ -1,9 +1,9 @@
-import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.22.2';
-import { iniciarCasca } from './ui.js?v=0.22.2';
-import { iniciarDistancias } from './distancias.js?v=0.22.2';
-import { medidaCurta } from './catalogo.js?v=0.22.2';
-import { iniciarPaineis } from './paineis.js?v=0.22.2';
-import { iniciarEnquadramento } from './enquadrar.js?v=0.22.2';
+import { iniciarNovidades, versaoAberta } from './novidades.js?v=0.23.0';
+import { iniciarCasca } from './ui.js?v=0.23.0';
+import { iniciarDistancias } from './distancias.js?v=0.23.0';
+import { medidaCurta } from './catalogo.js?v=0.23.0';
+import { iniciarPaineis } from './paineis.js?v=0.23.0';
+import { iniciarEnquadramento } from './enquadrar.js?v=0.23.0';
 import {
   FLOOR_FINISHES,
   FURNITURE_CATALOG,
@@ -14,25 +14,25 @@ import {
   parseProject,
   runErgonomicsChecks,
   serializeProject,
-} from './geometry.js?v=0.22.2';
-import { StudioEngine } from './studio-engine.js?v=0.22.2';
-import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.22.2';
-import { criarCasaPendente } from './casa-conta.js?v=0.22.2';
-import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.22.2';
-import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.22.2';
-import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.22.2';
-import { buildPlan } from './plan-builder.js?v=0.22.2';
-import { planParaVista } from './scenarios.js?v=0.22.2';
-import { criarPainelCenarios } from './cenarios-ui.js?v=0.22.2';
-import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.22.2';
-import { planta2dSVG } from './planta2d.js?v=0.22.2';
-import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, ehVersao, nomeVersao, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.22.2';
-import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.22.2';
-import { TIPO_PROJETO, CHAVE_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.22.2';
-import { criarEditorSitio } from './site-editor.js?v=0.22.2';
-import { criarModeloUI } from './modelo-ui.js?v=0.22.2';
-import { criarJardimUI } from './jardim-ui.js?v=0.22.2';
-import { TIPO_JARDIM } from './jardim-dados.js?v=0.22.2';
+} from './geometry.js?v=0.23.0';
+import { StudioEngine } from './studio-engine.js?v=0.23.0';
+import { gravarAjustes, guardarCopia, listarCopias } from './copias.js?v=0.23.0';
+import { criarCasaPendente } from './casa-conta.js?v=0.23.0';
+import { PLAN_PENDING, PLAN_PRESETS, atualizarProjeto } from './plan-presets.js?v=0.23.0';
+import { addOpening, findOverlaps, openingsOfRoom, removeOpening, sanitizePlan, setRoomRect, suggestNewRoom } from './floorplan.js?v=0.23.0';
+import { heightAtLocal, lotStats, parsePack, polygonArea } from './site-pack.js?v=0.23.0';
+import { buildPlan } from './plan-builder.js?v=0.23.0';
+import { planParaVista } from './scenarios.js?v=0.23.0';
+import { criarPainelCenarios } from './cenarios-ui.js?v=0.23.0';
+import { SURFACE_MATERIALS, setSurface, surfaceMaterial } from './surfaces.js?v=0.23.0';
+import { planta2dSVG } from './planta2d.js?v=0.23.0';
+import { ESPERA_SUBIDA_MS, esperaReenvio, INTERVALO_VERSAO_MS, LIMITE_SCAN, NOME_SCAN, arquivosDoSitio, ehVersao, nomeVersao, arquivosMudados, criarNuvem, decidirScan, escolherProjeto, prepararLogin, quandoFoi, validarScan } from './nuvem.js?v=0.23.0';
+import { NOME_CAMADAS, camadasIniciais, decidirCamadasNuvem } from './site-layers.js?v=0.23.0';
+import { TIPO_PROJETO, CHAVE_PROJETO, criarGuarda, ligarSincronia, marcarFabrica } from './sincronia.js?v=0.23.0';
+import { criarEditorSitio } from './site-editor.js?v=0.23.0';
+import { criarModeloUI } from './modelo-ui.js?v=0.23.0';
+import { criarJardimUI } from './jardim-ui.js?v=0.23.0';
+import { TIPO_JARDIM } from './jardim-dados.js?v=0.23.0';
 
 // Kit UI v3: o trilho do controle segmentado (.seg) só anda no clique. Este observador o acompanha
 // também quando o código troca a opção (link com ?luz=, ?camera=, restauração do projeto).
@@ -76,6 +76,8 @@ let currentTab = 'explore';
 let measureMode = 'line';
 let sunOpen = false;
 let envMode = 'house';
+const ehPraia = (id) => /praia/i.test(id || '');
+let abaQuerida = null; // aba de terreno pedida antes de a lista da conta chegar
 let sitePack = null; // pacote do sítio (terreno real)
 let siteFiles = null; // arquivos do sítio aplicados agora ({ terreno, orto, planta, nuvem: { projeto, shas } })
 let sitePlanId = null; // id da planta que veio no casa.json do sítio (editar ela sobe para a nuvem)
@@ -229,12 +231,16 @@ document.getElementById('btn-theme').addEventListener('click', () => {
 
 // ---------- AMBIENTE CASA / SÍTIO & ANTES / PROPOSTA ----------
 document.querySelectorAll('[data-env]').forEach((btn) => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', (e) => {
     sairDaCasa(); // trocar de ambiente fecha a casa do sítio e devolve o projeto que estava aberto
-    envMode = btn.dataset.env;
+    const aba = btn.dataset.env; // house | site | praia (a praia é um terreno como o sítio)
+    envMode = aba === 'praia' ? 'site' : aba;
+    // Toque de verdade (ou o endereço) escolhe o terreno da aba; cliques do próprio código só trocam o modo.
+    const trocaTerreno = envMode === 'site' && (e.isTrusted || abaQuerida === aba);
     document.querySelectorAll('[data-env]').forEach((b) => {
-      b.setAttribute('aria-pressed', String(b.dataset.env === envMode));
+      b.setAttribute('aria-pressed', String(b.dataset.env === aba));
     });
+    if (!trocaTerreno) marcarAbas();
     const isSite = envMode === 'site';
     document.getElementById('compare-wrap').style.display = isSite ? 'none' : 'flex';
     document.getElementById('house-reform-view').style.display = isSite ? 'none' : 'flex';
@@ -264,6 +270,7 @@ document.querySelectorAll('[data-env]').forEach((btn) => {
     }
     refreshCutFill();
     botoesCasa();
+    if (trocaTerreno) abrirAbaTerreno(aba);
   });
 });
 
@@ -2052,7 +2059,7 @@ async function entrarPeloTerreno() {
   entrando = true;
   const aviso = document.getElementById('modelo-carga');
   try {
-    if (envMode !== 'site') document.querySelector('[data-env="site"]').click();
+    if (envMode !== 'site') document.querySelector(`[data-env="${ehPraia(nuvemProjeto) ? 'praia' : 'site'}"]`).click();
     await modeloSitio.esperar();
     if (envMode !== 'site') return; // mudou de ideia durante a carga
     if (!engine.modeloQuerido && engine.modelo?.temCasa) engine.quererModelo(true);
@@ -2360,6 +2367,49 @@ function renderNuvemLista() {
     </button>`).join('');
 }
 
+// ---------- ABAS DE TERRENO: SÍTIO E PRAIA ----------
+
+/** Projeto da conta que a aba abre: a praia pelo nome; o sítio é o último aberto que não é a praia. */
+function projetoDaAba(aba, projetos) {
+  const lista = (projetos || []).filter((p) => p.tipo !== 'planta' && p.arquivos?.some((a) => a.nome === 'terreno.json'));
+  if (aba === 'praia') return lista.find((p) => ehPraia(p.id)) || null;
+  return escolherProjeto(lista.filter((p) => !ehPraia(p.id)), nuvem.ultimoProjeto());
+}
+
+function marcarAbas() {
+  const aba = envMode === 'house' ? 'house' : ehPraia(nuvemProjeto) ? 'praia' : 'site';
+  document.querySelectorAll('[data-env]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.env === aba)));
+}
+
+async function abrirAbaTerreno(aba) {
+  if (nuvemProjeto && ehPraia(nuvemProjeto) === (aba === 'praia')) {
+    abaQuerida = null;
+    marcarAbas();
+    return;
+  }
+  const alvo = nuvem.sessao() ? projetoDaAba(aba, nuvemProjetos) : null;
+  if (!alvo || nuvemOcupada) {
+    abaQuerida = aba; // abre quando a lista da conta chegar
+    if (!nuvem.sessao()) window.kitui?.toast('Entre com a sua conta para abrir este terreno');
+    else if (nuvemProjetos.length && !alvo) window.kitui?.toast(aba === 'praia' ? 'A casa da praia ainda não está na sua conta' : 'Nenhum sítio na sua conta');
+    return;
+  }
+  abaQuerida = null;
+  nuvemOcupada = true;
+  try {
+    await abrirProjetoNuvem(alvo);
+    window.kitui?.toast(`Aberto: ${alvo.nome}`);
+  } catch (err) {
+    avisoNuvem(err, 'nuvem: abrir projeto');
+  } finally {
+    nuvemOcupada = false;
+    renderNuvemLista();
+    atualizarScan();
+    modeloSitio.atualizar();
+    marcarAbas();
+  }
+}
+
 /** Baixa só o que mudou do projeto e reaplica. Devolve true se trocou algo na cena. */
 async function abrirProjetoNuvem(p) {
   const atual = siteFiles?.nuvem?.projeto === p.id ? siteFiles : null;
@@ -2506,7 +2556,9 @@ async function sincronizarNuvem({ avisar = false } = {}) {
     const { projetos } = await nuvem.listar();
     nuvemVoltou();
     nuvemProjetos = projetos.filter(ehProjeto);
-    const alvo = projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
+    const pedida = abaQuerida && envMode === 'site' ? projetoDaAba(abaQuerida, projetos) : null;
+    if (pedida) abaQuerida = null;
+    const alvo = pedida || projetos.find((p) => p.id === nuvemProjeto) || escolherProjeto(projetos, nuvem.ultimoProjeto());
     if (alvo && !pacoteDir) {
       const primeira = siteFiles?.nuvem?.projeto !== alvo.id;
       const mudou = await abrirProjetoNuvem(alvo);
@@ -2520,6 +2572,7 @@ async function sincronizarNuvem({ avisar = false } = {}) {
     renderNuvemLista();
     atualizarScan();
     modeloSitio.atualizar();
+    marcarAbas();
   }
 }
 
@@ -2836,6 +2889,7 @@ document.getElementById('nuvem-lista').addEventListener('click', async (e) => {
     nuvemOcupada = false;
     renderNuvemLista();
     atualizarScan();
+    marcarAbas();
   }
 });
 
@@ -3199,7 +3253,9 @@ passo('planta', () => {
   if (planParam && PLAN_PRESETS[planParam] && (!currentPlan || currentPlan.id !== planParam)) selectPlan(planParam);
 });
 passo('ambiente', () => {
-  if (params.get('ambiente') === 'sitio') document.querySelector('[data-env="site"]')?.click();
+  const amb = params.get('ambiente');
+  if (amb === 'praia') abaQuerida = 'praia';
+  if (amb === 'sitio' || amb === 'praia') document.querySelector(`[data-env="${amb === 'praia' ? 'praia' : 'site'}"]`)?.click();
 });
 passo('aba', () => {
   const tabParam = params.get('aba');
